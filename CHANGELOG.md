@@ -58,6 +58,24 @@ Check boxes are drawn in the theme, so an unticked one can be seen on a dark
 theme, and date boxes have their arrow beside the date and a calendar in the
 theme's colors.
 
+### Fixed: Career → Carrier
+
+The Carrier tab shows your own fleet carrier first, where it showed whichever
+carrier had last reported, often the squadron carrier. When your journal also
+reports a squadron carrier, it gets a second column beside yours: callsign,
+type, capacity, tritium, jump range and bank. Frontier's lifetime carrier
+travel and service figures are your fleet carrier's, so the squadron column
+leaves them blank. Each carrier keeps its own bank deposits and withdrawals,
+and the balance comes from whichever of CarrierStats and CarrierFinance is
+newer. Net worth and the Credits tab count only your own carrier's bank.
+
+The squadron column shows only while you are still in the squadron the carrier
+reported for (a renamed squadron keeps it); leave or change squadrons and it
+goes. When the squadron carrier's last report is more than 30 days old, its
+column stays but its figures are cleared, under a notice that says how to
+refresh them: open its carrier management screen in game, and the new figures
+show as soon as the game writes them.
+
 ### Changed: ED Commanders, built in
 
 EDLD publishes to ED Commanders itself, through EDCMDR-core (the library the

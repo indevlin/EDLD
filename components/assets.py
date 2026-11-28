@@ -1314,6 +1314,8 @@ class AssetsPlugin(BasePlugin):
             "services":      services,
             # Carrier type — determines decommission value
             "carrier_type":  event.get("CarrierType", "FleetCarrier"),
+            # When the game wrote it (the Career tab's stale check)
+            "reported":      event.get("timestamp", ""),
         }
 
     def _save_to_storage(self) -> None:

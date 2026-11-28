@@ -340,70 +340,141 @@ def _credits(core, finance, carrier_scan, state) -> list:
 
 # ── Carrier ───────────────────────────────────────────────────────────────
 
-def _carrier(core, carrier, fc_stat, state) -> list:
-    if not carrier.get("stats") and not fc_stat:
-        return [R.text("No fleet carrier data", "dim")]
-
-    rows: list = []
+def _carrier_figures(carrier, fc_stat, live) -> list:
+    """(section, label, value) for one carrier, in the order drawn."""
+    out: list = []
     cstats = carrier.get("stats", {}) or {}
-
-    rows.append(R.hdr("Carrier"))
+    add = lambda sec, label, value: out.append((sec, label, value))
     if carrier.get("name"):
-        rows.append(R.kv("Name", carrier.get("name")))
+        add("Carrier", "Name", carrier.get("name"))
     if carrier.get("callsign"):
-        rows.append(R.kv("Callsign", carrier.get("callsign")))
+        add("Carrier", "Callsign", carrier.get("callsign"))
     ctype = carrier.get("type", "")
     if ctype:
-        rows.append(R.kv(
-            "Type",
-            "Squadron carrier" if ctype.lower().startswith("squadron")
-            else "Fleet carrier"))
+        add("Carrier", "Type", "Squadron carrier" if ctype.lower().startswith("squadron")
+            else "Fleet carrier")
     usage = cstats.get("SpaceUsage", {})
     if usage:
         used = usage.get("TotalCapacity", 0) - usage.get("FreeSpace", 0)
-        rows.append(R.kv(
-            "Capacity used",
-            f"{used:,} / {usage.get('TotalCapacity', 0):,} t"))
+        add("Carrier", "Capacity used", f"{used:,} / {usage.get('TotalCapacity', 0):,} t")
     if carrier.get("fuel_level"):
-        rows.append(R.kv("Tritium on board",
-                            f"{int(carrier.get('fuel_level')):,} t"))
+        add("Carrier", "Tritium on board", f"{int(carrier.get('fuel_level')):,} t")
     if carrier.get("jump_range"):
-        rows.append(R.kv("Current jump range",
-                            _fmt_distance(carrier.get("jump_range"))))
+        add("Carrier", "Current jump range", _fmt_distance(carrier.get("jump_range")))
 
-    live_carrier = (getattr(state, "assets_carrier", None) or {}
-                    if state else {})
-    cbb = (live_carrier.get("balance") or carrier.get("bank_balance", 0))
+    cbb = (live or {}).get("balance") or carrier.get("bank_balance", 0)
     cbr = carrier.get("bank_reserve",     0)
     cba = carrier.get("bank_available",   0)
     cbd = carrier.get("bank_deposits",    0)
     cbw = carrier.get("bank_withdrawals", 0)
     if cbb or cbd or cbw:
-        rows.append(R.hdr("Bank"))
-        if cbb: rows.append(R.kv("Current balance",      _fmt_credits(cbb)))
-        if cbr: rows.append(R.kv("Reserve (locked)",     _fmt_credits(cbr)))
-        if cba: rows.append(R.kv("Available",            _fmt_credits(cba)))
-        if cbd: rows.append(R.kv("Lifetime deposits",    _fmt_credits(cbd)))
-        if cbw: rows.append(R.kv("Lifetime withdrawals", _fmt_credits(cbw)))
+        if cbb: add("Bank", "Current balance",      _fmt_credits(cbb))
+        if cbr: add("Bank", "Reserve (locked)",     _fmt_credits(cbr))
+        if cba: add("Bank", "Available",            _fmt_credits(cba))
+        if cbd: add("Bank", "Lifetime deposits",    _fmt_credits(cbd))
+        if cbw: add("Bank", "Lifetime withdrawals", _fmt_credits(cbw))
 
     jumps    = fc_stat.get("FLEETCARRIER_TOTAL_JUMPS") or 0
     distance = fc_stat.get("FLEETCARRIER_DISTANCE_TRAVELLED") or 0
-    if jumps or distance:
-        rows.append(R.hdr("Lifetime travel"))
-        if jumps:    rows.append(R.kv("Total jumps", _fmt(jumps)))
-        if distance: rows.append(R.kv("Total distance", _fmt_distance(distance)))
-        if jumps and distance:
-            rows.append(R.kv("Average jump", _fmt_distance(distance / jumps)))
+    if jumps:    add("Lifetime travel", "Total jumps", _fmt(jumps))
+    if distance: add("Lifetime travel", "Total distance", _fmt_distance(distance))
+    if jumps and distance:
+        add("Lifetime travel", "Average jump", _fmt_distance(distance / jumps))
 
     rearm   = fc_stat.get("FLEETCARRIER_REARM_TOTAL")   or 0
     refuel  = fc_stat.get("FLEETCARRIER_REFUEL_TOTAL")  or 0
     repairs = fc_stat.get("FLEETCARRIER_REPAIRS_TOTAL") or 0
-    if rearm or refuel or repairs:
-        rows.append(R.hdr("Services rendered"))
-        if refuel:  rows.append(R.kv("Refuel services",  _fmt(refuel)))
-        if rearm:   rows.append(R.kv("Rearm services",   _fmt(rearm)))
-        if repairs: rows.append(R.kv("Repair services",  _fmt(repairs)))
+    if refuel:  add("Services rendered", "Refuel services",  _fmt(refuel))
+    if rearm:   add("Services rendered", "Rearm services",   _fmt(rearm))
+    if repairs: add("Services rendered", "Repair services",  _fmt(repairs))
+    return out
 
+
+#: Days after which a squadron carrier's last report is too old to show.
+STALE_DAYS = 30
+
+
+def _age_days(ts, now=None) -> float | None:
+    from datetime import datetime, timezone
+    try:
+        when = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    now = now or datetime.now(timezone.utc)
+    return (now - when).total_seconds() / 86400
+
+
+def _with_live(squad: dict, live: dict) -> dict:
+    """The scan's squadron carrier, updated from a CarrierStats written
+    since EDLD started (the scan reads the journals once, at start)."""
+    reported = str((live or {}).get("reported") or "")
+    if not squad.get("stats") or not reported or reported <= str(squad.get("ts") or ""):
+        return squad
+    return {**squad, "ts": reported,
+            "name": live.get("name") or squad.get("name"),
+            "callsign": live.get("callsign") or squad.get("callsign"),
+            "fuel_level": live.get("fuel", squad.get("fuel_level")),
+            "stats": {**squad["stats"], "SpaceUsage": {
+                "TotalCapacity": live.get("cargo_total", 0),
+                "FreeSpace": live.get("cargo_free", 0)}},
+            "bank_balance": live.get("balance", 0),
+            "bank_reserve": live.get("reserve", 0),
+            "bank_available": live.get("available", 0)}
+
+
+def _carrier(core, carrier, fc_stat, state, squad=None, now=None) -> list:
+    """The commander's fleet carrier, and beside it in a second column the
+    squadron carrier when there is one. Frontier's FLEETCARRIER statistics
+    are the fleet carrier's own. A squadron carrier last reported over
+    STALE_DAYS ago keeps its column, emptied, under a notice."""
+    squad = squad or {}
+    live = (getattr(state, "assets_carrier", None) or {}) if state else {}
+    live_sq = (getattr(state, "assets_squadron_carrier", None) or {}) if state else {}
+    columns = []
+    notice = None
+    if carrier.get("stats") or fc_stat:
+        columns.append((carrier, _carrier_figures(carrier, fc_stat, live)))
+    squad = _with_live(squad, live_sq)
+    if squad.get("stats"):
+        age = _age_days(squad.get("ts"), now)
+        if age is not None and age > STALE_DAYS:
+            name = squad.get("name") or squad.get("callsign") or "the squadron carrier"
+            notice = R.text(
+                f"{name}'s figures are hidden: its last report is {int(age)} days old, "
+                f"older than {STALE_DAYS} days. To refresh them, open {name}'s carrier "
+                "management screen in game (this needs the squadron's permission to "
+                "manage it); EDLD shows the new figures as soon as the game writes them.",
+                "health-warn")
+            figs = [(s, label, "—") for s, label, _v in _carrier_figures(squad, {}, {})
+                    if label != "Name"]
+            columns.append((squad, figs or [("Carrier", "Callsign", "—")]))
+        else:
+            columns.append((squad, _carrier_figures(squad, {}, live_sq)))
+    if not columns:
+        return [R.text("No fleet carrier data", "dim")]
+
+    rows: list = [notice] if notice else []
+    if len(columns) == 1:
+        sec = None
+        for s, label, value in columns[0][1]:
+            if s != sec:
+                rows.append(R.hdr(s))
+                sec = s
+            rows.append(R.kv(label, value))
+        return rows
+
+    sections: dict = {}
+    for i, (_c, figs) in enumerate(columns):
+        for s, label, value in figs:
+            sections.setdefault(s, {}).setdefault(label, ["—"] * len(columns))[i] = value
+    heads = [str(c.get("name") or c.get("callsign") or "Carrier") for c, _f in columns]
+    widths = [max([len(h)] + [len(v[i]) for sec in sections.values() for v in sec.values()])
+              for i, h in enumerate(heads)]
+    for s, labels in sections.items():
+        rows.append(R.table(s.upper(), tuple(zip(heads, widths))))
+        for label, values in labels.items():
+            if label != "Name":                 # the column headings name them
+                rows.append(R.cells(label, values))
     return rows
 
 # ── PowerPlay ─────────────────────────────────────────────────────────────
@@ -492,6 +563,6 @@ def tabs(core) -> list[Tab]:
         out["mining"] = _mining(core, mine)
         out["trade"] = _trade(core, trd, smg, finance)
         out["credits"] = _credits(core, finance, carrier, state)
-        out["carrier"] = _carrier(core, carrier, fc_stat, state)
+        out["carrier"] = _carrier(core, carrier, fc_stat, state, r.get("squadron_carrier", {}))
         out["powerplay"] = _pplay(core, pp)
     return [Tab(key, title, out.get(key) or [R.text("—", "dim")]) for title, key in TABS]
