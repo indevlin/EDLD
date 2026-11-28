@@ -69,6 +69,13 @@ leaves them blank. Each carrier keeps its own bank deposits and withdrawals,
 and the balance comes from whichever of CarrierStats and CarrierFinance is
 newer. Net worth and the Credits tab count only your own carrier's bank.
 
+The squadron column shows only while you are still in the squadron the carrier
+reported for (a renamed squadron keeps it); leave or change squadrons and it
+goes. When the squadron carrier's last report is more than 30 days old, its
+column stays but its figures are cleared, under a notice that says how to
+refresh them: open its carrier management screen in game, and the new figures
+show as soon as the game writes them.
+
 ### Changed: ED Commanders, built in
 
 EDLD publishes to ED Commanders itself, through EDCMDR-core (the library the

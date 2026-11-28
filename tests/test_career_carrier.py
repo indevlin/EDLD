@@ -11,6 +11,8 @@ def _ev(name, ts, **kw):
     return {"timestamp": ts, "event": name, **kw}
 
 
+IN_SQUAD = _ev("SquadronStartup", "2026-11-20T09:30:00Z", SquadronID=110393,
+               SquadronName="HARD ORES EXTRACTION SERVICE")
 FLEET = _ev("CarrierStats", "2026-11-20T10:00:00Z", CarrierID=1, CarrierType="FleetCarrier",
             Callsign="N2Z-N8M", Name="VECTURA", FuelLevel=1000, JumpRangeCurr=500.0,
             SpaceUsage={"TotalCapacity": 25000, "FreeSpace": 15000})
@@ -39,7 +41,7 @@ def _scan(tmp_path, events):
 def test_the_scan_keeps_each_carrier_apart(tmp_path, monkeypatch):
     monkeypatch.setenv("EDLD_JOURNAL_INDEX", "memory")
     r = _scan(tmp_path, [
-        FLEET, SQUAD,
+        IN_SQUAD, FLEET, SQUAD,
         _ev("CarrierBankTransfer", "2026-11-21T11:00:00Z", CarrierType="FleetCarrier", Deposit=5),
         _ev("CarrierBankTransfer", "2026-11-21T12:00:00Z", CarrierType="SquadronCarrier",
             Deposit=2_000_000_000),
@@ -52,6 +54,29 @@ def test_the_scan_keeps_each_carrier_apart(tmp_path, monkeypatch):
     sq = r["squadron_carrier"]
     assert sq["name"] == "TRITIUM" and sq["bank_deposits"] == 2_000_000_000
     assert sq["bank_balance"] == 794_000_000        # from its CarrierStats
+
+
+def _squad_name(tmp_path, monkeypatch, after):
+    monkeypatch.setenv("EDLD_JOURNAL_INDEX", "memory")
+    return _scan(tmp_path, [IN_SQUAD, FLEET, SQUAD] + after)["squadron_carrier"]["name"]
+
+
+def test_a_renamed_squadron_keeps_its_carrier(tmp_path, monkeypatch):
+    assert _squad_name(tmp_path, monkeypatch, [
+        _ev("SquadronStartup", "2026-11-22T09:00:00Z", SquadronID=110393,
+            SquadronName="MINING AND LOGISTICS LTD")]) == "TRITIUM"
+
+
+def test_leaving_the_squadron_drops_its_carrier(tmp_path, monkeypatch):
+    assert _squad_name(tmp_path, monkeypatch, [
+        _ev("LeftSquadron", "2026-11-22T09:00:00Z", SquadronName="HARD ORES")]) == ""
+
+
+def test_another_squadron_drops_the_old_carrier(tmp_path, monkeypatch):
+    assert _squad_name(tmp_path, monkeypatch, [
+        _ev("LeftSquadron", "2026-11-22T09:00:00Z", SquadronName="HARD ORES"),
+        _ev("JoinedSquadron", "2026-11-22T10:00:00Z", SquadronID=7, SquadronName="OTHER"),
+        _ev("SquadronStartup", "2026-11-23T10:00:00Z", SquadronID=7, SquadronName="OTHER")]) == ""
 
 
 def test_no_squadron_carrier_is_an_empty_one(tmp_path, monkeypatch):
@@ -94,3 +119,41 @@ def test_only_a_squadron_carrier_shows_alone():
 
 def test_no_carrier_at_all():
     assert career._carrier(None, {}, {}, None, {}) == [career.R.text("No fleet carrier data", "dim")]
+
+
+def _stale_rows(age_days, live=None):
+    from datetime import datetime, timedelta, timezone
+    now = datetime(2026, 11, 28, tzinfo=timezone.utc)
+    ts = (now - timedelta(days=age_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    state = types.SimpleNamespace(assets_carrier=None, assets_squadron_carrier=live)
+    return career._carrier(None, _carrier("VECTURA", type="FleetCarrier"), {}, state,
+                           _carrier("TRITIUM", type="SquadronCarrier", ts=ts,
+                                    fuel_level=493, bank_balance=5), now=now)
+
+
+def test_a_stale_squadron_carrier_keeps_its_column_emptied_under_a_notice():
+    rows = _stale_rows(31)
+    notice = rows[0]
+    assert notice[0] == "text" and "31 days old" in notice[1] and "management" in notice[1]
+    assert [h for h, _w in rows[1][2]] == ["VECTURA", "TRITIUM"]
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    assert cells["Capacity used"] == ["60 / 100 t", "—"]
+    assert cells["Tritium on board"] == ["—", "—"]
+    assert all(v[1] == "—" for v in cells.values())
+
+
+def test_a_recent_squadron_carrier_shows_its_figures():
+    rows = _stale_rows(29)
+    assert rows[0][0] == "table"
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    assert cells["Tritium on board"] == ["—", "493 t"]
+
+
+def test_a_report_since_edld_started_refreshes_a_stale_carrier():
+    live = {"reported": "2026-11-27T10:00:00Z", "name": "TRITIUM", "callsign": "HOES",
+            "fuel": 400, "cargo_total": 60000, "cargo_free": 50000, "balance": 9}
+    rows = _stale_rows(40, live)
+    assert rows[0][0] == "table"
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    assert cells["Tritium on board"] == ["—", "400 t"]
+    assert cells["Capacity used"][1] == "10,000 / 60,000 t"

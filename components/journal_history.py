@@ -59,7 +59,13 @@ _SCANNED = (
     "SearchAndRescue", "SellDrones", "SellExplorationData",
     "SellMicroResources", "SellOrganicData", "ShipTargeted", "ShipyardBuy",
     "ShipyardSell", "ShipyardTransfer", "Statistics", "USSDrop",
+    # core/squadron.py: which squadron a squadron carrier's figures belong to.
+    "SquadronStartup", "JoinedSquadron", "SquadronCreated", "SquadronPromotion",
+    "SquadronDemotion", "LeftSquadron", "KickedFromSquadron", "DisbandedSquadron",
 )
+
+
+from core.squadron import NAMING as _SQ_NAMING, ENDING as _SQ_ENDING
 
 
 def _carrier_kind(ev: dict) -> str:
@@ -122,7 +128,7 @@ _ACC = (
     "market_sell_count", "market_sell_revenue", "market_sell_profit",
     "latest_credits", "latest_credits_ts", "latest_statistics",
     "latest_statistics_ts", "current_system", "rc_fid", "rc_balance",
-    "rc_flow",
+    "rc_flow", "squadron_id", "squadron_carrier_sqid",
 )
 
 #: Bump when what the scan accumulates changes meaning, to discard saved
@@ -391,6 +397,12 @@ class JournalHistoryPlugin(BasePlugin):
         rc_balance: int | None = None
         rc_flow = 0
 
+        # The squadron the commander is in (SquadronID, None out of one), and
+        # the one they were in when the squadron carrier last reported: its
+        # figures stand only while the two are the same.
+        squadron_id = None
+        squadron_carrier_sqid = None
+
         # Carry on from the last run's checkpoint: the journals it covered
         # are not read again.
         if resume is not None:
@@ -412,7 +424,7 @@ class JournalHistoryPlugin(BasePlugin):
                 latest_cfinance_ts, market_sell_count, market_sell_revenue,
                 market_sell_profit, latest_credits, latest_credits_ts,
                 latest_statistics, latest_statistics_ts, current_system,
-                rc_fid, rc_balance, rc_flow,
+                rc_fid, rc_balance, rc_flow, squadron_id, squadron_carrier_sqid,
             ) = (resume[k] for k in _ACC)
 
         # Only the events this scan reads (HISTORY_EVENTS), from the journal
@@ -807,6 +819,14 @@ class JournalHistoryPlugin(BasePlugin):
                 if ts > latest_carrier_ts.get(kind, ""):
                     latest_carrier_ts[kind]    = ts
                     latest_carrier_stats[kind] = ev
+                    if kind == "squadron":
+                        squadron_carrier_sqid = squadron_id
+
+            elif name in _SQ_NAMING:
+                if ev.get("SquadronID") is not None:
+                    squadron_id = ev.get("SquadronID")
+            elif name in _SQ_ENDING:
+                squadron_id = None
 
         if snap is None:          # nothing in the newest journal to read
             snap = _snapshot(locals())
@@ -903,9 +923,15 @@ class JournalHistoryPlugin(BasePlugin):
             # wants for carrier route planning.
             "carrier": _carrier_result("fleet", latest_carrier_stats, latest_cfinance,
                                        cbank_deposits, cbank_withdrawals),
-            "squadron_carrier": _carrier_result("squadron", latest_carrier_stats,
-                                                latest_cfinance, cbank_deposits,
-                                                cbank_withdrawals),
+            # Only while the commander is still in the squadron it reported
+            # for; "ts" is its CarrierStats' time, for the Carrier tab to
+            # tell when the figures have gone stale.
+            "squadron_carrier": (
+                {**_carrier_result("squadron", latest_carrier_stats, latest_cfinance,
+                                   cbank_deposits, cbank_withdrawals),
+                 "ts": latest_carrier_ts.get("squadron", "")}
+                if squadron_id is not None and squadron_carrier_sqid == squadron_id
+                else _carrier_result("squadron", {}, {}, {}, {})),
             "statistics": latest_statistics,
         }
 

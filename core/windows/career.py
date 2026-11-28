@@ -390,22 +390,70 @@ def _carrier_figures(carrier, fc_stat, live) -> list:
     return out
 
 
-def _carrier(core, carrier, fc_stat, state, squad=None) -> list:
+#: Days after which a squadron carrier's last report is too old to show.
+STALE_DAYS = 30
+
+
+def _age_days(ts, now=None) -> float | None:
+    from datetime import datetime, timezone
+    try:
+        when = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    now = now or datetime.now(timezone.utc)
+    return (now - when).total_seconds() / 86400
+
+
+def _with_live(squad: dict, live: dict) -> dict:
+    """The scan's squadron carrier, updated from a CarrierStats written
+    since EDLD started (the scan reads the journals once, at start)."""
+    reported = str((live or {}).get("reported") or "")
+    if not squad.get("stats") or not reported or reported <= str(squad.get("ts") or ""):
+        return squad
+    return {**squad, "ts": reported,
+            "name": live.get("name") or squad.get("name"),
+            "callsign": live.get("callsign") or squad.get("callsign"),
+            "fuel_level": live.get("fuel", squad.get("fuel_level")),
+            "stats": {**squad["stats"], "SpaceUsage": {
+                "TotalCapacity": live.get("cargo_total", 0),
+                "FreeSpace": live.get("cargo_free", 0)}},
+            "bank_balance": live.get("balance", 0),
+            "bank_reserve": live.get("reserve", 0),
+            "bank_available": live.get("available", 0)}
+
+
+def _carrier(core, carrier, fc_stat, state, squad=None, now=None) -> list:
     """The commander's fleet carrier, and beside it in a second column the
     squadron carrier when there is one. Frontier's FLEETCARRIER statistics
-    are the fleet carrier's own."""
+    are the fleet carrier's own. A squadron carrier last reported over
+    STALE_DAYS ago keeps its column, emptied, under a notice."""
     squad = squad or {}
     live = (getattr(state, "assets_carrier", None) or {}) if state else {}
     live_sq = (getattr(state, "assets_squadron_carrier", None) or {}) if state else {}
     columns = []
+    notice = None
     if carrier.get("stats") or fc_stat:
         columns.append((carrier, _carrier_figures(carrier, fc_stat, live)))
+    squad = _with_live(squad, live_sq)
     if squad.get("stats"):
-        columns.append((squad, _carrier_figures(squad, {}, live_sq)))
+        age = _age_days(squad.get("ts"), now)
+        if age is not None and age > STALE_DAYS:
+            name = squad.get("name") or squad.get("callsign") or "the squadron carrier"
+            notice = R.text(
+                f"{name}'s figures are hidden: its last report is {int(age)} days old, "
+                f"older than {STALE_DAYS} days. To refresh them, open {name}'s carrier "
+                "management screen in game (this needs the squadron's permission to "
+                "manage it); EDLD shows the new figures as soon as the game writes them.",
+                "health-warn")
+            figs = [(s, label, "—") for s, label, _v in _carrier_figures(squad, {}, {})
+                    if label != "Name"]
+            columns.append((squad, figs or [("Carrier", "Callsign", "—")]))
+        else:
+            columns.append((squad, _carrier_figures(squad, {}, live_sq)))
     if not columns:
         return [R.text("No fleet carrier data", "dim")]
 
-    rows: list = []
+    rows: list = [notice] if notice else []
     if len(columns) == 1:
         sec = None
         for s, label, value in columns[0][1]:
