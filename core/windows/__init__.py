@@ -18,6 +18,8 @@
                                          the rows under it; ident names its
                                          ship, for a picture
     ("in", key, row)                     a row inside the fold ``key``
+    ("map", scene, caption)              a map: core/map_scene.py's scene,
+                                         drawn square across the window
 """
 from __future__ import annotations
 
@@ -101,6 +103,10 @@ class R:
     @staticmethod
     def within(key: str, rows) -> list:
         return [("in", str(key), r) for r in rows or [] if r]
+
+    @staticmethod
+    def map(scene: dict, caption: str = "") -> tuple:
+        return ("map", scene, str(caption or scene.get("caption", "")))
 
     @staticmethod
     def cells(label, values, classes: str = "val", action: str | None = None) -> tuple:
@@ -266,7 +272,8 @@ def tone_of(classes: str, text: str = "") -> str | None:
 
 def wire_rows(rows) -> list[dict]:
     """Model rows as protocol rows: label, value, kind (kv | sub | line |
-    cells | note | fold), an optional tone, for a table its headings and
+    cells | note | fold | map), an optional tone, for a map its scene (and
+    its caption as the label), for a table its headings and
     cells, for a note the text it is set in under, for a fold its key (and
     ship ident), and for a row inside a fold that fold's key as ``in``."""
     from core.tooltab import plain
@@ -331,6 +338,9 @@ def _wire_plain(rows) -> list[dict]:
             out.append(r)
         elif kind == "rule":
             out.append({"label": "", "value": "", "kind": "rule"})
+        elif kind == "map":
+            out.append({"label": row[2] if len(row) > 2 else "", "value": "", "kind": "map",
+                        "scene": row[1]})
         elif kind == "table":
             out.append({"label": plain(row[1])[0], "value": "", "kind": "head",
                         "cells": [plain(h)[0] for h, _w in row[2]]})

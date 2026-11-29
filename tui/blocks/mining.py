@@ -1,9 +1,14 @@
 """tui/blocks/mining.py — Mining window (Textual).
 
+    Surface         the guide and this body's deposits, live; a row guides
+                    to its deposit, the buttons under it are the panel's
+                    actions (core/panel_actions.py)
     Ring Hotspots   hotspots with a filter; Edit › (or the row) opens
                     HotspotScreen; Add hotspot opens it blank
     Surface Sites   surface survey deposits with a filter; Edit › opens
                     DepositScreen for that deposit
+    Grounds         how often each commodity is found on each kind of body,
+                    and tons per rig measured
 """
 from __future__ import annotations
 
@@ -20,6 +25,9 @@ class MiningBlock(TuiBlock):
 
     def _compose_body(self) -> ComposeResult:
         with TabbedContent(id="mining-tabs"):
+            with TabPane("Surface", id="mining-tab-surface"):
+                yield VerticalScroll(id="surface-scroll")
+                yield Horizontal(classes="mining-footer", id="surface-bar")
             with TabPane("Ring Hotspots", id="mining-tab-hotspots"):
                 yield Input(placeholder="Filter", id="hotspots-filter")
                 yield VerticalScroll(id="hotspots-scroll")
@@ -28,15 +36,24 @@ class MiningBlock(TuiBlock):
             with TabPane("Surface Sites", id="mining-tab-sites"):
                 yield Input(placeholder="Filter", id="sites-filter")
                 yield VerticalScroll(id="sites-scroll")
+            with TabPane("Grounds", id="mining-tab-grounds"):
+                yield VerticalScroll(id="grounds-scroll")
 
     def on_mount(self) -> None:
         self._shown: dict[str, list] = {}
+        self._surface_labels: list | None = None
+        self._surface_msg = ""
+        self._surface_hold = 0.0
 
     def _plugin(self, name: str):
         return (getattr(self.core, "_plugins", None) or {}).get(name)
 
     def row_action(self, action: str) -> None:
-        """edit:<id> → HotspotScreen or DepositScreen, by the active tab."""
+        """edit:<id> → HotspotScreen or DepositScreen, by the active tab; on
+        Surface, the panel's own actions."""
+        if self._active() == "mining-tab-surface":
+            self._surface_press(action)
+            return
         if not action.startswith("edit:"):
             return
         rid = action.split(":", 1)[1]
@@ -58,8 +75,82 @@ class MiningBlock(TuiBlock):
                              lambda _r=None: self._reload())
 
     def on_click(self, event) -> None:
-        if str(getattr(event.widget, "id", "")) == "hotspot-add-btn":
+        wid = str(getattr(event.widget, "id", ""))
+        if wid == "hotspot-add-btn":
             self._open_hotspot(None)
+        elif isinstance(getattr(event.widget, "surface_action", None), str):
+            self._surface_press(event.widget.surface_action)
+
+    def _surface_press(self, action: str) -> None:
+        import time
+        from core import panel_actions
+        res = panel_actions.run(self.core, "mining.surface", action)
+        self._surface_msg = res.get("message") or ""
+        self._surface_hold = time.monotonic() + 4.0
+        self._shown.pop("surface", None)
+        self._surface_labels = None
+        self.refresh_data()
+
+    def _fill_surface(self) -> None:
+        import time
+        from core import panel_actions
+        from core.windows import mining as W
+        try:
+            scroll = self.query_one("#surface-scroll", VerticalScroll)
+            bar = self.query_one("#surface-bar", Horizontal)
+        except Exception:
+            return
+        rows = W.surface(self.core).rows
+        old = self._shown.get("surface")
+        if rows != old and self._map_only_change(old, rows, scroll):
+            self._shown["surface"] = rows
+        elif rows != old:
+            self._shown["surface"] = rows
+            scroll.remove_children()
+            widgets = self.render_rows(rows)
+            for w in widgets:
+                w.add_class("mining-row")
+            if widgets:
+                scroll.mount(*widgets)
+        acts = [(a["id"], a["label"]) for a in
+                panel_actions.actions(self.core, "mining.surface") if not a.get("row")]
+        msg = (self._surface_msg if time.monotonic() < self._surface_hold
+               else panel_actions.footer(self.core, "mining.surface"))
+        key = (acts, msg)
+        if key != self._surface_labels_key():
+            self._surface_labels = acts
+            self._surface_key = key
+            bar.remove_children()
+            buttons = []
+            for aid, label in acts:
+                b = Static(f">> {label}", classes="footer-lbl")
+                b.surface_action = aid  # type: ignore[attr-defined]
+                buttons.append(b)
+            bar.mount(*buttons, Static(msg, classes="footer-lbl dim"))
+
+    @staticmethod
+    def _map_only_change(old, rows, scroll) -> bool:
+        """Only the map moved: redraw it in place rather than every row."""
+        from tui.map_view import MapRow
+        if old is None or len(old) != len(rows):
+            return False
+        maps = [w for w in scroll.children if isinstance(w, MapRow)]
+        changed = []
+        for a, b in zip(old, rows):
+            if a == b:
+                continue
+            if a[0] == b[0] == "map":
+                changed.append(b[1])
+                continue
+            return False
+        if len(changed) != len(maps):
+            return False
+        for w, scene in zip(maps, changed):
+            w.set_scene(scene)
+        return True
+
+    def _surface_labels_key(self):
+        return getattr(self, "_surface_key", None)
 
     def _active(self) -> str:
         try:
@@ -75,10 +166,24 @@ class MiningBlock(TuiBlock):
         """Fills the active tab only; unchanged rows are not remounted."""
         from core.windows import mining as W
         tab = self._active()
-        if tab == "mining-tab-hotspots":
+        if tab == "mining-tab-surface":
+            self._fill_surface()
+        elif tab == "mining-tab-hotspots":
             self._fill("hotspots", W.hotspots)
         elif tab == "mining-tab-sites":
             self._fill("sites", W.surface_sites)
+        elif tab == "mining-tab-grounds":
+            rows = W.grounds(self.core).rows
+            if rows != self._shown.get("grounds"):
+                self._shown["grounds"] = rows
+                try:
+                    scroll = self.query_one("#grounds-scroll", VerticalScroll)
+                except Exception:
+                    return
+                scroll.remove_children()
+                widgets = self.render_rows(rows)
+                if widgets:
+                    scroll.mount(*widgets)
 
     def _fill(self, name: str, fn) -> None:
         try:

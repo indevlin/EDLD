@@ -331,6 +331,8 @@ BatchSize       = 200     # deposits per request; Sheets allows ~60 writes/minut
 AutoConfirm     = true    # driving onto a known deposit refreshes its date
 ConfirmMetres   = 25.0    # how close that has to be
 
+GroupRadius     = 1250.0  # one-stop groups: deposits within this of one point, 500-2500
+
 # ── Streamer Stats Overlay ────────────────────────────────────────────────────
 # Small always-on-top windows drawn over the game — the subset of the dashboard
 # worth putting on camera.  Off by default.
@@ -385,6 +387,8 @@ HideOnFoot     = false
 
 # Survey compass, when that panel is shown.
 MaxTargets     = 4              # nearest deposits listed in it, 1-9
+# Survey map, when that panel is shown.
+MapSize        = 240            # pixels square, 120-640
 
 # ── Overlay panels ────────────────────────────────────────────────────────────
 # Which panels appear, where, and what they show.  Easier to set in

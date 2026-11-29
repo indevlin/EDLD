@@ -563,7 +563,7 @@ the desktop's tab order.
 | `exploration` | `exploration.system`: the current system, its bodies and their biology | Exploration |
 | `navigation` | `navigation.route`: the followed route and the next legs | Navigation |
 | `missions`, `colonisation` | `missions.missions`, `colonisation.colonisation` | Objectives |
-| `mining` | `mining.hotspots`, `mining.sites` (both `filter`) | Mining |
+| `mining` | `mining.surface` (live: the guide, the map, the rigs, this body's deposits, with its own `actions`), `mining.hotspots`, `mining.sites` (both `filter`) | Mining |
 | `squad_goals` | `squad_goals.events`, sent only while you are signed in to Frontier and in a squadron (or invited) | Squad Goals |
 | `session`, `career` | `session.session`, `career.summary` … `career.powerplay` | Career / Session |
 
@@ -583,6 +583,7 @@ Row `kind`:
 | `head` | a table's column headings: `label` over the first column, `cells` over the rest, right-aligned |
 | `cells` | a table row: `label`, then `cells` under the headings; `value` joins them, for a client that draws no tables |
 | `note` | a line under the row above, in `label`, set in as far as `indent` — text of that row's label — reaches; a client that draws `indent` unseen in the label's face lines the two up |
+| `map` | a map, in `scene`, its caption in `label`: metres east and north of the centre, north up — see below |
 
 A row's optional `tone` colors its value, line or cells: `crit`, `warn`,
 `good`, `accent` or `dim`, as the desktop colors them. `rate` is an optional
@@ -592,6 +593,26 @@ reports danger or loss — hull, shields down, fuel, a lost ship or fighter,
 stolen cargo, an attack — rather than status such as a carrier's jump
 schedule. Values arrive formatted; the client displays them as given; an
 unknown kind should be drawn as `kv`.
+
+A `map` row's `scene` is the one core/map_scene.py builds:
+
+```json
+{"v":1, "half":6000, "grid":2000,
+ "cover":{"cell":100, "x0":-6000, "y0":6000, "cols":120, "rows":120,
+          "rle":[[40,12,68], …]},
+ "shapes":[{"t":"ring","x":0,"y":0,"r":2000,"tone":"accent","dash":true},
+           {"t":"band","x":12,"y":-30,"r0":76,"r1":80,"tone":"warn"},
+           {"t":"line","pts":[[0,0],[420,910]],"tone":"accent","dash":false,"closed":false},
+           {"t":"dot","x":420,"y":910,"tone":"good","label":"MO","size":2}],
+ "self":{"x":0,"y":0,"heading":212.0},
+ "caption":"Col 285 Sector 6 a · 12 km across · 1x"}
+```
+
+`half` is metres from the centre to each edge. `cover` is a bitmap of square
+cells from its north-west corner (`x0`, `y0`), a row at a time from the north,
+each row runs of uncovered and covered cells, uncovered first. Shapes are drawn
+in order, `self` last; tones are a row's, plus `fg`. A client that does not
+draw maps shows the caption.
 
 A panel may also carry:
 

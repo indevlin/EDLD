@@ -47,7 +47,9 @@ is whatever that part of EDLD already knows.
 | `income` | Credits, and the session's earnings with its rate |
 | `powerplay` | Your power and your rank — nothing at all if you are unpledged |
 | `cargo` | How full the hold is; both holds when you are in an SRV |
-| `survey_compass` | Distance and bearing to the nearest deposits recorded on this body, leaving out any marked depleted |
+| `survey_compass` | The guide target, if one is set, with its distance and which way to turn; then distance and bearing to the nearest deposits recorded on this body, leaving out any marked depleted. Shown from orbital cruise down, in the ship, the SRV and on foot |
+| `survey_map` | The Surface map: ground driven in the SRV, deposits, the guide target, rigs and sweep circles. In the SRV, and in the ship below 2 km over ground already mapped. `MapSize` sets its size |
+| `rig_guide` | In the SRV: the lap being driven round a deposit, the next planned rig with its distance and turn, and how far you are from the nearest rig already down |
 | `combat`, `exploration`, `exobiology`, `mining`, `trade`, `missions_session`, `odyssey` | That activity's figures |
 
 <div align="center">
@@ -65,7 +67,7 @@ a single stacked column. Every zone takes positions 1–9.
 
 **On** draws the panel whenever it has anything to draw. **Off** never draws it.
 **Auto** lets the panel's own component decide — the survey compass appears
-only when you are in an SRV near a recorded deposit, PowerPlay only when you are
+only when you are over a body with a recorded deposit or a guide target, PowerPlay only when you are
 pledged, cargo only when there is a hold.
 
 `On` still needs content: it means *always show this*, not *invent something*.
@@ -167,7 +169,7 @@ off by default:
 
 ## Settings
 
-All of these but `MaxTargets` are on the **Overlay** tab in Options, in both
+All of these but `MaxTargets` and `MapSize` are on the **Overlay** tab in Options, in both
 interfaces, and all take effect without a restart, whether changed there or in `config.toml`.
 
 <div align="center">
@@ -201,6 +203,7 @@ interfaces, and all take effect without a restart, whether changed there or in `
 | `Outline`, `BackingPanel`, `SolidText`, `ContrastFloor`, `EmphasiseValues` | `false` | The [visibility tweaks](#visibility-tweaks) |
 | `HideInCombat`, `HideDocked`, `HideOnFoot` | `false` | [Auto-hide](#auto-hide) |
 | `MaxTargets` | `4` | How many of the nearest deposits the `survey_compass` panel lists, 1–9. Not in Options |
+| `MapSize` | `240` | The `survey_map` panel's size in pixels, square, 120–640. Not in Options |
 
 ### `[OverlayPanels]` — what goes where
 

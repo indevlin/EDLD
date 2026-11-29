@@ -118,6 +118,119 @@ Gravity and the system name come from the exploration catalog. EDLD fills them
 at startup for any deposit missing them, so a body scanned after the deposit was
 recorded catches up on the next launch; a body never scanned shows a blank.
 
+## The Surface tab and the guide
+
+The Mining window's first tab, **Surface**, is live: it follows Status.json
+while you are over a body. It lists the deposits recorded on the body you are
+at, nearest first, with the distance, the bearing, which way to turn from where
+the nose points, and what the survey knows about each.
+
+Pick a deposit — click its row, or **Guide nearest** — and it becomes the
+**guide target**. The guide holds it wherever you go: before there is a
+position it names the body to fly to; from orbital cruise down it gives the
+distance, the bearing, the turn (▲ ahead, ◀ or ▶ to turn, ◀◀ or ▶▶ for a wide
+turn, ▼ behind) and your altitude; within 50 m it says you are there. **Next
+target** steps through the body's deposits, nearest first, and **Clear guide**
+lets it go. Depleted sites are left out.
+
+The overlay's `survey_compass` panel puts the target at the top, then the
+nearest deposits, and is now shown wherever the game gives a latitude — in the
+ship as well as the SRV and on foot. EDAM shows the Surface tab with its
+buttons, and a row tapped there guides to that deposit.
+
+The bearing is the game's own position, compared on a sphere of the body's
+radius. It does not know about terrain, so a ridge between you and the target
+is yours to drive round.
+
+## Planning rigs
+
+Rigs closer than 76 m to each other do not deploy, so how many a deposit takes
+depends on its shape. The Surface tab measures it for you.
+
+1. In the SRV at the deposit's edge, press **Trace border** and drive once round
+   the edge. The lap closes by itself when you come back within 10 m of where
+   you started (after at least 120 m), or press **Finish lap**.
+2. EDLD works out the outline's area and lays rig spots inside it on a
+   hexagonal grid 80 m apart, trying every rotation and shift of the grid and
+   keeping the one that fits the most. The count goes into the deposit's
+   **Rigs** if it has none; a count already recorded is left alone.
+3. The guide points at rig 1, then the next, in the order that drives
+   shortest. Stop within 15 m of the spot and stand still for three seconds —
+   as you do to put a rig down — and EDLD takes that as the rig placed, where
+   you actually stopped, and moves the guide on. **Next rig** skips one;
+   **Rig placed** records one by hand wherever you are, plan or no plan.
+4. **Spacing** shows how far you are from the nearest rig already down:
+   *clear* at 80 m or more, *tight* from 76 to 80 m, *too close* under 76 m.
+
+The overlay's `rig_guide` panel carries the same: the lap, the next rig, the
+spacing.
+
+The game writes nothing when a rig goes down, so a long stop by a planned spot
+for any reason counts as one. Next rig and Rig placed put that right. The
+count is an estimate: the ground is not flat and a lap is not the exact edge.
+
+## The map
+
+The Surface tab's map is centred on you, north up, with a 1 km grid at the
+widest zoom. **Zoom** steps through 12 km, 6 km, 3 km, 1.2 km and 300 m across;
+tracing a lap switches to 300 m, where rigs 80 m apart are easy to tell apart.
+
+- **Ground driven.** Every 200 m in the SRV paints a disc of 2 km — the commonly
+  reported reach of the SRV's scanner — around where you were. Painted means
+  you drove within 2 km of it, not that the game confirms a scan: nothing it
+  writes says so. Maps are kept per body; come back within about 8 km and the
+  same map carries on.
+- **Deposits** as dots with a two-letter code, depleted ones dimmed, the guide
+  target in the accent colour with a line to it.
+- **Rigs:** the lap being driven, the planned spots numbered, and round each
+  rig already down a band from 76 to 80 m.
+- **A sweep round a centre.** **Set centre** where you stand; the map draws
+  the circles to drive round it so the scanner's reach overlaps, two of them
+  (2 and 5.5 km out). Drive to where the searching should stop and press
+  **Set border**: circles are added until the last reaches it. **Clear centre**
+  removes them.
+- **In the ship**, a dashed 2 km circle round you shows what an SRV put down
+  here would scan.
+
+The overlay's `survey_map` panel draws the same map, in the SRV, and in the
+ship below 2 km over ground already driven; `[Overlay] MapSize` sets its size.
+The terminal dashboard draws it in braille, and EDAM draws it on the phone.
+Maps are kept in `coverage.db` beside `mining.db`.
+
+## What the records say
+
+Four things on the Surface and Grounds tabs come from the survey's own records
+rather than from anything the game says. Each is an estimate and is shown as
+one.
+
+**One-stop groups.** Deposits close enough together to work without moving the
+ship: within 1,250 m of one point (`GroupRadius`), with at least five rigs
+between them, or four when nothing on the body reaches five. A deposit with no
+rig count counts as one. The three richest are listed under the body's
+deposits and ringed on the map; click one to guide to its middle.
+
+**Refill.** A site marked depleted shows as *empty* for 14 days, then *may be
+back* — at Low, if it is — and after 40 days it is taken as refilled and
+returns to the compass. Field reports put first returns anywhere from eleven
+days (partly) to about forty (High); these two figures are where that leaves
+it until the commander's own records say more.
+
+**Tons.** Every ton refined at a deposit is logged as it is recorded, so each
+site shows the tons mined since it was last marked depleted (**MINED**) and an
+estimate of what is left (**LEFT~**): its rigs times the tons a rig yields at
+its density, less what has been mined. Field figures for a rig over a whole
+cycle are 110–175 t at High density, 220–350 t at Medium and 330–525 t at Low —
+smaller fragments, more of them. Once you have mined a site recorded as High
+when full until you marked it depleted, your own figure for that density
+replaces the field one (±15%), and the Grounds tab shows both.
+
+**Grounds.** Each kind of body — metal-rich, high metal content, rocky (split
+by its volcanism), rocky ice, icy — with how many bodies of that kind have
+deposits recorded, and the commodities found on the largest share of them. It
+says where to look, not what a site holds: the game does not say until you
+are there. Deposits fetched from the shared sheet count too. The Surface tab
+gives the same line for the body you are at.
+
 ## Identity and duplicates
 
 Two sightings are the same deposit when they share system, body and commodity
@@ -215,7 +328,7 @@ row is retired without deleting the evidence.
 ## Settings
 
 `[SurfaceSurvey]`. Recording is always on; these govern sharing and
-confirmation. All but the last three are on the **Survey** tab in Options.
+confirmation. All but the last four are on the **Survey** tab in Options.
 
 <div align="center">
 <img src="../images/options/gui-survey.png" alt="Options → Survey, desktop window" width="640"/>
@@ -239,10 +352,11 @@ confirmation. All but the last three are on the **Survey** tab in Options.
 | `BatchSize` | `200` | Most rows sent in one request |
 | `AutoConfirm` | `true` | Confirm a known deposit when you drive onto it |
 | `ConfirmMetres` | `25.0` | How close counts as onto it |
+| `GroupRadius` | `1250.0` | One-stop groups: deposits within this many metres of one point, 500–2500 |
 
 ## Where it is stored
 
 `<data>/data/mining.db` — shared across commanders, because a deposit is in the
 same place whoever finds it. On Linux that is
 `~/.local/share/EDLD/data/mining.db`. Ring hotspots are beside it, in
-`ring_hotspots.db`.
+`ring_hotspots.db`, and the Surface map's ground driven in `coverage.db`.

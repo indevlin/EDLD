@@ -4,6 +4,71 @@ Last updated: 20261128
 
 ---
 
+## Unreleased
+
+### Added: a guide to any surface deposit, from orbit down (experimental)
+
+- The Mining window opens on a new **Surface** tab: the body you are at, its
+  recorded deposits nearest first with distance, bearing and which way to turn,
+  and the guide. Every interface draws it, and EDAM with its buttons.
+- Choose a deposit as the **guide target** from its row or with **Guide
+  nearest**; **Next target** steps through the body's deposits and **Clear
+  guide** lets it go. Before there is a position the guide names the body to
+  fly to; from orbital cruise down it gives distance, bearing, the turn from
+  your heading and your altitude.
+- The overlay's `survey_compass` panel leads with the guide target and now
+  shows in the ship and on foot as well as in the SRV, wherever the game
+  gives a latitude.
+
+### Added: tracing a deposit's edge and planning its rigs (experimental)
+
+- **Trace border** on the Surface tab: drive once round a deposit in the SRV
+  and the lap closes itself back at the start (or **Finish lap**). The outline
+  gives the area and room for a number of rigs, planned 80 m apart on a
+  hexagonal grid fitted to the shape; that number fills the deposit's **Rigs**
+  when it has none.
+- The guide walks you from rig to rig in the shortest order. Standing still
+  for three seconds within 15 m of the spot counts as the rig placed and moves
+  the guide on; **Next rig** skips one and **Rig placed** records one by hand.
+- **Spacing** to the nearest rig already down — clear, tight or too close —
+  on the Surface tab and in a new overlay panel, `rig_guide`.
+
+### Added: a map of the ground driven, on every interface (experimental)
+
+- The Surface tab has a map, centred on you and north up: the ground painted
+  within 2 km of the SRV as you drive, kept per body and carried on when you
+  come back; the body's deposits; the guide target with a line to it; the lap,
+  the planned rigs and a 76–80 m band round each rig down; and in the ship a
+  2 km circle for what an SRV put down there would scan. **Zoom** steps from
+  12 km across down to 300 m.
+- **Set centre** and **Set border** draw the circles to drive round a spot so
+  the scanner's reach overlaps out to where you want to stop.
+- Painted means driven within 2 km, not scanned: the game writes nothing to
+  say a scan happened.
+- Maps are a new kind of row in EDLD's window model, so the desktop, the
+  terminal (in braille), the overlay (a new `survey_map` panel, sized by
+  `[Overlay] MapSize`) and EDAM all draw the same one.
+
+### Added: one-stop groups, refill, tons left and what each kind of body holds (experimental)
+
+- **One-stop groups** under the body's deposits on the Surface tab and ringed
+  on the map: deposits within 1,250 m of one point with five rigs or more
+  between them (four when nothing reaches five), the three richest. Click one
+  to guide to it. `[SurfaceSurvey] GroupRadius` sets the radius, 500–2500 m.
+- **Refill:** a depleted site shows as *empty* for 14 days, then *may be
+  back*, and after 40 days returns to the compass as refilled.
+- **Tons:** each ton refined is now logged against its deposit, so the Surface
+  tab shows the tons mined this cycle and an estimate of what is left, from the
+  rig count and density. Your own completed cycles replace the field figures.
+- A new **Grounds** tab in the Mining window, on every interface: each kind of
+  body, how many have deposits recorded, and the commodities found on the most
+  of them; and tons per rig, the field figures beside your own.
+
+### Changed: depleted sites come back
+
+A site marked depleted now returns to the survey compass 40 days later instead
+of never; the shared sheet's depletion dates are read the same way.
+
 ## Released in 20261128
 
 ### Added: Squad Goals (beta)

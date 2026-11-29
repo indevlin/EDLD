@@ -281,7 +281,10 @@ def test_tui_mining_block_tabs_filter_and_edit(plugin):
         async with app.run_test(size=(120, 30)) as pilot:
             b = app.query_one("#b")
             await pilot.pause()
-            assert app.query_one("#mining-tabs", TabbedContent).active == "mining-tab-hotspots"
+            tabs = app.query_one("#mining-tabs", TabbedContent)
+            assert tabs.active == "mining-tab-surface"
+            tabs.active = "mining-tab-hotspots"
+            await pilot.pause()
             b.refresh_data()
             seen["rows"] = len([r for r in b._shown["hotspots"] if r[0] == "cells"])
             app.query_one("#hotspots-filter", Input).value = "tritium"

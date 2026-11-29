@@ -15,7 +15,8 @@
     colonization colonisation.colonisation                  Objectives
     squad_goals  squad_goals.events                         Squad Goals (when signed in to
                                                             Frontier and in a squadron)
-    mining       mining.hotspots, mining.sites (filter)     Mining
+    mining       mining.surface (live), mining.hotspots,     Mining
+                 mining.sites (filter), mining.grounds
     session      session.session                            Career / Session
     career       career.summary, .combat, … .powerplay      Career / Session
 """
@@ -105,10 +106,12 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
         t = _safe(fault, "squad goals", squad.events_tab, core)
         if t is not None:
             out.append(panel("squad_goals.events", t.title, "squad_goals", t, 1650))
-    for order, fn in ((1700, mining.hotspots), (1701, mining.surface_sites)):
+    for order, fn in ((1699, mining.surface), (1700, mining.hotspots),
+                      (1701, mining.surface_sites), (1702, mining.grounds)):
         t = _safe(fault, "mining", fn, core, "", False)
         if t is not None:
-            out.append(panel(f"mining.{t.id}", t.title, "mining", t, order, filter=True))
+            out.append(panel(f"mining.{t.id}", t.title, "mining", t, order,
+                             filter=t.id in ("hotspots", "sites")))
 
     order = 300
     for t in _safe(fault, "career", career.tabs, core) or []:
