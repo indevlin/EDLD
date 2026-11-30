@@ -78,6 +78,7 @@ BLOCK_CLASS = {
     "ship_info":    PANEL,
     "career":       PANEL,
     "mining":       PANEL,
+    "surface":      PANEL,
     "engineering":  PANEL,
     # Center column: three equal windows, freely interchangeable.
     "commander":    CENTER,
@@ -92,6 +93,7 @@ BLOCK_DISPLAY = {
     "career":       "Career / Session",
     "objectives":   "Objectives",
     "mining":       "Mining",
+    "surface":      "Surface",
     "engineering":  "Engineering",
     "commander":    "Commander",
     "status":       "Crew / Alerts",

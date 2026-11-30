@@ -78,12 +78,13 @@ strip until you open the Alerts section.
 | Alerts | `Ctrl+1` | The alert feed, with its Clear button |
 | Command | `Ctrl+2` | The Commander window (Info, Ranks, Wallet), Crew / SLF, and the Ship window |
 | Helm | `Ctrl+3` | The Helm panel: the game's controls and EDLD's automation, as buttons |
-| Objectives | `Ctrl+4` | Missions and colonization |
-| Exploration | `Ctrl+5` | Exploration / Exobiology beside Navigation |
-| Mining | `Ctrl+6` | Ring Hotspots and Surface Sites, each a filterable table |
-| Fleet | `Ctrl+7` | Ships — a line each, opened with **+** to its figures and fitting — stored modules, the fleet carrier and the squadron carrier |
-| Engineering | `Ctrl+8` | Fitting — each ship beside the build planned for it, the work left and its materials — and Materials |
-| Career | `Ctrl+9` | Career / Session |
+| Surface | `Ctrl+4` | What is round you on a body, live, beside its map: in a mode for what you are in — Mining, Exobiology, Vehicle or On foot (docs/SURFACE_SURVEY.md) |
+| Objectives | `Ctrl+5` | Missions and colonization |
+| Exploration | `Ctrl+6` | Exploration / Exobiology beside Navigation |
+| Mining | `Ctrl+7` | Ring Hotspots, Surface Sites and Grounds |
+| Fleet | `Ctrl+8` | Ships — a line each, opened with **+** to its figures and fitting — stored modules, the fleet carrier and the squadron carrier |
+| Engineering | `Ctrl+9` | Fitting — each ship beside the build planned for it, the work left and its materials — and Materials |
+| Career | `Ctrl+0` | Career / Session |
 
 EDCARS opens on Command, though Alerts leads the rail.
 

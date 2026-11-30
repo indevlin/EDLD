@@ -332,7 +332,7 @@ class EdcarsRail(QWidget):
         lay.setContentsMargins(0, GAP, 0, 0)
         lay.setSpacing(GAP)
         self.pills: dict[str, QPushButton] = {}
-        keys = {s.id: i + 1 for i, s in enumerate(H.numbered())}
+        keys = {s.id: H.shortcut_digit(i) for i, s in enumerate(H.numbered())}
         for sec in H.SECTIONS:
             b = RailPill(sec.label.upper(), ink)
             b.setObjectName("edcarsPill")
@@ -619,7 +619,7 @@ class EdcarsShell(QWidget):
         self._build_sections(block_classes, block_ids, on_clear_alerts)
 
         for i, sec in enumerate(H.numbered()):
-            sc = QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self)
+            sc = QShortcut(QKeySequence(f"Ctrl+{H.shortcut_digit(i)}"), self)
             sc.activated.connect(lambda sid=sec.id: self.show_section(sid))
 
         self._pulse = QTimer(self)

@@ -214,6 +214,11 @@ SECTIONS: tuple[Section, ...] = (
         groups=("helm",),
     ),
     Section(
+        "surface", "Surface",
+        parts=(Part("surface", title="Surface", tabs=False),),
+        groups=("surface",),
+    ),
+    Section(
         "objectives", "Objectives",
         parts=(Part("objectives", title="Objectives"),),
         groups=("missions", "colonisation"),
@@ -278,8 +283,14 @@ def shown(sec: Section, core=None) -> bool:
 
 
 def numbered() -> list[Section]:
-    """The sections Ctrl+1 to Ctrl+9 go to: those always on the rail."""
-    return [s for s in SECTIONS if not s.when][:9]
+    """The sections Ctrl+1 to Ctrl+9, then Ctrl+0, go to: those always on the
+    rail."""
+    return [s for s in SECTIONS if not s.when][:10]
+
+
+def shortcut_digit(index: int) -> str:
+    """The digit for the ``index``-th numbered section, from 0: 1 to 9, then 0."""
+    return str((index + 1) % 10)
 
 
 def section(sid: str) -> Optional[Section]:

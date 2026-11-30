@@ -19,6 +19,7 @@ from components.surface_mining import SurfaceMiningPlugin  # noqa: E402
 from core import panel_actions, surface_stats as S  # noqa: E402
 from core.surface_survey import POSITIONS, Position  # noqa: E402
 from core.windows import mining as W  # noqa: E402
+from core.windows import surface as SW  # noqa: E402
 from core.windows import wire  # noqa: E402
 
 R = 1_000_000.0
@@ -130,6 +131,7 @@ def _plugin(tmp_path):
     p._core = SimpleNamespace(load_setting=lambda s, d, warn=True: dict(d), gui_queue=None,
                               _plugins={}, state=SimpleNamespace(on_foot=False))
     p._core._plugins["surface_mining"] = p
+    p._situation = "rhino"
     p._system_address, p._body_id = SYS, BODY
     p._system_name, p._body_name = "Sys", "Body Z"
     from core.coverage import CoverageStore
@@ -145,14 +147,14 @@ def test_surface_tab_shows_tons_groups_and_ground(tmp_path):
                                 density_observed="Medium", amount="High")
     p._db.record_deposit(SYS, BODY, "alexandrite", _north(700), LON0, rigs=2)
     p._db.record_refines(a, 120)
-    tab = W.surface(p._core)
+    tab = SW.surface(p._core)
     cells = {r[1]: r[2] for r in tab.rows if r[0] == "cells"}
     mined, left = cells["monazite"][5], cells["monazite"][6]
     assert mined == "120 t" and left == f"{3 * 220 - 120:,}–{3 * 350 - 120:,} t"
     groups = [r for r in tab.rows if r[0] == "kv" and r[1] == "Group 1"]
     assert groups and groups[0][2].startswith("5 rigs, 2 deposits") and groups[0][4] == "group:0"
     assert any(r[0] == "text" and r[1].startswith("Rocky body, metallic magma") for r in tab.rows)
-    res = panel_actions.run(p._core, "mining.surface", "group:0")
+    res = panel_actions.run(p._core, "surface.surface", "group:0")
     assert res["ok"] and p.guide_target().key == "group:0"
     sc = p.map_scene()
     assert any(s["t"] == "dot" and s["label"] == "G1" for s in sc["shapes"])
@@ -165,8 +167,8 @@ def test_grounds_tab_and_wire(tmp_path):
     labels = [r[1] for r in tab.rows]
     assert "This body" in labels and "Rocky body, metallic magma" in labels
     assert "High density" in labels
-    ids = [x["id"] for x in wire.panels(p._core) if x["group"] == "mining"]
-    assert ids == ["mining.surface", "mining.hotspots", "mining.sites", "mining.grounds"]
+    ids = [x["id"] for x in wire.panels(p._core) if x["group"] in ("mining", "surface")]
+    assert ids == ["surface.surface", "mining.hotspots", "mining.sites", "mining.grounds"]
 
 
 def test_refines_are_logged_on_flush(tmp_path):
@@ -200,7 +202,7 @@ def test_grounds_tab_draws_on_desktop_and_terminal(tmp_path):
     g.show()
     g._tabs.setCurrentWidget(g.grounds)
     g.refresh_data()
-    assert g._grounds_rows and g._tabs.tabText(3) == "Grounds"
+    assert g._grounds_rows and g._tabs.tabText(2) == "Grounds"
 
     class Host(App):
         def compose(self):
@@ -229,7 +231,7 @@ def test_tables_hold_their_widths_and_alignment():
     wired = wire_rows(rows)
     assert wired[0]["align"] == ["r", "l"] and wired[1]["align"] == ["r", "l"]
     assert "align" not in wire_rows([R.table("X", (("A", 4),)), R.cells("x", ["1"])])[1]
-    assert W._turn(-5) == "▲    5°" and W._turn(100) == "▶▶ 100°" and W._turn(-40) == "◀   40°"
+    assert SW._turn(-5) == "▲    5°" and SW._turn(100) == "▶▶ 100°" and SW._turn(-40) == "◀   40°"
 
 
 def test_surface_columns_do_not_move_as_values_change(tmp_path):
@@ -239,8 +241,8 @@ def test_surface_columns_do_not_move_as_values_change(tmp_path):
     def head(at):
         POSITIONS.add(Position(ts=time.time(), latitude=at, longitude=LON0, heading=0.0,
                                body_name="Body Z", radius_m=R, in_srv=True, altitude=0.0))
-        return [r for r in W.surface(p._core).rows if r[0] == "table"][0][2]
+        return [r for r in SW.surface(p._core).rows if r[0] == "table"][0][2]
 
     near, far = head(LAT0), head(_north(-9000))
     assert near == far
-    assert [c[1] for c in near] == [c[1] for c in W.SURFACE_COLUMNS]
+    assert [c[1] for c in near] == [c[1] for c in SW.SURFACE_COLUMNS]

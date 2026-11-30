@@ -69,9 +69,10 @@ def _covered_box(cover: C.CoverageMap):
     return x0, y0, x1, y1
 
 
-def site_view(pos, *, cover=None, deposits=(), run=None, trace=None
-              ) -> tuple[float, float, float]:
-    """(x, y, half) in :func:`frame` metres: the view that holds the site."""
+def site_view(pos, *, cover=None, deposits=(), run=None, trace=None, points=(),
+              driven: bool = True) -> tuple[float, float, float]:
+    """(x, y, half) in :func:`frame` metres: the view that holds the site.
+    ``driven=False`` leaves the ground driven out of it (on foot)."""
     to_xy = frame(pos, cover)
     sx, sy = to_xy(pos.latitude, pos.longitude)
     xs, ys = [sx], [sy]
@@ -80,7 +81,7 @@ def site_view(pos, *, cover=None, deposits=(), run=None, trace=None
         xs.extend((x - r, x + r))
         ys.extend((y - r, y + r))
 
-    if cover is not None:
+    if cover is not None and driven:
         box = _covered_box(cover)
         if box is not None:
             add(box[0], box[1])
@@ -95,7 +96,8 @@ def site_view(pos, *, cover=None, deposits=(), run=None, trace=None
         if math.hypot(x - sx, y - sy) <= SITE_REACH_M:
             add(x, y)
     for lat, lon in list(getattr(run, "planned", []) or []) + \
-            list(getattr(run, "placed", []) or []) + list(getattr(trace, "fixes", []) or []):
+            list(getattr(run, "placed", []) or []) + list(getattr(trace, "fixes", []) or []) \
+            + list(points or []):
         add(*to_xy(lat, lon))
     if len(xs) <= 2:
         return sx, sy, SITE_EMPTY_HALF
@@ -131,18 +133,32 @@ def zoom_cycle(zoom, site_half: float):
 def build(pos, *, zoom=SITE, cover: Optional[C.CoverageMap] = None,
           deposits=(), target=None, run=None, trace=None, mode: str = "srv",
           body_label: str = "", groups=(), group_radius: float = 0.0,
-          site: Optional[tuple] = None) -> dict:
+          site: Optional[tuple] = None, show: str = "mining", pin=None,
+          samples: Optional[dict] = None) -> dict:
     """The scene round ``pos`` (a core.surface_survey.Position).
 
     ``zoom`` is SITE or one of HALVES. ``site`` is :func:`site_view`'s answer
     when the caller has it. ``mode`` is "srv", "ship" or "foot": in the ship a
-    dashed circle shows what an SRV put down here would scan.
+    dashed circle shows what an SRV put down here would scan. ``show`` is the
+    Surface panel's mode (core/surface_modes.py): rigs and one-stop groups for
+    mining, deposits for mining and vehicle, samples for exobiology. ``pin``
+    (a surface_nav.Target) is where the SRV was left, drawn whatever the mode.
+    ``samples`` is the species being sampled: positions taken in "at", rings
+    of its clonal "distance" round each.
     """
+    if show not in ("mining", "vehicle"):
+        deposits, groups = (), ()
+    if show != "mining":
+        run, trace, groups = None, None, ()
+    if show != "exobiology":
+        samples = None
+    extra = [(pin.latitude, pin.longitude)] if pin is not None else []
+    extra += list((samples or {}).get("at") or [])
     to_xy = frame(pos, cover)
     px, py = to_xy(pos.latitude, pos.longitude)
     if zoom is SITE:
         vx, vy, half = site or site_view(pos, cover=cover, deposits=deposits, run=run,
-                                         trace=trace)
+                                         trace=trace, points=extra)
     else:
         vx, vy, half = px, py, float(zoom)
 
@@ -204,7 +220,19 @@ def build(pos, *, zoom=SITE, cover: Optional[C.CoverageMap] = None,
             tone = "accent"
         shapes.append(M.dot(x, y, tone, M.commodity_code(name, taken), 2))
 
-    if target is not None and target.latitude is not None:
+    if samples:
+        for lat, lon in samples.get("at") or []:
+            x, y = rel(lat, lon)
+            shapes.append(M.ring(x, y, float(samples.get("distance") or 0), "warn"))
+            shapes.append(M.dot(x, y, "good", "", 1))
+
+    if pin is not None:
+        qx, qy = rel(pin.latitude, pin.longitude)
+        if mode == "foot":
+            shapes.append(M.line([(sx, sy), (qx, qy)], "good", dash=True))
+        shapes.append(M.dot(qx, qy, "good", "SRV", 3))
+
+    if target is not None and target.latitude is not None and show != "foot":
         tx, ty = rel(target.latitude, target.longitude)
         shapes.append(M.line([(sx, sy), (tx, ty)], "accent", dash=False))
 

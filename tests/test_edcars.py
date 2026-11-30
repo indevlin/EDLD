@@ -74,12 +74,12 @@ def test_every_window_has_a_place():
 
 def test_the_agreed_sections_in_order():
     assert [s.id for s in H.SECTIONS] == [
-        "alerts", "command", "helm", "objectives", "squad_goals", "exploration", "mining", "fleet",
-        "engineering", "career"]
+        "alerts", "command", "helm", "surface", "objectives", "squad_goals", "exploration",
+        "mining", "fleet", "engineering", "career"]
     assert [s.id for s in H.SECTIONS if s.when] == ["squad_goals"], "only while it applies"
     assert [s.id for s in H.numbered()] == [
-        "alerts", "command", "helm", "objectives", "exploration", "mining", "fleet",
-        "engineering", "career"], "Ctrl+1 to Ctrl+9 keep their sections"
+        "alerts", "command", "helm", "surface", "objectives", "exploration", "mining", "fleet",
+        "engineering", "career"], "Ctrl+1 to Ctrl+9, then Ctrl+0"
     assert H.DEFAULT_SECTION == "command"
     assert H.section("helm").label == "Helm"
     command = H.section("command")
@@ -513,8 +513,8 @@ def test_section_shortcuts_exist():
     from PySide6.QtGui import QShortcut
     w, _ = _window()
     keys = {s.key().toString() for s in w._edcars.findChildren(QShortcut)}
-    assert {f"Ctrl+{i}" for i in range(1, len(H.numbered()) + 1)} <= keys
-    assert "Ctrl+10" not in keys
+    assert {f"Ctrl+{H.shortcut_digit(i)}" for i in range(len(H.numbered()))} <= keys
+    assert "Ctrl+0" in keys and "Ctrl+10" not in keys
 
 
 # ── Options ───────────────────────────────────────────────────────────────────

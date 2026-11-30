@@ -28,6 +28,7 @@ from tui.blocks.career import CareerBlock
 from tui.blocks.ship_info   import ShipInfoBlock
 from tui.blocks.objectives  import ObjectivesBlock
 from tui.blocks.mining      import MiningBlock
+from tui.blocks.surface     import SurfaceBlock
 from tui.blocks.engineering import EngineeringBlock
 from tui.blocks.status      import StatusBlock
 from tui.blocks.navigation import NavigationBlock
@@ -89,6 +90,7 @@ _PLUGIN_TO_BLOCK: dict[str, str] = {
     "assets":        ("block-commander", "block-engineering"),
     "colonisation":  "block-objectives",
     "surface_mining": "block-mining",
+    "surface_live":  "block-surface",
     "ring_hotspots": "block-mining",
     "career":        "block-career",
     "navigation":    "block-nav",
@@ -109,6 +111,7 @@ _BLOCK_CLASSES = {
     "ship_info":    ShipInfoBlock,
     "objectives":   ObjectivesBlock,
     "mining":       MiningBlock,
+    "surface":      SurfaceBlock,
     "exploration":  ExplorationBlock,
     "engineering":  EngineeringBlock,
 }

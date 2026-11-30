@@ -617,6 +617,7 @@ BLOCK_DOM_ID = {
     "ship_info":    "block-ship",
     "objectives":   "block-objectives",
     "mining":       "block-mining",
+    "surface":      "block-surface",
     "exploration":  "block-exploration",
     "engineering":  "block-engineering",
     # Not a slot of the layout: the Helm panel along the foot (tui/blocks/helm.py).

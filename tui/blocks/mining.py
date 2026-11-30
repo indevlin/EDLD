@@ -1,8 +1,5 @@
 """tui/blocks/mining.py — Mining window (Textual).
 
-    Surface         the guide and this body's deposits, live; a row guides
-                    to its deposit, the buttons under it are the panel's
-                    actions (core/panel_actions.py)
     Ring Hotspots   hotspots with a filter; Edit › (or the row) opens
                     HotspotScreen; Add hotspot opens it blank
     Surface Sites   surface survey deposits with a filter; Edit › opens
@@ -18,7 +15,6 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.widgets    import Input, Static, TabbedContent, TabPane
 
 from tui.block_base     import TuiBlock
-from tui.map_view       import MapRow
 
 
 class MiningBlock(TuiBlock):
@@ -26,11 +22,6 @@ class MiningBlock(TuiBlock):
 
     def _compose_body(self) -> ComposeResult:
         with TabbedContent(id="mining-tabs"):
-            with TabPane("Surface", id="mining-tab-surface"):
-                with Horizontal(id="surface-split"):
-                    yield VerticalScroll(id="surface-scroll")
-                    yield MapRow({}, side=True, id="surface-map")
-                yield Horizontal(classes="mining-footer", id="surface-bar")
             with TabPane("Ring Hotspots", id="mining-tab-hotspots"):
                 yield Input(placeholder="Filter", id="hotspots-filter")
                 yield VerticalScroll(id="hotspots-scroll")
@@ -43,25 +34,13 @@ class MiningBlock(TuiBlock):
                 yield VerticalScroll(id="grounds-scroll")
 
     def on_mount(self) -> None:
-        try:
-            self.query_one("#surface-map", MapRow).on_zoom = lambda step: self._surface_press(
-                "map-zoom-in" if step > 0 else "map-zoom-out")
-        except Exception:
-            pass
         self._shown: dict[str, list] = {}
-        self._surface_labels: list | None = None
-        self._surface_msg = ""
-        self._surface_hold = 0.0
 
     def _plugin(self, name: str):
         return (getattr(self.core, "_plugins", None) or {}).get(name)
 
     def row_action(self, action: str) -> None:
-        """edit:<id> → HotspotScreen or DepositScreen, by the active tab; on
-        Surface, the panel's own actions."""
-        if self._active() == "mining-tab-surface":
-            self._surface_press(action)
-            return
+        """edit:<id> → HotspotScreen or DepositScreen, by the active tab."""
         if not action.startswith("edit:"):
             return
         rid = action.split(":", 1)[1]
@@ -86,63 +65,6 @@ class MiningBlock(TuiBlock):
         wid = str(getattr(event.widget, "id", ""))
         if wid == "hotspot-add-btn":
             self._open_hotspot(None)
-        elif isinstance(getattr(event.widget, "surface_action", None), str):
-            self._surface_press(event.widget.surface_action)
-
-    def _surface_press(self, action: str) -> None:
-        import time
-        from core import panel_actions
-        res = panel_actions.run(self.core, "mining.surface", action)
-        self._surface_msg = res.get("message") or ""
-        self._surface_hold = time.monotonic() + 4.0
-        self._shown.pop("surface", None)
-        self._surface_labels = None
-        self.refresh_data()
-
-    def _fill_surface(self) -> None:
-        import time
-        from core import panel_actions
-        from core.windows import mining as W
-        try:
-            scroll = self.query_one("#surface-scroll", VerticalScroll)
-            bar = self.query_one("#surface-bar", Horizontal)
-        except Exception:
-            return
-        rows, scene = W.split_map(W.surface(self.core).rows)
-        try:
-            side = self.query_one("#surface-map", MapRow)
-            side.display = scene is not None
-            if scene is not None:
-                side.set_scene(scene)
-        except Exception:
-            pass
-        old = self._shown.get("surface")
-        if rows != old:
-            self._shown["surface"] = rows
-            scroll.remove_children()
-            widgets = self.render_rows(rows)
-            for w in widgets:
-                w.add_class("mining-row")
-            if widgets:
-                scroll.mount(*widgets)
-        acts = [(a["id"], a["label"]) for a in
-                panel_actions.actions(self.core, "mining.surface") if not a.get("row")]
-        msg = (self._surface_msg if time.monotonic() < self._surface_hold
-               else panel_actions.footer(self.core, "mining.surface"))
-        key = (acts, msg)
-        if key != self._surface_labels_key():
-            self._surface_labels = acts
-            self._surface_key = key
-            bar.remove_children()
-            buttons = []
-            for aid, label in acts:
-                b = Static(f">> {label}", classes="footer-lbl")
-                b.surface_action = aid  # type: ignore[attr-defined]
-                buttons.append(b)
-            bar.mount(*buttons, Static(msg, classes="footer-lbl dim"))
-
-    def _surface_labels_key(self):
-        return getattr(self, "_surface_key", None)
 
     def _active(self) -> str:
         try:
@@ -158,9 +80,7 @@ class MiningBlock(TuiBlock):
         """Fills the active tab only; unchanged rows are not remounted."""
         from core.windows import mining as W
         tab = self._active()
-        if tab == "mining-tab-surface":
-            self._fill_surface()
-        elif tab == "mining-tab-hotspots":
+        if tab == "mining-tab-hotspots":
             self._fill("hotspots", W.hotspots)
         elif tab == "mining-tab-sites":
             self._fill("sites", W.surface_sites)

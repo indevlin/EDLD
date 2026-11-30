@@ -6,11 +6,25 @@ Last updated: 20261128
 
 ## Unreleased
 
+### Added: the Surface panel, live on a body (experimental)
+
+- A new **Surface** panel on EDCARS's rail, right after Helm, and a Surface
+  window on the classic desktop, in the terminal and on EDAM: what is round
+  you on a body, from Status.json, with a map beside it.
+- It works in a **mode** for what you are in. Mining in the Rhino, Exobiology
+  in the Nomad, Vehicle in the Scarab, the Scorpion and the ship, On foot on
+  foot — each changeable in **Settings…**. A mode picked by hand holds until
+  you next get in or out of something, then the default takes over again.
+- **Bring up Surface** for each SRV and for stepping out on foot, in the same
+  settings: EDCARS turns to the Surface panel as the SRV leaves the ship or you
+  step out. Back aboard the ship it returns to Command or Helm, as you choose —
+  only if you are still on Surface; anywhere else is left as you chose it. All
+  off by default.
+
 ### Added: a guide to any surface deposit, from orbit down (experimental)
 
-- The Mining window opens on a new **Surface** tab: the body you are at, its
-  recorded deposits nearest first with distance, bearing and which way to turn,
-  and the guide. Every interface draws it, and EDAM with its buttons.
+- In Mining and Vehicle modes the Surface panel lists the body's recorded
+  deposits nearest first, with distance, bearing and which way to turn.
 - Choose a deposit as the **guide target** from its row or with **Guide
   nearest**; **Next target** steps through the body's deposits and **Clear
   guide** lets it go. Before there is a position the guide names the body to
@@ -20,17 +34,26 @@ Last updated: 20261128
   shows in the ship and on foot as well as in the SRV, wherever the game
   gives a latitude.
 
-### Added: Mining comes up when the Rhino deploys (experimental)
+### Added: the way back to the SRV (experimental)
 
-- **Show Mining when the Rhino deploys**, under the Surface tab's buttons,
-  turns EDCARS to the Mining panel as the Rhino leaves the ship. When it docks
-  again EDCARS returns to the panel you pick — Command or Helm — but only if
-  you are still on Mining; anywhere else is left as you chose it. Off by
-  default; only the Rhino does this.
+- Step out of an SRV and EDLD pins where you left it. On foot the Surface
+  panel gives its distance, bearing and which way to turn, the map draws it
+  with a line from you, and the overlay's `survey_compass` panel leads with
+  it; the `survey_map` overlay panel shows on foot while there is a pin.
+- The pin goes when you get back in the SRV, board a ship, die or leave the
+  body, or with **Clear SRV pin**.
+
+### Added: exobiology sample spacing (experimental)
+
+- In Exobiology mode the Surface panel follows the species being sampled:
+  samples taken, its genus's clonal distance, and how far you are from the
+  nearest sample already taken — clear, or too close. The map rings each
+  sample at that distance, and a new overlay panel, `sample_guide`, carries
+  the same.
 
 ### Added: tracing a deposit's edge and planning its rigs (experimental)
 
-- **Trace border** on the Surface tab: drive once round a deposit in the SRV
+- **Trace border** in Mining mode: drive once round a deposit in the SRV
   and the lap closes itself back at the start (or **Finish lap**). The outline
   gives the area and room for a number of rigs, planned 80 m apart on a
   hexagonal grid fitted to the shape; that number fills the deposit's **Rigs**
@@ -39,12 +62,11 @@ Last updated: 20261128
   for three seconds within 15 m of the spot counts as the rig placed and moves
   the guide on; **Next rig** skips one and **Rig placed** records one by hand.
 - **Spacing** to the nearest rig already down — clear, tight or too close —
-  on the Surface tab and in a new overlay panel, `rig_guide`.
+  on the Surface panel and in a new overlay panel, `rig_guide`.
 
 ### Added: a map of the ground driven, on every interface (experimental)
 
-- The Surface tab has a map beside the rest of the tab, centred on you and
-  north up: the ground painted
+- The Surface panel has a map beside the rest of it, north up: the ground painted
   within 2 km of the SRV as you drive, kept per body and carried on when you
   come back; the body's deposits; the guide target with a line to it; the lap,
   the planned rigs and a 76–80 m band round each rig down; and in the ship a
@@ -63,9 +85,9 @@ Last updated: 20261128
   terminal (in braille), the overlay (a new `survey_map` panel, sized by
   `[Overlay] MapSize`) and EDAM all draw the same one.
 
-### Changed: steadier tables on the Surface and Grounds tabs
+### Changed: steadier tables on the Surface panel and the Grounds tab
 
-Each column of the Surface tab's deposit table, and of the Grounds table,
+Each column of the Surface panel's deposit table, and of the Grounds table,
 holds the width its values can reach, so columns no longer shift as distances
 and tons change or a cell fills in. Text (amount, state, what is found) is
 aligned left, figures right, and the turn's degrees line up whatever the
@@ -74,14 +96,14 @@ EDAM included.
 
 ### Added: one-stop groups, refill, tons left and what each kind of body holds (experimental)
 
-- **One-stop groups** under the body's deposits on the Surface tab and ringed
+- **One-stop groups** under the body's deposits on the Surface panel and ringed
   on the map: deposits within 1,250 m of one point with five rigs or more
   between them (four when nothing reaches five), the three richest. Click one
   to guide to it. `[SurfaceSurvey] GroupRadius` sets the radius, 500–2500 m.
 - **Refill:** a depleted site shows as *empty* for 14 days, then *may be
   back*, and after 40 days returns to the compass as refilled.
 - **Tons:** each ton refined is now logged against its deposit, so the Surface
-  tab shows the tons mined this cycle and an estimate of what is left, from the
+  panel shows the tons mined this cycle and an estimate of what is left, from the
   rig count and density. Your own completed cycles replace the field figures.
 - A new **Grounds** tab in the Mining window, on every interface: each kind of
   body, how many have deposits recorded, and the commodities found on the most

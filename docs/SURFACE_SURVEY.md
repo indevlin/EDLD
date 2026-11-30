@@ -87,9 +87,11 @@ flagging it as test data and recording the right one.
 
 ## The Mining window
 
-The **Mining** window (its own section in EDCARS, `Ctrl+6`; in the Dashboard,
-choose it for a large position in Options → Interface) has two tabs, each a
-table with a filter box that matches any column.
+The **Mining** window (its own section in EDCARS, `Ctrl+7`; in the Dashboard,
+choose it for a large position in Options → Interface) holds the records:
+**Surface Sites** and **Ring Hotspots**, each a table with a filter box that
+matches any column, and **Grounds** (below). What is round you on a body, live,
+is the Surface panel.
 
 **Surface Sites** lists every deposit in the local survey store, the same
 columns as the shared sheet: system, body, gravity, mining site, commodity,
@@ -118,12 +120,56 @@ Gravity and the system name come from the exploration catalog. EDLD fills them
 at startup for any deposit missing them, so a body scanned after the deposit was
 recorded catches up on the next launch; a body never scanned shows a blank.
 
-## The Surface tab and the guide
+## The Surface panel
 
-The Mining window's first tab, **Surface**, is live: it follows Status.json
-while you are over a body. It lists the deposits recorded on the body you are
-at, nearest first, with the distance, the bearing, which way to turn from where
-the nose points, and what the survey knows about each.
+**Surface** is its own section in EDCARS, right after Helm (`Ctrl+4`), and a
+window of its own on the classic desktop, in the terminal and on EDAM. It is
+live: it follows Status.json while you are on or over a body, with the map
+beside it.
+
+### Modes
+
+It works in a **mode** for what you are in:
+
+| Mode | Shows |
+|---|---|
+| Mining | The guide, the rigs being planned and placed, the body's deposits with tons and refill, one-stop groups |
+| Exobiology | The species being sampled, samples taken, its clonal distance, and the spacing to the samples already taken |
+| Vehicle | The guide to a target, and the map |
+| On foot | The way back to the SRV |
+
+| In | Mode by default |
+|---|---|
+| Rhino | Mining |
+| Nomad | Exobiology |
+| Scarab, Scorpion | Vehicle |
+| On foot | On foot |
+| Ship | Vehicle |
+
+Change the defaults in **Settings…** at the top of the panel. The **Mode**
+selector beside it picks a mode by hand; that holds until you next get in or
+out of something — deploy, dock, step out, get back in — and then the default
+for where you are takes over again, so a mode picked for a moment cannot leave
+you in the wrong one next time. In the terminal and on EDAM, **Mode** steps
+through them. While you are on foot with the SRV parked, every mode shows the
+way back to it.
+
+### Bringing up the panel
+
+**Settings…** also has **Bring up Surface** for each SRV and for stepping out
+on foot: EDCARS turns to the Surface panel as that SRV leaves the ship, or as
+you step out. Getting back into the SRV from foot does not turn it again —
+you are already out there. **On boarding the ship, from Surface, return to**
+picks Command or Helm for when you are back aboard — only if you are still on
+Surface then; if you have gone to another panel, EDCARS leaves you there.
+EDLD reading back the day's journal when it starts turns nothing. All of it is
+off by default, and kept between sessions.
+
+### The guide
+
+In Mining and Vehicle modes the panel lists the deposits recorded on the body
+you are at, nearest first, with the distance, the bearing, which way to turn
+from where the nose points, and what the survey knows about each.
 
 Pick a deposit — click its row, or **Guide nearest** — and it becomes the
 **guide target**. The guide holds it wherever you go: before there is a
@@ -134,28 +180,40 @@ target** steps through the body's deposits, nearest first, and **Clear guide**
 lets it go. Depleted sites are left out.
 
 The overlay's `survey_compass` panel puts the target at the top, then the
-nearest deposits, and is now shown wherever the game gives a latitude — in the
-ship as well as the SRV and on foot. EDAM shows the Surface tab with its
-buttons, and a row tapped there guides to that deposit.
+nearest deposits, and is shown wherever the game gives a latitude — in the
+ship as well as the SRV and on foot.
 
 The bearing is the game's own position, compared on a sphere of the body's
 radius. It does not know about terrain, so a ridge between you and the target
 is yours to drive round.
 
-## Showing Mining when the Rhino deploys
+### The way back to the SRV
 
-Under the Surface tab's buttons, **Show Mining when the Rhino deploys** turns
-EDCARS to the Mining panel as the Rhino leaves the ship. **On reboarding, from
-Mining, return to** picks Command or Helm for when it docks again — and that
-happens only if you are still on Mining then; if you have gone to another
-panel, EDCARS leaves you there. Other SRVs change nothing, nor does EDLD
-reading back the day's journal when it starts. Both choices are kept between
-sessions.
+Step out of an SRV and EDLD pins where you left it: the last position the game
+gave while you were still in it. On foot the panel gives its distance, bearing
+and which way to turn from where you face; the map draws it, with a line from
+you; and the overlay's `survey_compass` panel leads with it, while the
+`survey_map` panel shows on foot as long as there is a pin. The pin goes when
+you get back in the SRV, board a ship, die or leave the body, or with **Clear
+SRV pin**. Stepping out of the ship sets none: the ship comes when called.
+
+What happens if the SRV is destroyed while you are away from it is not known
+yet; the pin may stay until one of those clears it.
+
+### Exobiology samples
+
+In Exobiology mode the panel follows the species you are sampling. Each sample
+— the game's Log, Sample and Analyse — keeps the position it was taken at.
+The panel shows how many of the three are done, the clonal distance for its
+genus (the distance the next sample must be from every earlier one), and how
+far you are from the nearest: *clear* at that distance or more, *too close*
+under it. The map rings each sample at the clonal distance, and the overlay's
+`sample_guide` panel carries the same. Logging another species starts again.
 
 ## Planning rigs
 
 Rigs closer than 76 m to each other do not deploy, so how many a deposit takes
-depends on its shape. The Surface tab measures it for you.
+depends on its shape. The Surface panel measures it for you, in Mining mode.
 
 1. In the SRV at the deposit's edge, press **Trace border** and drive once round
    the edge. The lap closes by itself when you come back within 10 m of where
@@ -181,9 +239,11 @@ count is an estimate: the ground is not flat and a lap is not the exact edge.
 
 ## The map
 
-The Surface tab's map stands to the right of the rest of the tab, as tall as
-the window allows, so the guide, rigs and deposits fit beside it without
-scrolling. EDAM, on a phone's narrow screen, puts it in line instead. North is up.
+The Surface panel's map stands to the right of the rest of the panel, as tall
+as the window allows, so the guide, rigs and deposits fit beside it without
+scrolling. What it draws follows the mode: rigs and one-stop groups in Mining,
+deposits in Mining and Vehicle, samples in Exobiology, the SRV pin in every
+mode. EDAM, on a phone's narrow screen, puts it in line instead. North is up.
 
 Zoomed all the way out, the map shows **the site** you are at, not the body:
 the ground driven on this map, the deposits within 10 km of you, the rigs, the
@@ -251,7 +311,7 @@ replaces the field one (±15%), and the Grounds tab shows both.
 by its volcanism), rocky ice, icy — with how many bodies of that kind have
 deposits recorded, and the commodities found on the largest share of them. It
 says where to look, not what a site holds: the game does not say until you
-are there. Deposits fetched from the shared sheet count too. The Surface tab
+are there. Deposits fetched from the shared sheet count too. The Surface panel
 gives the same line for the body you are at.
 
 ## Identity and duplicates

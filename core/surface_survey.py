@@ -92,6 +92,11 @@ class PositionRing:
         with self._lock:
             return self._ring[-1] if self._ring else None
 
+    def snapshot(self) -> list[Position]:
+        """The ring, oldest first."""
+        with self._lock:
+            return list(self._ring)
+
     def __len__(self) -> int:
         with self._lock:
             return len(self._ring)

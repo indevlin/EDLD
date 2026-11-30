@@ -51,6 +51,7 @@ from gui.blocks.navigation   import NavigationBlock
 from gui.blocks.ship_info    import ShipInfoBlock
 from gui.blocks.objectives   import ObjectivesBlock
 from gui.blocks.mining       import MiningBlock
+from gui.blocks.surface      import SurfaceBlock
 from gui.blocks.engineering  import EngineeringBlock
 from gui.blocks.status       import StatusBlock
 from gui.blocks.helm         import HelmBlock
@@ -107,6 +108,7 @@ _PLUGIN_TO_BLOCK: dict[str, str] = {
     "ship_info":     "block-ship",
     "objectives":    "block-objectives",
     "surface_mining": "block-mining",
+    "surface_live":  "block-surface",
     "ring_hotspots": "block-mining",
     "status":        "block-status",
     "automation":    "block-helm",
@@ -121,6 +123,7 @@ _BLOCK_CLASSES = {
     "ship_info":    ShipInfoBlock,
     "objectives":   ObjectivesBlock,
     "mining":       MiningBlock,
+    "surface":      SurfaceBlock,
     "engineering":  EngineeringBlock,
     "status":       StatusBlock,
     "exploration":  ExplorationBlock,
@@ -136,6 +139,7 @@ BLOCK_ID = {
     "ship_info":     "block-ship",
     "objectives":    "block-objectives",
     "mining":        "block-mining",
+    "surface":       "block-surface",
     "engineering":   "block-engineering",
     "status":        "block-status",
     "exploration":  "block-exploration",
@@ -438,16 +442,16 @@ class EdldWindow(QMainWindow):
                 self._edcars.note_alerts()
 
     def _on_panel_switch(self, payload) -> None:
-        """("srv-out", "mining"): the Rhino deployed with the Mining panel's
-        switch on — show Mining. ("srv-in", panel): it docked — hand back to
-        ``panel``, but only from Mining: anywhere else was the commander's
-        own choice."""
+        """("srv-out", "surface"): an SRV deployed or the commander stepped out
+        with Surface asked for — show it. ("srv-in", panel): back aboard the
+        ship — hand back to ``panel``, but only from Surface: anywhere else
+        was the commander's own choice."""
         if self._edcars is None or not isinstance(payload, tuple) or len(payload) != 2:
             return
         kind, sid = payload
         if kind == "srv-out":
             self._edcars.show_section(sid)
-        elif kind == "srv-in" and self._edcars.current_section() == "mining":
+        elif kind == "srv-in" and self._edcars.current_section() == "surface":
             self._edcars.show_section(sid)
 
     def _on_update_notice(self, payload) -> None:

@@ -18,6 +18,7 @@ from core import coverage as C, map_scene as M, overlay_panels as op, surface_ma
 from core.surface_survey import POSITIONS, Position  # noqa: E402
 from core.windows import R, wire_rows  # noqa: E402
 from core.windows import mining as W  # noqa: E402
+from core.windows import surface as SW  # noqa: E402
 
 
 import pytest  # noqa: E402
@@ -141,6 +142,7 @@ def _plugin(tmp_path):
     p._core = SimpleNamespace(load_setting=lambda s, d, warn=True: dict(d), gui_queue=None,
                               _plugins={}, state=SimpleNamespace(on_foot=False))
     p._core._plugins["surface_mining"] = p
+    p._situation = "rhino"
     p._system_address, p._body_id = SYS, BODY
     p._system_name, p._body_name = "Sys", "Body Q"
     p._covers = C.CoverageStore(tmp_path / "coverage.db")
@@ -161,7 +163,7 @@ def test_driving_paints_and_saves(tmp_path):
     assert "border 4.8 km" in p.set_map_border()
     assert "Set border" in [a["label"] for a in p.surface_actions()]
     assert p.map_zoom().endswith("round you")
-    tab = W.surface(p._core)
+    tab = SW.surface(p._core)
     maps = [r for r in tab.rows if r[0] == "map"]
     assert len(maps) == 1 and maps[0][1]["half"] == p._zoom
     assert "Zoom in" in [a["label"] for a in p.surface_actions()]

@@ -90,6 +90,7 @@ DEFAULT_PANELS = {
     "survey_compass": {"Zone": "centre", "Mode": "off", "Order": 1},
     "rig_guide":      {"Zone": "centre", "Mode": "off", "Order": 2},
     "survey_map":     {"Zone": "dock-right", "Mode": "off", "Order": 1},
+    "sample_guide":   {"Zone": "centre", "Mode": "off", "Order": 3},
 }
 
 

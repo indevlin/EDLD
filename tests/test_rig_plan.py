@@ -18,6 +18,7 @@ from core.geo import surface_distance  # noqa: E402
 from core.overlay_panels import PanelContext  # noqa: E402
 from core.surface_survey import POSITIONS, Position  # noqa: E402
 from core.windows import mining as W  # noqa: E402
+from core.windows import surface as SW  # noqa: E402
 
 
 import pytest  # noqa: E402
@@ -142,6 +143,7 @@ def _plugin(tmp_path):
     p._core = SimpleNamespace(load_setting=lambda s, d, warn=True: dict(d), gui_queue=None,
                               _plugins={})
     p._core._plugins["surface_mining"] = p
+    p._situation = "rhino"
     from core.coverage import CoverageStore
     p._covers = CoverageStore(tmp_path / "coverage.db")
     p._system_address, p._body_id = SYS, BODY
@@ -159,8 +161,8 @@ def test_plugin_trace_plan_fill_and_guide(tmp_path):
     dep, _ = p._db.record_deposit(SYS, BODY, "monazite", LAT0, LON0)
     lap = _lap_ll(110)
     _drive(*lap[0])
-    assert "tracing" in panel_actions.run(p._core, "mining.surface", "rig-trace")["message"]
-    ids = [a["id"] for a in panel_actions.actions(p._core, "mining.surface")]
+    assert "tracing" in panel_actions.run(p._core, "surface.surface", "rig-trace")["message"]
+    ids = [a["id"] for a in panel_actions.actions(p._core, "surface.surface")]
     assert "rig-finish" in ids and "rig-trace" not in ids
     for lat, lon in lap[1:]:
         _drive(lat, lon)
@@ -171,11 +173,11 @@ def test_plugin_trace_plan_fill_and_guide(tmp_path):
     t = p.guide_target()
     assert t.key == "rig:0" and t.label == f"Rig 1 of {v['planned']}"
     assert "room for about" in p._rig_msg
-    tab = W.surface(p._core)
+    tab = SW.surface(p._core)
     labels = [r[1] for r in tab.rows if r[0] == "kv"]
     assert "Planned" in labels and "Placed" in labels
     # Next rig moves the guide on.
-    panel_actions.run(p._core, "mining.surface", "rig-skip")
+    panel_actions.run(p._core, "surface.surface", "rig-skip")
     assert p.guide_target().key == "rig:1"
 
 

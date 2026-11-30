@@ -234,7 +234,7 @@ desktop window carries all of them on its menus as well.
 | `Ctrl+Q` | Quit EDLD |
 | `Ctrl+P` | Command palette (terminal dashboard only) |
 | `F11` | Full screen (desktop window only) |
-| `Ctrl+1`…`Ctrl+9` | EDCARS: Alerts, Command, Helm, Objectives, Exploration, Mining, Fleet, Engineering, Career (desktop window only) |
+| `Ctrl+1`…`Ctrl+9`, `Ctrl+0` | EDCARS: Alerts, Command, Helm, Surface, Objectives, Exploration, Mining, Fleet, Engineering, Career (desktop window only) |
 
 ---
 

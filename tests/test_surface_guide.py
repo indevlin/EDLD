@@ -16,6 +16,7 @@ from core import panel_actions, surface_nav as nav  # noqa: E402
 from core.overlay_panels import PanelContext  # noqa: E402
 from core.surface_survey import POSITIONS, Position  # noqa: E402
 from core.windows import mining as W  # noqa: E402
+from core.windows import surface as SW  # noqa: E402
 
 
 import pytest  # noqa: E402
@@ -42,6 +43,7 @@ def _plugin(tmp_path):
     p._core = SimpleNamespace(load_setting=lambda s, d, warn=True: dict(d), gui_queue=None,
                               _plugins={})
     p._core._plugins["surface_mining"] = p
+    p._situation = "rhino"
     from core.coverage import CoverageStore
     p._covers = CoverageStore(tmp_path / "coverage.db")
     p._system_address, p._body_id = SYS, BODY
@@ -113,20 +115,20 @@ def test_surface_tab_rows_guide_to_their_deposit(tmp_path):
     p = _plugin(tmp_path)
     POSITIONS.add(_pos(in_srv=True))
     dep, _ = p._db.record_deposit(SYS, BODY, "monazite", 10.001, 20.0)
-    tab = W.surface(p._core)
+    tab = SW.surface(p._core)
     cells = [r for r in tab.rows if r[0] == "cells"]
     assert cells and cells[0][4] == f"guide:{dep}"
-    acts = {a["id"] for a in panel_actions.actions(p._core, "mining.surface")}
+    acts = {a["id"] for a in panel_actions.actions(p._core, "surface.surface")}
     assert {"guide-nearest", "guide-next", f"guide:{dep}"} <= acts
-    res = panel_actions.run(p._core, "mining.surface", f"guide:{dep}")
+    res = panel_actions.run(p._core, "surface.surface", f"guide:{dep}")
     assert res["ok"] and p.guide_target().key == dep
-    tab = W.surface(p._core)
+    tab = SW.surface(p._core)
     assert any(r[0] == "kv" and r[1] == "Target" for r in tab.rows)
-    assert "monazite" in panel_actions.footer(p._core, "mining.surface")
+    assert "monazite" in panel_actions.footer(p._core, "surface.surface")
 
 
 def test_surface_tab_without_the_component():
-    tab = W.surface(SimpleNamespace(_plugins={}))
+    tab = SW.surface(SimpleNamespace(_plugins={}))
     assert tab.id == "surface" and tab.rows
 
 
@@ -140,28 +142,29 @@ def _ui_core(tmp_path):
     return core, p
 
 
-def test_tui_surface_tab_draws_and_guides(tmp_path):
+def test_tui_surface_window_draws_and_guides(tmp_path):
     import asyncio
     import pytest
     pytest.importorskip("textual")
     from textual.app import App
-    from tui.blocks.mining import MiningBlock
+    from tui.blocks.surface import SurfaceBlock
     core, p = _ui_core(tmp_path)
 
     class Host(App):
         def compose(self):
-            yield MiningBlock(core)
+            yield SurfaceBlock(core)
 
     async def run():
         app = Host()
         async with app.run_test() as pilot:
-            block = app.query_one(MiningBlock)
+            block = app.query_one(SurfaceBlock)
             block.refresh_data()
             await pilot.pause()
             assert len(block.query_one("#surface-scroll").children) > 3
             bar = block.query_one("#surface-bar")
             presses = [w for w in bar.children if getattr(w, "surface_action", None)]
-            assert [w.surface_action for w in presses][:2] == ["guide-nearest", "guide-next"]
+            assert [w.surface_action for w in presses][:3] == ["mode-next", "guide-nearest",
+                                                               "guide-next"]
             block.row_action("guide-nearest")
             await pilot.pause()
             assert p.guide_target() is not None
@@ -169,18 +172,20 @@ def test_tui_surface_tab_draws_and_guides(tmp_path):
     asyncio.run(run())
 
 
-def test_gui_surface_tab_draws_and_guides(tmp_path):
+def test_gui_surface_window_draws_and_guides(tmp_path):
     import os
     import pytest
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
-    from gui.blocks.mining import MiningBlock
+    from gui.blocks.surface import SurfaceBlock
     QApplication.instance() or QApplication([])
     core, p = _ui_core(tmp_path)
-    block = MiningBlock(core)
-    block._refresh_surface()
-    assert [b.text() for b in block._surface_buttons][:2] == ["Guide nearest", "Next target"]
-    block._surface_buttons[0].click()
+    block = SurfaceBlock(core)
+    block.show()
+    block.refresh_data()
+    assert [b.text() for b in block._buttons][:2] == ["Guide nearest", "Next target"]
+    assert block._mode.currentData() == "mining"
+    block._buttons[0].click()
     assert p.guide_target() is not None
-    assert "guiding" in block._surface_msg.text()
+    assert "guiding" in block._msg.text()
