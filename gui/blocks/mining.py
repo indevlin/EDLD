@@ -40,8 +40,15 @@ class MiningBlock(GuiBlock):
         v = QVBoxLayout(page)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(2)
+        split = QHBoxLayout()
+        split.setContentsMargins(0, 0, 0, 0)
+        split.setSpacing(6)
         self._surface_scroll = self.scroll()
-        v.addWidget(self._surface_scroll, 1)
+        split.addWidget(self._surface_scroll, 1)
+        self._surface_map = MapRow({}, palette=self.palette_map, side=True)
+        self._surface_map.hide()
+        split.addWidget(self._surface_map, 0)
+        v.addLayout(split, 1)
         bar = QHBoxLayout()
         bar.setContentsMargins(4, 2, 4, 2)
         self._surface_bar = bar
@@ -52,7 +59,6 @@ class MiningBlock(GuiBlock):
         bar.addWidget(self._surface_msg)
         v.addLayout(bar)
         self._surface_rows: list | None = None
-        self._surface_map: MapRow | None = None
         self._surface_labels: list | None = None
         self._surface_hold = 0.0
         return page
@@ -60,13 +66,13 @@ class MiningBlock(GuiBlock):
     def _refresh_surface(self) -> None:
         from core import panel_actions
         from core.windows import mining as W
-        rows = W.surface(self.core).rows
+        rows, scene = W.split_map(W.surface(self.core).rows)
+        self._surface_map.setVisible(scene is not None)
+        if scene is not None:
+            self._surface_map.set_scene(scene)
         if rows != self._surface_rows:
-            old, self._surface_rows = self._surface_rows, rows
-            if not self._map_only_change(old, rows):
-                widgets = self.render_rows(rows)
-                self._surface_map = next((w for w in widgets if isinstance(w, MapRow)), None)
-                self._surface_scroll.set_rows(widgets)
+            self._surface_rows = rows
+            self._surface_scroll.set_rows(self.render_rows(rows))
         acts = [a for a in panel_actions.actions(self.core, SURFACE_PANEL) if not a.get("row")]
         labels = [(a["id"], a["label"]) for a in acts]
         if labels != self._surface_labels:
@@ -83,19 +89,6 @@ class MiningBlock(GuiBlock):
                 self._surface_buttons.append(b)
         if time.monotonic() >= self._surface_hold:
             self._surface_msg.setText(panel_actions.footer(self.core, SURFACE_PANEL))
-
-    def _map_only_change(self, old, rows) -> bool:
-        """Only the map moved: redraw it in place rather than every row."""
-        if old is None or self._surface_map is None or len(old) != len(rows):
-            return False
-        for a, b in zip(old, rows):
-            if a == b:
-                continue
-            if a[0] == b[0] == "map":
-                self._surface_map.set_scene(b[1])
-                continue
-            return False
-        return True
 
     def row_action(self, action: str) -> None:
         """A Surface row or button: core/panel_actions.py runs it."""

@@ -146,22 +146,39 @@ def render_text(scene: dict, cols: int, rows: int, theme: str = "default") -> Te
 
 
 class MapRow(Widget):
-    """A map row: as wide as the window, half as many rows tall."""
+    """A map row: as wide as the window, half as many rows tall.
+
+    ``side=True`` stands it beside other rows instead: as tall as it is given,
+    twice as many columns wide (a character is about twice as tall as wide),
+    up to SIDE_SHARE of its parent's width.
+    """
 
     DEFAULT_CSS = """
     MapRow { width: 1fr; height: 22; }
+    MapRow.side { width: 44; height: 1fr; }
     """
 
-    def __init__(self, scene: dict, theme: str = "default") -> None:
-        super().__init__()
+    SIDE_SHARE = 0.6
+
+    def __init__(self, scene: dict, theme: str = "default", side: bool = False,
+                 **kwargs) -> None:
+        super().__init__(classes="side" if side else "", **kwargs)
         self.scene = scene or {}
         self._theme = theme
+        self._side = side
 
     def set_scene(self, scene: dict) -> None:
         self.scene = scene or {}
         self.refresh()
 
     def on_resize(self, _event) -> None:
+        if self._side:
+            parent = getattr(self.parent, "size", None)
+            room = int(parent.width * self.SIDE_SHARE) if parent else 80
+            want = max(16, min(room, (self.size.height - 1) * 2))
+            if self.styles.width is None or self.styles.width.value != want:
+                self.styles.width = want
+            return
         want = max(10, min(36, self.size.width // 2)) + 1
         if self.styles.height is None or self.styles.height.value != want:
             self.styles.height = want

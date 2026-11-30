@@ -439,27 +439,45 @@ class KVRow(_GroupedRow):
 
 
 class MapRow(QWidget):
-    """A map (core/map_scene.py), square across the window up to MAX_PX."""
+    """A map (core/map_scene.py), square.
+
+    In a column of rows it spans the width, up to MAX_PX. ``side=True`` stands
+    it beside them instead: as tall as the space it is given, and as wide,
+    up to SIDE_SHARE of its parent's width.
+    """
 
     MAX_PX = 520
     MIN_PX = 180
+    SIDE_SHARE = 0.6
 
     def __init__(self, scene: dict, palette: dict | None = None,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, side: bool = False) -> None:
         super().__init__(parent)
         self._palette = palette or rgb("default")
         self._scene = scene or {}
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setMinimumHeight(self.MIN_PX)
+        self._side = side
+        if side:
+            self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+            self.setMinimumWidth(self.MIN_PX)
+        else:
+            self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            self.setMinimumHeight(self.MIN_PX)
 
     def set_scene(self, scene: dict) -> None:
         self._scene = scene or {}
         self.update()
 
     def resizeEvent(self, event) -> None:      # noqa: N802 (Qt naming)
-        side = max(self.MIN_PX, min(self.MAX_PX, self.width() - 8))
-        if self.height() != side:
-            self.setFixedHeight(side)
+        if self._side:
+            room = self.parentWidget().width() * self.SIDE_SHARE if self.parentWidget() \
+                else self.height()
+            side = int(max(self.MIN_PX, min(self.height(), room)))
+            if self.width() != side:
+                self.setFixedWidth(side)
+        else:
+            side = max(self.MIN_PX, min(self.MAX_PX, self.width() - 8))
+            if self.height() != side:
+                self.setFixedHeight(side)
         super().resizeEvent(event)
 
     def paintEvent(self, _event) -> None:      # noqa: N802 (Qt naming)

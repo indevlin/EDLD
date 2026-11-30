@@ -18,6 +18,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.widgets    import Input, Static, TabbedContent, TabPane
 
 from tui.block_base     import TuiBlock
+from tui.map_view       import MapRow
 
 
 class MiningBlock(TuiBlock):
@@ -26,7 +27,9 @@ class MiningBlock(TuiBlock):
     def _compose_body(self) -> ComposeResult:
         with TabbedContent(id="mining-tabs"):
             with TabPane("Surface", id="mining-tab-surface"):
-                yield VerticalScroll(id="surface-scroll")
+                with Horizontal(id="surface-split"):
+                    yield VerticalScroll(id="surface-scroll")
+                    yield MapRow({}, side=True, id="surface-map")
                 yield Horizontal(classes="mining-footer", id="surface-bar")
             with TabPane("Ring Hotspots", id="mining-tab-hotspots"):
                 yield Input(placeholder="Filter", id="hotspots-filter")
@@ -100,11 +103,16 @@ class MiningBlock(TuiBlock):
             bar = self.query_one("#surface-bar", Horizontal)
         except Exception:
             return
-        rows = W.surface(self.core).rows
+        rows, scene = W.split_map(W.surface(self.core).rows)
+        try:
+            side = self.query_one("#surface-map", MapRow)
+            side.display = scene is not None
+            if scene is not None:
+                side.set_scene(scene)
+        except Exception:
+            pass
         old = self._shown.get("surface")
-        if rows != old and self._map_only_change(old, rows, scroll):
-            self._shown["surface"] = rows
-        elif rows != old:
+        if rows != old:
             self._shown["surface"] = rows
             scroll.remove_children()
             widgets = self.render_rows(rows)
@@ -127,27 +135,6 @@ class MiningBlock(TuiBlock):
                 b.surface_action = aid  # type: ignore[attr-defined]
                 buttons.append(b)
             bar.mount(*buttons, Static(msg, classes="footer-lbl dim"))
-
-    @staticmethod
-    def _map_only_change(old, rows, scroll) -> bool:
-        """Only the map moved: redraw it in place rather than every row."""
-        from tui.map_view import MapRow
-        if old is None or len(old) != len(rows):
-            return False
-        maps = [w for w in scroll.children if isinstance(w, MapRow)]
-        changed = []
-        for a, b in zip(old, rows):
-            if a == b:
-                continue
-            if a[0] == b[0] == "map":
-                changed.append(b[1])
-                continue
-            return False
-        if len(changed) != len(maps):
-            return False
-        for w, scene in zip(maps, changed):
-            w.set_scene(scene)
-        return True
 
     def _surface_labels_key(self):
         return getattr(self, "_surface_key", None)

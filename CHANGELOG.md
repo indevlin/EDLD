@@ -35,7 +35,8 @@ Last updated: 20261128
 
 ### Added: a map of the ground driven, on every interface (experimental)
 
-- The Surface tab has a map, centred on you and north up: the ground painted
+- The Surface tab has a map beside the rest of the tab, centred on you and
+  north up: the ground painted
   within 2 km of the SRV as you drive, kept per body and carried on when you
   come back; the body's deposits; the guide target with a line to it; the lap,
   the planned rigs and a 76–80 m band round each rig down; and in the ship a

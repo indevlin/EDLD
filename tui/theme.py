@@ -222,6 +222,8 @@ DepositScreen, HotspotScreen {
 #hotspot-dialog .key { width: 30%; }
 #hotspot-fields { height: auto; }
 .mining-footer { height: 1; }
+#surface-split { height: 1fr; }
+#surface-scroll { width: 1fr; }
 #hotspots-scroll, #sites-scroll { overflow-x: auto; }
 .mining-row { width: auto; min-width: 100%; }
 .mining-row Label { width: auto; }

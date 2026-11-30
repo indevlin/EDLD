@@ -171,7 +171,9 @@ count is an estimate: the ground is not flat and a lap is not the exact edge.
 
 ## The map
 
-The Surface tab's map is centred on you, north up, with a 1 km grid at the
+The Surface tab's map stands to the right of the rest of the tab, as tall as
+the window allows, so the guide, rigs and deposits fit beside it without
+scrolling. EDAM, on a phone's narrow screen, puts it in line instead. It is centred on you, north up, with a 1 km grid at the
 widest zoom. **Zoom** steps through 12 km, 6 km, 3 km, 1.2 km and 300 m across;
 tracing a lap switches to 300 m, where rigs 80 m apart are easy to tell apart.
 

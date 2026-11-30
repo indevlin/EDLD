@@ -166,6 +166,20 @@ def _rig_rows(view: dict) -> list:
     return rows
 
 
+def split_map(rows: list) -> tuple[list, dict | None]:
+    """The Surface rows without the map, and the map's scene: for an interface
+    that stands the map beside the rows rather than among them."""
+    out, scene = [], None
+    for i, r in enumerate(rows):
+        if r[0] == "map":
+            scene = r[1]
+            continue
+        if r[0] == "hdr" and r[1] == "MAP" and i + 1 < len(rows) and rows[i + 1][0] == "map":
+            continue
+        out.append(r)
+    return out, scene
+
+
 def surface_view(core) -> dict | None:
     plugin = _plugin(core, "surface_mining")
     fn = getattr(plugin, "live_view", None)
