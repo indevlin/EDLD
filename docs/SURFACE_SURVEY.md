@@ -142,6 +142,16 @@ The bearing is the game's own position, compared on a sphere of the body's
 radius. It does not know about terrain, so a ridge between you and the target
 is yours to drive round.
 
+## Showing Mining when the Rhino deploys
+
+Under the Surface tab's buttons, **Show Mining when the Rhino deploys** turns
+EDCARS to the Mining panel as the Rhino leaves the ship. **On reboarding, from
+Mining, return to** picks Command or Helm for when it docks again — and that
+happens only if you are still on Mining then; if you have gone to another
+panel, EDCARS leaves you there. Other SRVs change nothing, nor does EDLD
+reading back the day's journal when it starts. Both choices are kept between
+sessions.
+
 ## Planning rigs
 
 Rigs closer than 76 m to each other do not deploy, so how many a deposit takes

@@ -416,6 +416,8 @@ class EdldWindow(QMainWindow):
                             dirty.update(self._blocks)
                     elif msg_type == "update_notice":
                         self._on_update_notice(payload)
+                    elif msg_type == "panel_switch":
+                        self._on_panel_switch(payload)
                     elif msg_type == "ksw_status":
                         self._on_ksw_status(payload)
                     else:
@@ -434,6 +436,19 @@ class EdldWindow(QMainWindow):
             self._edcars.refresh_header()
             if "block-status" in dirty:
                 self._edcars.note_alerts()
+
+    def _on_panel_switch(self, payload) -> None:
+        """("srv-out", "mining"): the Rhino deployed with the Mining panel's
+        switch on — show Mining. ("srv-in", panel): it docked — hand back to
+        ``panel``, but only from Mining: anywhere else was the commander's
+        own choice."""
+        if self._edcars is None or not isinstance(payload, tuple) or len(payload) != 2:
+            return
+        kind, sid = payload
+        if kind == "srv-out":
+            self._edcars.show_section(sid)
+        elif kind == "srv-in" and self._edcars.current_section() == "mining":
+            self._edcars.show_section(sid)
 
     def _on_update_notice(self, payload) -> None:
         """Show a version-available notice in the bar below the menu."""

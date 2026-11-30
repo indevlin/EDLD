@@ -20,6 +20,14 @@ Last updated: 20261128
   shows in the ship and on foot as well as in the SRV, wherever the game
   gives a latitude.
 
+### Added: Mining comes up when the Rhino deploys (experimental)
+
+- **Show Mining when the Rhino deploys**, under the Surface tab's buttons,
+  turns EDCARS to the Mining panel as the Rhino leaves the ship. When it docks
+  again EDCARS returns to the panel you pick — Command or Helm — but only if
+  you are still on Mining; anywhere else is left as you chose it. Off by
+  default; only the Rhino does this.
+
 ### Added: tracing a deposit's edge and planning its rigs (experimental)
 
 - **Trace border** on the Surface tab: drive once round a deposit in the SRV

@@ -36,6 +36,7 @@ from core.sheets_publish import CFG_DEFAULTS as SHEET_DEFAULTS, publisher_from_c
 from core.overlay_content import nearest_deposits
 from core.proximity import DEFAULT_ENTER_M, ProximityTracker, distances_to
 from core import surface_nav as nav
+from core.helm import HELM_NAME, HELM_SECTION
 from core import rig_plan
 from core import coverage as cov
 from core import surface_map
@@ -113,7 +114,14 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         "LeaveBody",
         "Touchdown",
         "SupercruiseExit",
+        "LaunchSRV",         # the Rhino out: the Mining panel, if asked for
+        "DockSRV",           # back aboard: the panel chosen to return to
     ]
+
+    #: SRVType of the mining SRV.
+    RHINO = "mev_rhino"
+    #: Panels the Mining panel can hand back to when the Rhino docks.
+    RETURN_PANELS = (("command", "Command"), (HELM_SECTION, HELM_NAME))
 
     def on_load(self, core) -> None:
         self._core = core
@@ -281,11 +289,64 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._track_body(event)
             if name == "ApproachBody" and (self._system_address, self._body_id) != was:
                 self.fetch_body()
+        elif name == "LaunchSRV":
+            if str(event.get("SRVType", "")).lower() == self.RHINO:
+                self._rhino_out = True
+                # The day's journal read at start is history: no switching.
+                if self.panel_prefs()["auto"] and not getattr(state, "in_preload", False):
+                    self._post(("panel_switch", ("srv-out", "mining")))
+        elif name == "DockSRV":
+            was_rhino = getattr(self, "_rhino_out", False) or \
+                str(event.get("SRVType", "")).lower() == self.RHINO
+            self._rhino_out = False
+            prefs = self.panel_prefs()
+            if was_rhino and prefs["auto"] and not getattr(state, "in_preload", False):
+                self._post(("panel_switch", ("srv-in", prefs["return"])))
         elif name == "LeaveBody":
             self._save_cover()
             self._flush_pending(force=True)
             self.publish_now()
             self._body_id, self._body_name = None, ""
+
+    # ── panel switching for the Rhino ─────────────────────────────────────────
+
+    def _post(self, msg) -> None:
+        gq = getattr(getattr(self, "_core", None), "gui_queue", None)
+        if gq:
+            gq.put(msg)
+
+    def panel_prefs(self) -> dict:
+        """{"auto": bring up the Mining panel when the Rhino deploys,
+        "return": the panel to hand back to when it docks}."""
+        prefs = getattr(self, "_panel_prefs", None)
+        if prefs is None:
+            raw = {}
+            storage = getattr(self, "storage", None)
+            if storage is not None:
+                try:
+                    raw = storage.read_json("panels") or {}
+                except Exception:
+                    raw = {}
+            ret = raw.get("return")
+            prefs = {"auto": bool(raw.get("auto", False)),
+                     "return": ret if ret in dict(self.RETURN_PANELS) else "command"}
+            self._panel_prefs = prefs
+        return dict(prefs)
+
+    def set_panel_prefs(self, auto: bool | None = None, ret: str | None = None) -> dict:
+        prefs = self.panel_prefs()
+        if auto is not None:
+            prefs["auto"] = bool(auto)
+        if ret in dict(self.RETURN_PANELS):
+            prefs["return"] = ret
+        self._panel_prefs = prefs
+        storage = getattr(self, "storage", None)
+        if storage is not None:
+            try:
+                storage.write_json(prefs, "panels")
+            except Exception as exc:
+                self._log(f"panel choice not saved: {type(exc).__name__}: {exc}")
+        return dict(prefs)
 
     # ── publishing ────────────────────────────────────────────────────────────
 

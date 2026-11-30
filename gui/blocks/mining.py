@@ -60,10 +60,49 @@ class MiningBlock(GuiBlock):
         bar.addStretch(1)
         bar.addWidget(self._surface_msg)
         v.addLayout(bar)
+        v.addLayout(self._panel_switch_row())
         self._surface_rows: list | None = None
         self._surface_labels: list | None = None
         self._surface_hold = 0.0
         return page
+
+    def _panel_switch_row(self) -> QHBoxLayout:
+        """Show Mining when the Rhino deploys, and which panel to hand back to."""
+        from PySide6.QtWidgets import QCheckBox, QComboBox
+        row = QHBoxLayout()
+        row.setContentsMargins(4, 0, 4, 2)
+        plugin = (getattr(self.core, "_plugins", None) or {}).get("surface_mining")
+        self._auto_panel = QCheckBox("Show Mining when the Rhino deploys")
+        self._return_panel = QComboBox()
+        self._return_label = QLabel("On reboarding, from Mining, return to")
+        if plugin is None or not hasattr(plugin, "panel_prefs"):
+            for w in (self._auto_panel, self._return_panel, self._return_label):
+                w.setEnabled(False)
+            row.addWidget(self._auto_panel)
+            row.addStretch(1)
+            return row
+        prefs = plugin.panel_prefs()
+        for sid, name in plugin.RETURN_PANELS:
+            self._return_panel.addItem(name, sid)
+        self._auto_panel.setChecked(prefs["auto"])
+        self._return_panel.setCurrentIndex(max(0, self._return_panel.findData(prefs["return"])))
+        self._return_panel.setEnabled(prefs["auto"])
+        self._return_label.setEnabled(prefs["auto"])
+
+        def changed(*_a) -> None:
+            on = self._auto_panel.isChecked()
+            plugin.set_panel_prefs(auto=on, ret=self._return_panel.currentData())
+            self._return_panel.setEnabled(on)
+            self._return_label.setEnabled(on)
+
+        self._auto_panel.toggled.connect(changed)
+        self._return_panel.currentIndexChanged.connect(changed)
+        row.addWidget(self._auto_panel)
+        row.addSpacing(16)
+        row.addWidget(self._return_label)
+        row.addWidget(self._return_panel)
+        row.addStretch(1)
+        return row
 
     def _refresh_surface(self) -> None:
         from core import panel_actions

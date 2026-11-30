@@ -227,6 +227,8 @@ class EdldTui(App):
                             dirty.update(self._all_block_ids())
                     elif msg_type == "update_notice":
                         self._on_update_notice(payload)
+                    elif msg_type == "panel_switch":
+                        pass        # EDCARS's panels; the terminal has none
                     elif msg_type == "ksw_status":
                         self._on_ksw_status(payload)
                     else:
