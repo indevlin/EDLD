@@ -217,3 +217,30 @@ def test_grounds_tab_draws_on_desktop_and_terminal(tmp_path):
             assert len(b.query_one("#grounds-scroll").children) > 3
 
     asyncio.run(run())
+
+
+def test_tables_hold_their_widths_and_alignment():
+    from core.windows import R, cells_text, iter_render, table_text, wire_rows
+    rows = [R.table("X", (("A", 4), ("B", 6, "l"))), R.cells("x", ["1", "ab"])]
+    kinds = list(iter_render(rows))
+    assert kinds[1][2] == [4, -6]
+    assert cells_text([4, -6], ["1", "ab"]) == "   1 | ab    "
+    assert table_text([("A", 4), ("B", 6, "l")]) == "   A   B     "
+    wired = wire_rows(rows)
+    assert wired[0]["align"] == ["r", "l"] and wired[1]["align"] == ["r", "l"]
+    assert "align" not in wire_rows([R.table("X", (("A", 4),)), R.cells("x", ["1"])])[1]
+    assert W._turn(-5) == "▲    5°" and W._turn(100) == "▶▶ 100°" and W._turn(-40) == "◀   40°"
+
+
+def test_surface_columns_do_not_move_as_values_change(tmp_path):
+    p = _plugin(tmp_path)
+    p._db.record_deposit(SYS, BODY, "monazite", _north(200), LON0)
+
+    def head(at):
+        POSITIONS.add(Position(ts=time.time(), latitude=at, longitude=LON0, heading=0.0,
+                               body_name="Body Z", radius_m=R, in_srv=True, altitude=0.0))
+        return [r for r in W.surface(p._core).rows if r[0] == "table"][0][2]
+
+    near, far = head(LAT0), head(_north(-9000))
+    assert near == far
+    assert [c[1] for c in near] == [c[1] for c in W.SURFACE_COLUMNS]

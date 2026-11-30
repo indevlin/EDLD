@@ -50,6 +50,15 @@ Last updated: 20261128
   terminal (in braille), the overlay (a new `survey_map` panel, sized by
   `[Overlay] MapSize`) and EDAM all draw the same one.
 
+### Changed: steadier tables on the Surface and Grounds tabs
+
+Each column of the Surface tab's deposit table, and of the Grounds table,
+holds the width its values can reach, so columns no longer shift as distances
+and tons change or a cell fills in. Text (amount, state, what is found) is
+aligned left, figures right, and the turn's degrees line up whatever the
+arrow. Window tables can now mark a column as left-aligned on every interface,
+EDAM included.
+
 ### Added: one-stop groups, refill, tons left and what each kind of body holds (experimental)
 
 - **One-stop groups** under the body's deposits on the Surface tab and ringed

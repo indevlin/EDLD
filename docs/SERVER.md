@@ -583,6 +583,7 @@ Row `kind`:
 | `head` | a table's column headings: `label` over the first column, `cells` over the rest, right-aligned |
 | `cells` | a table row: `label`, then `cells` under the headings; `value` joins them, for a client that draws no tables |
 | `note` | a line under the row above, in `label`, set in as far as `indent` — text of that row's label — reaches; a client that draws `indent` unseen in the label's face lines the two up |
+| `head`, `cells` `align` | optional: `l` or `r` for each cell, when a table has a column of text aligned left; absent, every cell is aligned right |
 | `map` | a map, in `scene`, its caption in `label`: metres east and north of the centre, north up — see below |
 
 A row's optional `tone` colors its value, line or cells: `crit`, `warn`,

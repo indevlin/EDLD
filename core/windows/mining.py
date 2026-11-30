@@ -28,6 +28,18 @@ def _table(headings: tuple, rows: list, editable: bool) -> list:
     return [R.table(headings[0], tuple(zip(heads, widths)))] + rows
 
 
+def _fixed_table(label: str, columns: tuple, rows: list) -> list:
+    """A table whose columns hold the width their values can reach, so they
+    stay put as values change: ``columns`` are (heading, width, align). A value
+    wider still widens its column."""
+    cells = [r for r in rows if r[0] == "cells"]
+    cols = []
+    for i, (h, w, a) in enumerate(columns):
+        widest = max([len(h), w] + [len(r[2][i]) for r in cells if i < len(r[2])])
+        cols.append((h, widest, a))
+    return [R.table(label, tuple(cols))] + rows
+
+
 def hotspot_cells(h: dict) -> list[str]:
     return [h.get("ring", "") or "", h.get("ring_type", "") or "",
             h.get("reserve_level", "") or "",
@@ -94,13 +106,19 @@ def surface_sites(core, query: str = "", editable: bool = True) -> Tab:
 
 # ── Surface: live, from Status.json ──────────────────────────────────────────
 
-SURFACE_HEADINGS = ("DEPOSIT", "DIST", "BRG", "TURN", "AMOUNT", "RIGS", "MINED", "LEFT~",
-                    "STATE")
+#: The Surface table: each column as wide as its values can reach.
+#:   DIST "12.3 km"   BRG "359°"   TURN "◀◀ 180°"   AMOUNT "Medium"
+#:   RIGS "12"   MINED "1,234 t"   LEFT~ "1,234–2,345 t"   STATE "may be back"
+SURFACE_COLUMNS = (("DIST", 7, "r"), ("BRG", 4, "r"), ("TURN", 7, "r"),
+                   ("AMOUNT", 6, "l"), ("RIGS", 4, "r"), ("MINED", 7, "r"),
+                   ("LEFT~", 13, "r"), ("STATE", 11, "l"))
+SURFACE_HEADINGS = ("DEPOSIT",) + tuple(c[0] for c in SURFACE_COLUMNS)
 
 
 def _turn(rel) -> str:
+    """The turn cue and degrees, the cue two wide so the degrees line up."""
     from core import surface_nav as nav
-    return "" if rel is None else f"{nav.arrow(rel)} {abs(rel):.0f}°"
+    return "" if rel is None else f"{nav.arrow(rel):<2} {abs(rel):>3.0f}°"
 
 
 def _guide_rows(view: dict) -> list:
@@ -245,7 +263,7 @@ def surface(core, query: str = "", editable: bool = True, view: dict | None = No
                                   "val dim" if refill == "empty" else
                                   ("val highlight" if state == "target" else "val"),
                                   action=f"guide:{d['deposit_id']}"))
-    rows += _table(SURFACE_HEADINGS, cells_rows, False)
+    rows += _fixed_table(SURFACE_HEADINGS[0], SURFACE_COLUMNS, cells_rows)
     rows += _group_rows(view)
     return Tab("surface", "Surface", rows)
 
@@ -270,7 +288,8 @@ def _group_rows(view: dict) -> list:
 
 # ── Grounds: how often each commodity turns up on each kind of body ──────────
 
-GROUND_HEADINGS = ("GROUND", "BODIES", "SITES", "FOUND ON")
+GROUND_COLUMNS = (("BODIES", 6, "r"), ("SITES", 5, "r"), ("FOUND ON", 40, "l"))
+GROUND_HEADINGS = ("GROUND",) + tuple(c[0] for c in GROUND_COLUMNS)
 
 
 def grounds(core, query: str = "", editable: bool = True) -> Tab:
@@ -301,7 +320,7 @@ def grounds(core, query: str = "", editable: bool = True) -> Tab:
             cells.append(R.cells(S.GROUND_LABEL.get(g, g), [str(e["bodies"]), str(e["sites"]),
                                                             top],
                                  "val highlight" if g == here else "val"))
-        rows += _table(GROUND_HEADINGS, cells, False)
+        rows += _fixed_table(GROUND_HEADINGS[0], GROUND_COLUMNS, cells)
         rows.append(R.text("Share of the bodies of each kind with deposits recorded that "
                            "had that commodity: where to look, not what a site holds.", "dim"))
     rows.append(R.hdr("TONS PER RIG"))

@@ -8,8 +8,9 @@
     ("text", body, classes)              a line of text
     ("rule",)                            a horizontal rule
     ("toggle", text, "system"|"site", key) a heading that collapses its group
-    ("table", label, [(heading, width), …])  column headings over the cells
-                                         below; label heads the label column
+    ("table", label, [(heading, width[, align]), …])  column headings over
+                                         the cells below; label heads the label
+                                         column; align "r" (default) or "l"
     ("cells", label, [value, …], classes[, action]) a row of a table
     ("note", body, indent, classes)      a line under the row above it, set in
                                          as far as ``indent`` reaches in the
@@ -89,7 +90,9 @@ class R:
 
     @staticmethod
     def table(label, columns) -> tuple:
-        return ("table", str(label), [(str(h), int(w)) for h, w in columns])
+        return ("table", str(label),
+                [(str(c[0]), int(c[1])) + ((c[2],) if len(c) > 2 and c[2] == "l" else ())
+                 for c in columns])
 
     @staticmethod
     def note(body, indent: str = "", classes: str = "dim") -> tuple:
@@ -158,25 +161,37 @@ def unfold(rows, open_keys) -> list:
 # ── Columns, for the interfaces that draw them in text ──────────────────────
 
 def cells_text(widths: list[int], values: list[str]) -> str:
-    """A row of cells as one fixed-width string, right-aligned, ' | '
-    between them: how the cargo manifest has always been drawn."""
-    return " | ".join(f"{v:>{w}}" for v, w in zip(values, widths))
+    """A row of cells as one fixed-width string, ' | ' between them: how the
+    cargo manifest has always been drawn. A negative width left-aligns."""
+    return " | ".join(f"{v:<{-w}}" if w < 0 else f"{v:>{w}}" for v, w in zip(values, widths))
 
 
-def table_text(columns: list[tuple[str, int]]) -> str:
-    """Column headings over ``cells_text``, three spaces apart."""
-    return "   ".join(f"{h:>{w}}" for h, w in columns)
+def _signed(col) -> int:
+    return -int(col[1]) if len(col) > 2 and col[2] == "l" else int(col[1])
+
+
+def table_text(columns: list[tuple]) -> str:
+    """Column headings over ``cells_text``, three spaces apart, aligned as
+    their cells are."""
+    return "   ".join(f"{c[0]:<{c[1]}}" if _signed(c) < 0 else f"{c[0]:>{c[1]}}"
+                      for c in columns)
+
+
+def column_align(columns: list[tuple]) -> list[str]:
+    """"l" or "r" for each column of a table."""
+    return ["l" if _signed(c) < 0 else "r" for c in columns]
 
 
 def iter_render(rows):
     """Rows with each table's widths carried to its cells: yields
-    (kind, row, widths) for an interface to draw."""
+    (kind, row, widths) for an interface to draw. A left-aligned column's
+    width is negative."""
     widths: list[int] = []
     for row in rows or []:
         if not row:
             continue
         if row[0] == "table":
-            widths = [w for _h, w in row[2]]
+            widths = [_signed(c) for c in row[2]]
         yield row[0], row, widths
 
 
@@ -278,8 +293,19 @@ def wire_rows(rows) -> list[dict]:
     ship ident), and for a row inside a fold that fold's key as ``in``."""
     from core.tooltab import plain
     out: list[dict] = []
+    align: list[str] | None = None
     for row in rows or []:
         if not row:
+            continue
+        if row[0] == "table":
+            a = column_align(row[2])
+            align = a if "l" in a else None
+        elif row[0] in ("hdr", "toggle", "rule"):
+            align = None
+        if row[0] == "cells" and align:
+            for r in _wire_plain([row]):
+                r["align"] = align
+                out.append(r)
             continue
         if row[0] == "fold":
             r = {"label": plain(row[1])[0], "value": plain(row[2])[0], "kind": "fold",
@@ -342,8 +368,12 @@ def _wire_plain(rows) -> list[dict]:
             out.append({"label": row[2] if len(row) > 2 else "", "value": "", "kind": "map",
                         "scene": row[1]})
         elif kind == "table":
-            out.append({"label": plain(row[1])[0], "value": "", "kind": "head",
-                        "cells": [plain(h)[0] for h, _w in row[2]]})
+            head = {"label": plain(row[1])[0], "value": "", "kind": "head",
+                    "cells": [plain(c[0])[0] for c in row[2]]}
+            align = column_align(row[2])
+            if "l" in align:
+                head["align"] = align
+            out.append(head)
         elif kind == "cells":
             label, _ = plain(row[1])
             values = [plain(v)[0] for v in row[2]]
