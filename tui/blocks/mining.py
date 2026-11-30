@@ -43,6 +43,11 @@ class MiningBlock(TuiBlock):
                 yield VerticalScroll(id="grounds-scroll")
 
     def on_mount(self) -> None:
+        try:
+            self.query_one("#surface-map", MapRow).on_zoom = lambda step: self._surface_press(
+                "map-zoom-in" if step > 0 else "map-zoom-out")
+        except Exception:
+            pass
         self._shown: dict[str, list] = {}
         self._surface_labels: list | None = None
         self._surface_msg = ""

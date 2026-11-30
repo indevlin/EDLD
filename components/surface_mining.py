@@ -1105,8 +1105,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         acts.append({"id": "rig-mark", "label": "Rig placed"})
         if run is not None or trace is not None:
             acts.append({"id": "rig-clear", "label": "Clear rigs"})
-        acts.append({"id": "map-zoom",
-                     "label": f"Zoom {surface_map.next_zoom(self._map_zoom()):g}x"})
+        acts += [{"id": "map-zoom-in", "label": "Zoom in"},
+                 {"id": "map-zoom-out", "label": "Zoom out"}]
         cmap = getattr(self, "_cover", None)
         acts.append({"id": "map-centre", "label": "Set centre"})
         if cmap is not None and cmap.centre is not None:
@@ -1136,7 +1136,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             return self.next_target()
         if action_id == "guide-clear":
             return self.clear_target()
-        mapping = {"map-zoom": self.map_zoom, "map-centre": self.set_map_centre,
+        mapping = {"map-zoom": self.map_zoom, "map-zoom-in": self.map_zoom_in,
+                   "map-zoom-out": self.map_zoom_out, "map-centre": self.set_map_centre,
                    "map-border": self.set_map_border,
                    "map-clear": self.clear_map_centre}.get(action_id)
         if mapping is not None:
@@ -1320,7 +1321,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         self._trace = rig_plan.Trace(pos.body_name, radius)
         self._trace.add(pos.latitude, pos.longitude, pos.body_name)
         self._run = None
-        self._zoom = surface_map.RIG_ZOOM
+        self._zoom = surface_map.RIG_HALF
         return self._rig_say("tracing — drive once round the edge, back to here")
 
     def finish_trace(self) -> str:
@@ -1461,13 +1462,57 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
     #: left or the body is.
     _COVER_SAVE_S = 30.0
 
-    def _map_zoom(self) -> float:
-        return getattr(self, "_zoom", 1.0)
+    def _map_zoom(self):
+        """surface_map.SITE, or one of surface_map.HALVES."""
+        return getattr(self, "_zoom", surface_map.SITE)
+
+    def _site(self, pos=None):
+        """(x, y, half) of the site view round ``pos``, or None without one."""
+        pos = pos if pos is not None else self._live_position()
+        if pos is None:
+            return None
+        cmap = self._cover_for(pos, create=False)
+        deps, trace, run = self._map_inputs()
+        key = (getattr(self, "_cover_version", 0), id(cmap),
+               cmap.centre if cmap else None, cmap.border_m if cmap else None,
+               len(deps), self._live_signature_core(),
+               round(pos.latitude, 3), round(pos.longitude, 3))
+        cached = getattr(self, "_site_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        site = surface_map.site_view(pos, cover=cmap, deposits=deps, run=run, trace=trace)
+        self._site_cache = (key, site)
+        return site
+
+    def _set_zoom(self, step) -> str:
+        site = self._site()
+        site_half = site[2] if site else surface_map.SITE_EMPTY_HALF
+        self._zoom = step(self._map_zoom(), site_half)
+        self._live_changed()
+        half = site_half if self._zoom is surface_map.SITE else self._zoom
+        where = "the whole site" if self._zoom is surface_map.SITE else "round you"
+        return f"map {surface_map.M.across(half)} across, {where}"
+
+    def map_zoom_in(self) -> str:
+        return self._set_zoom(surface_map.zoom_in)
+
+    def map_zoom_out(self) -> str:
+        return self._set_zoom(surface_map.zoom_out)
 
     def map_zoom(self) -> str:
-        self._zoom = surface_map.next_zoom(self._map_zoom())
-        self._live_changed()
-        return f"map {surface_map.M.across(surface_map.half_for(self._zoom))} across"
+        """One button's worth: in a step, and from the closest back out to the site."""
+        return self._set_zoom(surface_map.zoom_cycle)
+
+    def _map_inputs(self):
+        """(deposits, trace, run) the map draws on the current body."""
+        deps = []
+        if self._system_address is not None and self._body_id is not None:
+            try:
+                deps = self._db.deposits_on(self._system_address, self._body_id)
+            except Exception:
+                deps = []
+        trace, run = self._rig_state()
+        return deps, trace, run
 
     def _cover_for(self, pos, create: bool):
         """The coverage map under ``pos`` on the current body, loading or
@@ -1589,22 +1634,18 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         cached = getattr(self, "_scene_cache", None)
         if cached is not None and cached[0] == key:
             return cached[1]
-        deps = []
-        if self._system_address is not None and self._body_id is not None:
-            try:
-                deps = self._db.deposits_on(self._system_address, self._body_id)
-            except Exception:
-                deps = []
-        trace, run = self._rig_state()
+        deps, trace, run = self._map_inputs()
         for d in deps:
             d["depleted"] = mining_db.is_depleted(d.get("depleted_on") or "")
         radius = self._db.body_radius(self._system_address, self._body_id) \
             if self._body_id is not None else 0
         gs = stats.groups(deps, pos.radius_m or radius, self.group_radius()) if deps else []
-        sc = surface_map.build(pos, zoom=self._map_zoom(), cover=cmap, deposits=deps,
+        zoom = self._map_zoom()
+        site = self._site(pos) if zoom is surface_map.SITE else None
+        sc = surface_map.build(pos, zoom=zoom, cover=cmap, deposits=deps,
                                target=self.guide_target(), run=run, trace=trace,
                                mode=mode, body_label=self._body_name or pos.body_name,
-                               groups=gs, group_radius=self.group_radius())
+                               groups=gs, group_radius=self.group_radius(), site=site)
         self._scene_cache = (key, sc)
         return sc
 

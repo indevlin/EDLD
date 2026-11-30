@@ -40,8 +40,13 @@ Last updated: 20261128
   within 2 km of the SRV as you drive, kept per body and carried on when you
   come back; the body's deposits; the guide target with a line to it; the lap,
   the planned rigs and a 76–80 m band round each rig down; and in the ship a
-  2 km circle for what an SRV put down there would scan. **Zoom** steps from
-  12 km across down to 300 m.
+  2 km circle for what an SRV put down there would scan.
+- Zoomed all the way out the map fits the site you are at — the ground
+  driven, nearby deposits, rigs and sweep circles — rather than a fixed width;
+  zooming in centres on you, down to 300 m across. Zoom with the mouse wheel
+  over the map, or click it and press + or − (number row or keypad), on the
+  desktop and in the terminal; **Zoom in** and **Zoom out** buttons do the
+  same everywhere, EDAM included.
 - **Set centre** and **Set border** draw the circles to drive round a spot so
   the scanner's reach overlaps out to where you want to stop.
 - Painted means driven within 2 km, not scanned: the game writes nothing to

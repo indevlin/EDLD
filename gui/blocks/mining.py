@@ -46,6 +46,8 @@ class MiningBlock(GuiBlock):
         self._surface_scroll = self.scroll()
         split.addWidget(self._surface_scroll, 1)
         self._surface_map = MapRow({}, palette=self.palette_map, side=True)
+        self._surface_map.on_zoom = lambda step: self.row_action(
+            "map-zoom-in" if step > 0 else "map-zoom-out")
         self._surface_map.hide()
         split.addWidget(self._surface_map, 0)
         v.addLayout(split, 1)

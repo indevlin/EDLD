@@ -29,7 +29,7 @@ def _colour(ink: dict, tone: str, alpha: float = 1.0) -> QColor:
 
 
 def paint_scene(p, rect: QRectF, scene: dict, ink: dict, *, font: QFont | None = None,
-                alpha: float = 1.0, caption: bool = True) -> None:
+                alpha: float = 1.0, caption: bool = True, focused: bool = False) -> None:
     """Draw ``scene`` into ``rect`` (made square, centred)."""
     side = min(rect.width(), rect.height())
     box = QRectF(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2,
@@ -136,7 +136,7 @@ def paint_scene(p, rect: QRectF, scene: dict, ink: dict, *, font: QFont | None =
                                      corner(math.pi, size * 0.25), corner(-2.5, size * 0.7)]))
 
     p.setClipping(False)
-    p.setPen(QPen(_colour(ink, "dim", alpha), 1))
+    p.setPen(QPen(_colour(ink, "accent" if focused else "dim", alpha), 2 if focused else 1))
     p.setBrush(Qt.NoBrush)
     p.drawRect(box)
     text = str(scene.get("caption") or "") if caption else ""

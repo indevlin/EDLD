@@ -166,6 +166,33 @@ class MapRow(Widget):
         self.scene = scene or {}
         self._theme = theme
         self._side = side
+        #: Set to take zoom (+1 in, -1 out) from the mouse wheel over the map,
+        #: and from + / - while it has focus (a click gives it focus).
+        self.on_zoom = None
+
+    @property
+    def can_focus(self) -> bool:            # type: ignore[override]
+        return self.on_zoom is not None
+
+    def on_mouse_scroll_up(self, event) -> None:
+        if self.on_zoom is not None:
+            event.stop()
+            self.on_zoom(1)
+
+    def on_mouse_scroll_down(self, event) -> None:
+        if self.on_zoom is not None:
+            event.stop()
+            self.on_zoom(-1)
+
+    def on_key(self, event) -> None:
+        if self.on_zoom is None:
+            return
+        if event.character in ("+", "="):
+            event.stop()
+            self.on_zoom(1)
+        elif event.character in ("-", "_"):
+            event.stop()
+            self.on_zoom(-1)
 
     def set_scene(self, scene: dict) -> None:
         self.scene = scene or {}

@@ -173,9 +173,20 @@ count is an estimate: the ground is not flat and a lap is not the exact edge.
 
 The Surface tab's map stands to the right of the rest of the tab, as tall as
 the window allows, so the guide, rigs and deposits fit beside it without
-scrolling. EDAM, on a phone's narrow screen, puts it in line instead. It is centred on you, north up, with a 1 km grid at the
-widest zoom. **Zoom** steps through 12 km, 6 km, 3 km, 1.2 km and 300 m across;
-tracing a lap switches to 300 m, where rigs 80 m apart are easy to tell apart.
+scrolling. EDAM, on a phone's narrow screen, puts it in line instead. North is up.
+
+Zoomed all the way out, the map shows **the site** you are at, not the body:
+the ground driven on this map, the deposits within 10 km of you, the rigs, the
+lap and any sweep circles, with a margin, centred on all of that. Zooming in
+centres on you, through 12 km, 6 km, 3 km, 1.2 km and 300 m across — only the
+steps closer than the site itself. Tracing a lap switches to 300 m, where rigs
+80 m apart are easy to tell apart.
+
+Zoom with the mouse wheel over the map, or click the map and use **+** and
+**−** (the number row or the keypad); the map's outline turns to the accent
+colour while it has the keys. The terminal dashboard takes the wheel and the
+keys the same way. **Zoom in** and **Zoom out** under the tab do the same,
+and are how EDAM zooms.
 
 - **Ground driven.** Every 200 m in the SRV paints a disc of 2 km — the commonly
   reported reach of the SRV's scanner — around where you were. Painted means
