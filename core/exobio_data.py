@@ -150,6 +150,20 @@ _GENUS_CLONAL_DISTANCE: dict[str, int] = {
 }
 _DEFAULT_CLONAL_DISTANCE = 100
 
+#: The genus as the journal's species keys spell it ($Codex_Ent_<this>_…),
+#: where that is not the genus's own name.
+_KEY_GENUS: dict[str, str] = {
+    "aleoids":    "aleoida",
+    "bacterial":  "bacterium",
+    "cactoid":    "cactoida",
+    "conchas":    "concha",
+    "fonticulus": "fonticulua",
+    "fumerolas":  "fumerola",
+    "fungoids":   "fungoida",
+    "shrubs":     "frutexa",
+    "tussocks":   "tussock",
+}
+
 
 # ── Value / distance helpers ─────────────────────────────────────────────────
 
@@ -158,11 +172,20 @@ _FOOTFALL_MULT        = 4
 
 
 def clonal_distance(species_key: str) -> int:
-    """Minimum clonal distance (m) between samples of a species."""
-    key_lower = (species_key or "").lower()
+    """Minimum clonal distance (m) between samples of a species, from its
+    journal key ($Codex_Ent_Bacterial_01_Name;), its name (Bacterium Aurasus)
+    or its genus (Bacterium)."""
+    key = species_key or ""
+    name = SPECIES_VALUES.get(key, (key,))[0].lower()
     for genus, dist in _GENUS_CLONAL_DISTANCE.items():
-        if genus in key_lower:
+        if genus in name:
             return dist
+    low = key.lower()
+    if low.startswith("$codex_ent_"):
+        token = low[len("$codex_ent_"):].split("_", 1)[0]
+        genus = _KEY_GENUS.get(token, token)
+        if genus in _GENUS_CLONAL_DISTANCE:
+            return _GENUS_CLONAL_DISTANCE[genus]
     return _DEFAULT_CLONAL_DISTANCE
 
 

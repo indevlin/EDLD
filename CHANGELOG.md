@@ -6,6 +6,15 @@ Last updated: 20261128
 
 ## Unreleased
 
+### Fixed: minimum distance between exobiology samples
+
+The Exobiology window's in-progress line gave 100 m for six genera whatever
+their real distance: Bacterium (500 m), Fonticulua (500 m), Cactoida and
+Fungoida (300 m), Aleoida and Frutexa (150 m). The game's species keys spell
+those genera differently from their names (Bacterial, Fonticulus, Cactoid,
+Fungoids, Aleoids, Shrubs), and the lookup went by the names. It now reads
+either.
+
 ### Added: the Surface panel, live on a body (experimental)
 
 - A new **Surface** panel on EDCARS's rail, right after Helm, and a Surface
