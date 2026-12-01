@@ -1,7 +1,8 @@
-"""core/windows/ship.py — the Ship window: the vessel's name, then Stats (jump
-range, fuel, mass, condition, pips: what the game reports, and the jump range
-worked out from it), Modules (each module's health, and each engineered one's
-blueprint, grade and experimental effect on the line under it) and Cargo.
+"""core/windows/ship.py — the Ship window: the vessel's name, then Stats
+(condition and pips, fuel, mass, jump range: what the game reports, and the
+jump range worked out from it), Modules (each module's health, and each
+engineered one's blueprint, grade and experimental effect on the line under
+it) and Cargo.
 
 The materials are in the Engineering window's Materials tab
 (core/windows/engineering.py): they travel with every ship, not this one.
@@ -254,13 +255,13 @@ def stats(core) -> Tab:
     cargo = RV.cargo_tons(s)
     cap = getattr(s, "cargo_capacity", 0) or 0
     unladen = getattr(s, "ship_unladen_mass", None)
-    rows = [R.hdr("Jump range"),
-            R.kv("Now", ly(RV.jump_range(s))),
-            R.kv("Full tank", ly(RV.plan_range(s))),
-            R.kv("Unladen max", ly(getattr(s, "ship_max_jump_range", None)))]
-    tj = RV.tank_jumps(s)
-    if tj:
-        rows.append(R.kv("On this tank", RV.tank_text(tj)))
+    rows = [R.hdr("Condition"),
+            R.kv("Hull", *hull(s)),
+            R.kv("Shields", *shields(s)),
+            R.kv("Pips", pips_text(getattr(s, "ship_pips", None)))]
+    rebuy = ((getattr(s, "assets_current_ship", None) or {}).get("rebuy"))
+    if rebuy:
+        rows.append(R.kv("Rebuy", cr(rebuy)))
     rows.append(R.hdr("Fuel"))
     left = fuel_left(s)
     if left:
@@ -277,11 +278,11 @@ def stats(core) -> Tab:
     rows.append(R.kv("Cargo", f"{cargo:,.0f} / {cap:,} t" if cap else tons(cargo, 0)))
     if unladen is not None and fuel is not None:
         rows.append(R.kv("Total", tons(float(unladen) + fuel + (res or 0.0) + cargo)))
-    rows.append(R.hdr("Condition"))
-    rows.append(R.kv("Hull", *hull(s)))
-    rows.append(R.kv("Shields", *shields(s)))
-    rows.append(R.kv("Pips", pips_text(getattr(s, "ship_pips", None))))
-    rebuy = ((getattr(s, "assets_current_ship", None) or {}).get("rebuy"))
-    if rebuy:
-        rows.append(R.kv("Rebuy", cr(rebuy)))
+    rows += [R.hdr("Jump range"),
+             R.kv("Now", ly(RV.jump_range(s))),
+             R.kv("Full tank", ly(RV.plan_range(s))),
+             R.kv("Unladen max", ly(getattr(s, "ship_max_jump_range", None)))]
+    tj = RV.tank_jumps(s)
+    if tj:
+        rows.append(R.kv("On this tank", RV.tank_text(tj)))
     return Tab("stats", "Stats", rows)

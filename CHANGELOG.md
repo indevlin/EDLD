@@ -79,8 +79,9 @@ module's health, damaged first, with its engineering under it, which had been
 left out of Command. Hull, shields and fuel are no longer repeated in the
 Commander window's Info: Stats has them, hull to a tenth below full and
 coloured, and fuel's share of the tank with how long it lasts at the current
-burn. Crew / SLF is a section at the foot of Info rather than a frame of its
-own. The terminal window and EDAM lay it out the same way.
+burn. Stats reads Condition, Fuel, Mass, then Jump range. Crew / SLF is a
+section at the foot of Info rather than a frame of its own. The terminal
+window and EDAM lay it out the same way.
 
 ### Fixed: the fighter named after the SRV
 
