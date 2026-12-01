@@ -641,3 +641,59 @@ def _wealth(state, finance, carrier_scan, bank) -> tuple[int, int, int]:
     stat_wealth = bank.get("Current_Wealth", 0) or 0
     computed    = liquid + ships_val + mods_val + cbank + risk
     return (max(stat_wealth, computed), liquid, cbank)
+
+
+# ── the overlay's cut of the lifetime view ─────────────────────────────────
+
+def overlay_career(core, section: str) -> list[dict]:
+    """``section``'s lifetime rows as the overlay shows them: one figure to a
+    row, per-ton rates left out, two counts of one thing as "a / b", and the
+    on-foot figures that are exploration under Exploration."""
+    blocks = {str(b.get("title", "")): [r for r in b.get("rows", [])
+                                        if r.get("kind", "kv") == "kv" and r.get("value")
+                                        and not str(r.get("label", "")).startswith(" ")]
+              for b in career_sections(core) or []}
+    rows = blocks.get(section, [])
+    by = {t: {r["label"]: r for r in rs} for t, rs in blocks.items()}
+
+    def get(title: str, label: str) -> dict | None:
+        return by.get(title, {}).get(label)
+
+    def plain(label: str, r: dict | None, value: str | None = None) -> list[dict]:
+        return [_row(label, value if value is not None else r["value"])] if r else []
+
+    if section == "Mining":
+        return (plain("Tons refined", get("Mining", "Tons refined"))
+                + plain("Materials collected", get("Mining", "Materials collected"))
+                + plain("Mining profit", get("Mining", "Mining profit")))
+    if section == "Trade":
+        return (plain("Markets visited", get("Trade", "Markets visited"))
+                + plain("Tons sold", get("Trade", "Tons sold"))
+                + plain("Gross revenue", get("Trade", "Gross revenue"))
+                + plain("Net profit", get("Trade", "Net profit")))
+    if section == "Exploration":
+        out = plain("Systems visited", get("Exploration", "Systems visited"))
+        jumps = get("Exploration", "Hyperspace jumps")
+        out += plain("Jumps", jumps)
+        if jumps and jumps.get("rate"):
+            out.append(_row("Distance jumped", jumps["rate"]))
+        fss, dss = get("Exploration", "Planets FSS-scanned"), get("Exploration", "Planets DSS-mapped")
+        if fss or dss:
+            out.append(_row("Planets FSS / DSS", f"{fss['value'] if fss else '—'} / "
+                                                 f"{dss['value'] if dss else '—'}"))
+        first, all_ = get("On foot", "First footfalls"), get("On foot", "Planet footfalls")
+        if first or all_:
+            out.append(_row("First footfalls", f"{first['value'] if first else '0'} / "
+                                               f"{all_['value'] if all_ else '—'}"))
+        out += plain("Settlements visited", get("On foot", "Settlements visited"))
+        return out
+    if section == "Exobiology":
+        out = (plain("Samples analyzed", get("Exobiology", "Samples analyzed"))
+               + plain("Species encountered", get("Exobiology", "Species encountered"))
+               + plain("Genera encountered", get("Exobiology", "Genera encountered")))
+        systems = get("Exobiology", "Systems")
+        out += plain("Systems sampled", systems)
+        if systems and systems.get("rate"):
+            out.append(_row("Planets sampled", str(systems["rate"]).split(" ")[0]))
+        return out
+    return rows

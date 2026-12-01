@@ -101,7 +101,8 @@ def test_the_exploration_hud_is_the_bodies_left_to_map():
                        _body("3", "Icy body")]}
     panel = _explo(view, None).overlay_panel("system_exploration", op.PanelContext())
     assert panel.title == "COL 285 SECTOR AB-C"
-    assert panel.rows == [("Bodies", "6 / 9"), ("Map", "1 ELW"), ("Value", "1.2M / 4.8M")]
+    assert panel.rows == [("Bodies scanned", "6 / 9"), ("To map", "1 ELW"),
+                          ("Cartography", "1.2M cr"), ("All mapped", "4.8M cr")]
     assert _explo(None, None).overlay_panel("system_exploration", op.PanelContext()) is None
 
 

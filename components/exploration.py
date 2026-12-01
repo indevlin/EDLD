@@ -68,6 +68,8 @@ def _hz_dist_ls(radius_m: float, t_star: float, t_hz: float) -> float:
 
 class ActivityExplorationPlugin(BasePlugin, ActivityProviderMixin):
     PLUGIN_NAME        = "exploration"
+    #: Systems, jumps, distance, FSS / DSS, footfalls, settlements.
+    OVERLAY_MAX_ROWS   = 6
     PLUGIN_DISPLAY     = "Exploration Activity"
     PLUGIN_VERSION     = "2.0.0"
     PLUGIN_DESCRIPTION = "Tracks jumps, scans, notable bodies, FSS completion, hab zone, and nav route."

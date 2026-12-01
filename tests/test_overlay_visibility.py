@@ -98,7 +98,7 @@ def _frame(colours=None, emphasise=False):
     panel = op.Panel(id="income", title="INCOME",
                      rows=[("Credits:", "751.90M cr"), ("", "a note")])
     els, _ = op.layout([op.PanelPlacement("income", "left", "on", 1)],
-                       {"income": panel}, 300, colours=colours,
+                       {"income": panel}, 1024, colours=colours,
                        emphasise_values=emphasise)
     return {e["id"]: e for e in els}
 

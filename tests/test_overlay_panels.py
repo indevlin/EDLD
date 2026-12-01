@@ -1285,7 +1285,7 @@ def test_both_puts_the_session_in_parentheses():
     not to read two numbers and do the subtraction."""
     panel = _scoped("both", SESSION, CAREER).overlay_panel("trade",
                                                            PanelContext())
-    assert panel.rows == [("Profit", "12.4B (Session: 1.96M)")]
+    assert panel.rows == [("Profit", "12.4B (Session: 1.96M, 4.22M/hr)")]
 
 
 def test_both_falls_back_to_session_when_there_is_no_career_row():

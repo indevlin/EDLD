@@ -195,8 +195,8 @@ class ExploSyncPlugin(BasePlugin):
 
     def overlay_panel(self, panel_id: str, ctx):
         """``system_exploration``: the current system's bodies scanned of
-        known, those worth mapping not yet mapped, and its value now of its
-        value mapped. ``system_exobio``: each body with biology still to
+        known, those worth mapping not yet mapped, its cartographic value as
+        scanned, and what it would be with every planet mapped. ``system_exobio``: each body with biology still to
         sample, and on the body underfoot the species in hand. Nothing once
         there is nothing left to do."""
         from core.overlay_panels import Panel
@@ -206,14 +206,19 @@ class ExploSyncPlugin(BasePlugin):
             if not v:
                 return None
             sysd, tot = v["system"], v["totals"]
-            rows = [("Bodies", f"{tot['scanned']} / {sysd['body_count'] or tot['bodies']}")]
+            rows = [("Bodies scanned", f"{tot['scanned']} / {sysd['body_count'] or tot['bodies']}")]
             todo = [b for b in v["bodies"]
                     if not b["is_star"] and b["high_value"] and not b["mapped"]]
             if todo:
-                rows.append(("Map", " · ".join(f"{b['short'] or b['name']} {abbr(b)}"
+                rows.append(("To map", " · ".join(f"{b['short'] or b['name']} {abbr(b)}"
                                                 for b in todo[:4])
                                     + (f" +{len(todo) - 4}" if len(todo) > 4 else "")))
-            rows.append(("Value", f"{short(tot['value_now'])} / {short(tot['value_max'])}"))
+            # What the system's data is worth as scanned, and once every
+            # planet is mapped.
+            if tot["value_now"]:
+                rows.append(("Cartography", f"{short(tot['value_now'])} cr"))
+            if tot["value_max"] > tot["value_now"]:
+                rows.append(("All mapped", f"{short(tot['value_max'])} cr"))
             return Panel(id="system_exploration",
                          title=(sysd.get("name") or "SYSTEM").upper(), rows=rows)
         if panel_id == "system_exobio":

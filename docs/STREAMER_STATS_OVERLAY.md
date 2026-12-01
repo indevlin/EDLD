@@ -59,7 +59,7 @@ apart in Options:
 | `survey_map` | The Surface map, as the Surface panel's mode draws it. In the SRV, on foot while the SRV is parked, and in the ship below 2 km over ground already mapped. `MapSize` sets its size |
 | `sample_guide` | While sampling a species: samples taken, and how far you are from the nearest one taken against its genus's clonal distance |
 | `rig_guide` | In the SRV: the lap being driven round a deposit, the next planned rig with its distance and turn, and how far you are from the nearest rig already down |
-| `combat`, `exploration`, `exobiology`, `mining`, `trade`, `missions_session`, `odyssey` | That activity's figures |
+| `combat`, `exploration`, `exobiology`, `mining`, `trade`, `missions_session` | That activity's figures. Exploration's include the footfalls (first of all) and settlements visited |
 
 ### HUD
 
@@ -67,7 +67,7 @@ apart in Options:
 |---|---|
 | `massacre` | Each target faction of the massacre stack, with the kills its stack has made of the kills it needs, or *done* once every mission is. Nothing without massacre missions |
 | `mining_missions` | Each commodity the mining missions still want, with what the ship holds of the tons still to deliver, or ✓ once it holds enough. No destinations, no deadlines |
-| `system_exploration` | The current system: bodies scanned of bodies known, the bodies worth mapping not yet mapped, and its value now of its value mapped |
+| `system_exploration` | The current system: bodies scanned of bodies known, the bodies worth mapping not yet mapped, its cartographic value as scanned, and what it would be with every planet mapped |
 | `system_exobio` | Each body in the current system with biology left to sample, how many of its signals are sampled, and on the body you are on, the species in hand with its stage and clonal distance. Nothing once every body is sampled |
 
 In `auto` a HUD panel is drawn only while it has something to say, so a
@@ -103,7 +103,15 @@ career and session where only one exists is a control that does nothing.
 - **Career** — lifetime totals. Drawn from the first frame, whether or not
   anything has happened today.
 - **Career (Session: )** — the career figure with the session in parentheses,
-  so you can see what today added to the total without doing the subtraction.
+  and the session's rate where it has one (tons refined an hour, light years
+  jumped), so you can see what today added to the total without doing the
+  subtraction.
+
+The career figures the overlay shows are a short cut of Career's: one figure
+to a row, no per-ton rates, and two counts of one thing as `a / b` (planets
+FSS-scanned / DSS-mapped, first footfalls / all footfalls). A row too long
+for its zone — a third of the top window, or the dock's width — puts its value
+on a line of its own under the label.
 
 ### Hidden panels
 

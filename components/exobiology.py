@@ -35,6 +35,8 @@ def _body_key(system_address: int | None, body_id: int | None) -> tuple:
 
 class ActivityExobiologyPlugin(BasePlugin, ActivityProviderMixin):
     PLUGIN_NAME        = "exobiology"
+    #: Samples, species, genera, systems, planets.
+    OVERLAY_MAX_ROWS   = 5
     PLUGIN_DISPLAY     = "Exobiology Activity"
     PLUGIN_VERSION     = "2.0.0"
     PLUGIN_DESCRIPTION = "Tracks organic samples, bio signal counts, held value, and clonal distances."

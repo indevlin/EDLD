@@ -36,6 +36,8 @@ def _suit_display(raw: str) -> str:
 
 class ActivityOdysseyPlugin(BasePlugin, ActivityProviderMixin):
     PLUGIN_NAME        = "odyssey"
+    #: No overlay panel: its footfalls and settlements are under Exploration.
+    OVERLAY_PANELS     = ()
     PLUGIN_DISPLAY     = "Odyssey Activity"
     PLUGIN_VERSION     = "2.0.0"
     PLUGIN_DESCRIPTION = "Tracks on-foot deployments, SRV use, settlements, taxis, and materials."

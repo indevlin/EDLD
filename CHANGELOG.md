@@ -6,6 +6,23 @@ Last updated: 20261128
 
 ## Unreleased
 
+### Changed: the overlay's figures fit, and say what they are
+
+- A row too long for its zone puts its value on a line of its own under its
+  label, so the career figures with a session in parentheses no longer run
+  off the edge of the dock.
+- Career figures on the overlay are a short cut of Career's: Mining and Trade
+  drop their credits a ton; Exploration gives jumps and distance jumped on
+  rows of their own, planets FSS-scanned / DSS-mapped as one, and gains the
+  first footfalls (of all footfalls) and settlements visited; Exobiology's
+  "Systems 20 36 planets" is now Systems sampled and Planets sampled.
+- With Career (Session: ), the session's rate rides along: tons refined an
+  hour, light years jumped.
+- The Odyssey panel is gone: none of it was Odyssey's, and its footfalls and
+  settlements are under Exploration.
+- The current system's panel says what its figures are: Bodies scanned,
+  To map, Cartography (as scanned) and All mapped (with every planet mapped).
+
 ### Added: HUD panels on the overlay
 
 The overlay's panels were all reporting: who you are, your ship, what the
