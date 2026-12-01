@@ -137,7 +137,7 @@ class Part:
     or ``"alerts"`` for the Alerts list EDCARS draws itself, or ``"helm"`` for
     the Helm panel (core/helm.py). ``part`` picks a piece of a window that EDCARS
     splits between sections: the Commander window's identity tabs and its fleet
-    tabs, and the Crew half of Crew / Alerts. ``column`` and ``weight`` place it:
+    tabs. ``column`` and ``weight`` place it:
     parts sharing a column stack, columns sit side by side, and weight is the
     share of the column or row it gets.
 
@@ -148,7 +148,7 @@ class Part:
     when it is, and one under another when it is not. ``header`` is a panel drawn
     as the line above the tabs. ``tools`` puts the Navigation window's forms
     (header "tools") after the frame's panels, as the desktop's tabs follow
-    Route.
+    Route. ``layout`` sets an untabbed frame's panels out in bands (Band).
     """
     window: str
     part: str = ""
@@ -160,10 +160,30 @@ class Part:
     tabs: bool = True
     header: str = ""
     tools: bool = False
+    layout: tuple["Band", ...] = ()
 
     @property
     def id(self) -> str:
         return f"{self.window}.{self.part}" if self.part else self.window
+
+
+@dataclass(frozen=True)
+class Band:
+    """One row of an untabbed frame laid out in bands: ``panels`` side by side
+    at ``widths``, taking ``weight`` of the frame's height. A frame with a
+    ``layout`` stacks its bands; panels a band does not name go in the last."""
+    panels: tuple[str, ...]
+    weight: int = 1
+    widths: tuple[int, ...] = ()
+
+    def wire(self) -> dict:
+        return {"panels": list(self.panels), "weight": self.weight,
+                "widths": list(self.widths) or [1] * len(self.panels)}
+
+
+#: The Ship window: Stats and Modules side by side, Cargo along the foot.
+SHIP_LAYOUT = (Band(("ship.stats", "ship.modules"), weight=3, widths=(2, 3)),
+               Band(("cargo",), weight=2))
 
 
 @dataclass(frozen=True)
@@ -204,14 +224,12 @@ SECTIONS: tuple[Section, ...] = (
     ),
     Section(
         "command", "Command",
-        parts=(Part("commander", "identity", column=0, weight=3, title="Commander",
+        parts=(Part("commander", "identity", column=0, title="Commander",
                     groups=("commander",)),
-               Part("status", "crew", column=0, weight=2, title="Crew / SLF",
-                    groups=("crew",), tabs=False),
-               Part("ship_info", column=1, weight=1, title="Ship",
-                    groups=("ship", "vessel"), header="ship", tabs=False)),
-        groups=("commander", "ship", "vessel", "crew"),
-        columns=(45, 55),
+               Part("ship_info", column=1, title="Ship", groups=("ship", "vessel"),
+                    header="ship", tabs=False, layout=SHIP_LAYOUT)),
+        groups=("commander", "ship", "vessel"),
+        columns=(36, 64),
     ),
     Section(
         HELM_SECTION, HELM_NAME,
@@ -264,7 +282,7 @@ ALERTS_SECTION = "alerts"
 DEFAULT_SECTION = "command"
 
 #: Panels EDLD sends that EDCARS does not draw: hull, shields and fuel are in
-#: the Commander window's Info tab and the header strip; this panel is kept
+#: the Ship window's Stats and the header strip; this panel is kept
 #: for EDAM's own Dashboard layout.
 EDCARS_OMITS: tuple[str, ...] = ("status",)
 
@@ -364,7 +382,8 @@ def wire_sections(core=None) -> list[dict]:
              "parts": [{"id": p.id, "title": p.title or p.window,
                         "column": p.column, "weight": p.weight, "tabs": p.tabs,
                         "groups": list(p.groups), "panels": list(p.panels),
-                        "header": p.header, "tools": p.tools}
+                        "header": p.header, "tools": p.tools,
+                        **({"layout": [b.wire() for b in p.layout]} if p.layout else {})}
                        for p in s.parts]}
         if s.id == ROLE_SECTION:
             view = role_view(core)

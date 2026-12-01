@@ -60,11 +60,13 @@ def test_every_window_has_a_place():
     from core import roles as Rl
     placed = {(p.window, p.part) for s in H.SECTIONS for p in s.parts}
     windows = {w for w, _ in placed} | set(Rl.VIEW_WINDOWS.values())
+    # Crew / Alerts: the alerts have Alerts, the crew is under Commander's Info.
+    windows.add("status")
     assert set(BLOCK_DISPLAY) <= windows, set(BLOCK_DISPLAY) - windows
     assert ("helm", "") in placed                       # the Helm panel
     # Split windows are split completely, and nothing is placed twice.
     assert ("commander", "identity") in placed and ("commander", "fleet") in placed
-    assert ("status", "crew") in placed and ("alerts", "") in placed
+    assert ("status", "crew") not in placed and ("alerts", "") in placed
     flat = [(p.window, p.part) for s in H.SECTIONS for p in s.parts]
     assert len(flat) == len(set(flat))
 
@@ -80,7 +82,7 @@ def test_the_agreed_sections_in_order():
     assert H.DEFAULT_SECTION == "command"
     assert H.section("helm").label == "Helm"
     command = H.section("command")
-    assert {p.window for p in command.parts} == {"commander", "ship_info", "status"}
+    assert {p.window for p in command.parts} == {"commander", "ship_info"}
     assert [p.window for p in H.section("navigation").parts] == ["navigation"]
     assert {p.window for p in H.section("fleet").parts} == {"commander", "engineering"}
     assert [p.window for p in H.section("session").parts] == ["career"]
@@ -119,7 +121,7 @@ def test_wire_panels_find_their_section(pid, group, want):
 
 #: Every group EDLD sends that EDCARS draws: core/windows/wire.py's, and the
 #: protocol's own. "status" is the Dashboard style's (H.EDCARS_OMITS).
-WIRE_GROUPS = {"commander", "ship", "crew", "exploration", "navigation", "missions",
+WIRE_GROUPS = {"commander", "ship", "exploration", "navigation", "missions",
                "colonisation", "squad_goals", "vessel", "session", "alerts", "engineering",
                "surface", "mining", "trade", "role", "fleet"}
 
@@ -133,10 +135,10 @@ def test_every_group_edld_sends_has_a_section():
 @pytest.mark.parametrize("pid,group,want", [
     ("commander.info", "commander", "commander.identity"),
     ("commander.wallet", "commander", "commander.identity"),
-    ("crew.crew", "crew", "status.crew"),
     ("cargo", "vessel", "ship_info"),
     ("ship", "vessel", "ship_info"),
     ("ship.stats", "ship", "ship_info"),
+    ("ship.modules", "ship", "ship_info"),
     ("engineering.fitting", "engineering", "engineering"),
     ("engineering.materials", "engineering", "engineering"),
     ("commander.ships", "fleet", "commander.fleet"),
@@ -169,13 +171,18 @@ def test_the_wire_carries_the_desktop_layout():
         assert len(w["columns"]) == max(p.column for p in sec.parts) + 1
         assert [(p["id"], p["title"], p["column"], p["weight"]) for p in w["parts"]] == \
             [(p.id, p.title or p.window, p.column, p.weight) for p in sec.parts]
-    assert wire["command"]["columns"] == [45, 55]
+    assert wire["command"]["columns"] == [36, 64]
     # Tabs where the desktop window has them, and nowhere else.
     tabs = {p["id"]: p["tabs"] for s in wire.values() for p in s["parts"]}
-    assert not tabs["status.crew"] and not tabs["ship_info"] and not tabs["alerts"]
+    assert not tabs["ship_info"] and not tabs["alerts"]
     assert tabs["commander.identity"] and tabs["role"] and tabs["navigation"]
     assert wire["role"]["label"] == "ROLE" and wire["role"]["view_groups"] == ["role"]
-    assert [p["title"] for p in wire["command"]["parts"]] == ["Commander", "Crew / SLF", "Ship"]
+    assert [p["title"] for p in wire["command"]["parts"]] == ["Commander", "Ship"]
+    ship = wire["command"]["parts"][1]["layout"]
+    assert ship == [{"panels": ["ship.stats", "ship.modules"], "weight": 3, "widths": [2, 3]},
+                    {"panels": ["cargo"], "weight": 2, "widths": [1]}]
+    assert all("layout" not in p for s in wire.values() for p in s["parts"]
+               if p["id"] != "ship_info")
 
 
 # ── Header strip ──────────────────────────────────────────────────────────────

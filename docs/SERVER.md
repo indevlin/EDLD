@@ -462,17 +462,17 @@ so a device offers the same choice without spelling a name itself.
         "titles":["CMDR MERRICK CALBRUIN // MINING AND LOGISTICS LTD [MALL]",
                   "CMDR MERRICK CALBRUIN [MALL]","CMDR MERRICK CALBRUIN"],
         "sections":[{"id":"command","label":"Command",
-                     "groups":["commander","ship","vessel","crew"],"panels":[],
-                     "columns":[45,55],
+                     "groups":["commander","ship","vessel"],"panels":[],
+                     "columns":[36,64],
                      "parts":[{"id":"commander.identity","title":"Commander","column":0,
-                               "weight":3,"groups":["commander"],"panels":[],"tabs":true,
-                               "header":"","tools":false},
-                              {"id":"status.crew","title":"Crew / SLF","column":0,
-                               "weight":2,"groups":["crew"],"panels":[],"tabs":false,
+                               "weight":1,"groups":["commander"],"panels":[],"tabs":true,
                                "header":"","tools":false},
                               {"id":"ship_info","title":"Ship","column":1,"weight":1,
                                "groups":["ship","vessel"],"panels":[],"tabs":false,
-                               "header":"ship","tools":false}]},
+                               "header":"ship","tools":false,
+                               "layout":[{"panels":["ship.stats","ship.modules"],
+                                          "weight":3,"widths":[2,3]},
+                                         {"panels":["cargo"],"weight":2,"widths":[1]}]}]},
                     {"id":"helm","label":"Helm","groups":["helm"],"panels":[],
                      "columns":[1],
                      "parts":[{"id":"helm","title":"Helm","column":0,"weight":1,
@@ -512,7 +512,11 @@ group, and otherwise the last part. `tabs` says whether the desktop shows
 that window's panels as tabs or one under another. `header` names a panel
 drawn as the line above the part's tabs rather than as a tab — the vessel's
 name and type over the Ship window's — and `tools` that the Navigation forms
-follow the part's panels as tabs, as the desktop's follow Route. The Role
+follow the part's panels as tabs, as the desktop's follow Route. An untabbed
+part may carry `layout`: bands stacked top to bottom, each taking `weight`
+of the part's height and setting its `panels` side by side at `widths`; a
+panel in the part that no band names goes in the last. The Ship window's
+puts Stats and Modules side by side over a Cargo band. The Role
 slot (`role`) also carries `view`, what it shows now (`surface`, `mining`,
 `exploration`, `trade`, or `""` for nothing), and `view_groups`, the groups
 of that view: a device shows the section's panels in those groups and keeps
@@ -569,12 +573,11 @@ the desktop's tab order.
 |---|---|---|
 | `status` | `status`: hull, shields, fuel (not drawn by EDCARS) | — |
 | `vessel` | `ship`: the vessel's name and type; `cargo`, the hold priced as the Ship window prices it | Ship |
-| `ship` | `ship.stats`: jump range, fuel, mass, hull, shields, pips and rebuy | Ship |
+| `ship` | `ship.stats`: jump range, fuel and how long it lasts, mass, hull, shields, pips and rebuy; `ship.modules`: each module's health, with its engineering under it | Ship |
 | `engineering` | `engineering.fitting`: the ship chosen on the desktop, each slot fitted and planned, the work left and its materials; `engineering.materials`, its seven inner tabs as `pages` | Engineering |
 | `alerts` | `alerts`: the Alerts pane | Alerts |
-| `commander` | `commander.info`, `.ranks`, `.wallet` | Commander |
+| `commander` | `commander.info` (Crew / SLF, the NPC crew and fighter, under it), `.ranks`, `.wallet` | Commander |
 | `fleet` | `commander.ships`, `.stored-modules`, `.carrier`, `.squadron-carrier`, `.carrier-log` | Fleet |
-| `crew` | `crew.crew`: the NPC crew and fighter | Crew / SLF |
 | `exploration` | `exploration.system`: the current system, its bodies and their biology | Role: Exploration |
 | `navigation` | `navigation.route`: the followed route and the next legs | Navigation |
 | `missions`, `colonisation` | `missions.missions`, `colonisation.colonisation` | Objectives |

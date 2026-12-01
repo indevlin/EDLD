@@ -54,11 +54,8 @@ def test_modules_carry_the_damage_count_and_tones():
         {"name_display": "Refinery", "health": 0.5, "priority": 1},
         {"name_display": "Thrusters", "health": 1.0, "priority": 0, "on": False},
     ])
-    from core.windows import ship
-    from core.windows.wire import panel
-    assert "ship.modules" not in _panels(core), "the fitting is in Fleet"
-    t = ship.modules(core)
-    p = panel("ship.modules", t.title, "ship", t, 0)
+    p = _panels(core)["ship.modules"]
+    assert p["group"] == "ship"
     assert p["heading"] == "MODULES — 1 damaged"
     tones = {r["label"].split("  ", 1)[1]: r.get("tone") for r in p["rows"]}
     assert tones == {"Thrusters (off)": "dim", "Refinery": "warn"}
@@ -95,12 +92,13 @@ def test_every_desktop_window_has_its_panels():
     assert {"cargo", "ship.stats", "engineering.fitting", "engineering.materials",
             "commander.info",
             "commander.ranks", "commander.wallet", "commander.ships",
-            "commander.stored-modules", "crew.crew", "exploration.system",
+            "commander.stored-modules", "ship.modules", "exploration.system",
             "missions.missions", "colonisation.colonisation",
             "session.session", "trade.hold", "trade.market", "trade.session",
             "trade.hauling", "surface.surface", "mining.hotspots"} <= ids
     assert "career.summary" not in ids, "Career's lifetime tabs are not drawn"
     assert "squad_goals.events" not in ids, "only while Squad Goals applies"
+    assert "crew.crew" not in ids, "the crew is under commander.info"
 
 
 def test_panel_ids_survive_title_changes():
@@ -379,3 +377,19 @@ def test_the_colonisation_window_reaches_edam_without_markup():
     texts = list(strings(panel))
     assert any("HIP 73225 (colonization ship)" in t for t in texts)
     assert not [t for t in texts if "[bold" in t or "[/" in t or "[yellow]" in t]
+
+
+def test_ship_status_is_in_stats_and_the_crew_under_info():
+    core = _core(ship_hull=87, ship_hull_exact=0.872, ship_shields=False,
+                 ship_shields_recharging=True, fuel_current=20.0, fuel_tank_size=32,
+                 fuel_burn_rate=4.0, ship_max_jump_range=40.0)
+    from core.windows import commander, ship
+    s = ship.stats(core)
+    stats = {r[1]: r for r in s.rows if r[0] == "kv"}
+    assert stats["Hull"][2] == "87.2%" and stats["Hull"][3] != "val"
+    assert stats["Shields"][2] == "Recharging"
+    assert stats["Left"][2] == "62%  (~5h 0m)"
+    info = commander.info(core).rows
+    labels = [r[1] for r in info if r[0] in ("kv", "hdr")]
+    assert not {"Hull", "Shields", "Fuel"} & set(labels)
+    assert "Crew / SLF" in labels and labels[-1] == "Crew"

@@ -63,9 +63,11 @@ Screen {
 #role-none { padding: 1 2; }
 
 /* The Ship window: Stats and Cargo side by side. */
-#ship-cols { height: 1fr; }
+#ship-cols { height: 3fr; }
 #sh-stats { width: 2fr; }
-#ship-cargo { width: 3fr; }
+#ship-mods { width: 3fr; }
+#sh-mods-scroll { height: 1fr; }
+#ship-cargo { height: 2fr; }
 
 /* Blocks: no auto-height, no margin (border provides visual separation). */
 TuiBlock {

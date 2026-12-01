@@ -745,10 +745,6 @@ class EdcarsShell(QWidget):
             elif isinstance(block, _Group):
                 block = block.members[0]
             return block.fleet_tabs if part == "fleet" else block
-        if window == "status":
-            block = cls(self.core, theme=self.theme, crew_only=True)
-            self._register(bid, block)
-            return block
         if window == "helm":
             # The Helm panel, at EDCARS's size, in its caps.
             block = cls(self.core, theme=self.theme)

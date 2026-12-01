@@ -515,7 +515,7 @@ def test_an_engineered_module_has_its_engineering_on_the_line_under_it():
 
 def test_the_ship_window_no_longer_carries_the_materials():
     core = SimpleNamespace(state=MonitorState(), _plugins={})
-    assert [t.id for t in SW.tabs(core)] == ["stats", "cargo"]
+    assert [t.id for t in SW.tabs(core)] == ["stats", "modules", "cargo"]
 
 
 def test_ship_health_keeps_the_loadouts_engineering():

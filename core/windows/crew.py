@@ -1,5 +1,5 @@
-"""core/windows/crew.py — the Crew pane: the NPC crew member, their fighter,
-and what they have been paid.
+"""core/windows/crew.py — Crew / SLF, under the Commander window's Info: the
+NPC crew member, their fighter, and what they have been paid.
 """
 from __future__ import annotations
 
@@ -62,12 +62,22 @@ def crew(core) -> dict:
             "hired": hired, "active": active, "paid": paid, "none": False}
 
 
-def tab(core) -> Tab:
+def rows(core) -> list:
+    """The Commander window's Crew / SLF rows."""
     c = crew(core)
-    rows = [R.hdr(c["name"] + (f"  ·  {c['type']}" if c["type"] else ""))]
+    if c["none"]:
+        return [R.kv("Crew", "None", "val dim")]
+    name = c["name"].removeprefix("CREW: ")
+    out = [R.kv("Crew", name)]
     if c["rank"]:
-        rows.append(R.text(c["rank"], "dim"))
+        out.append(R.kv("Combat rank", c["rank"].removeprefix("Combat Rank: ")))
+    if c["type"]:
+        out.append(R.kv("Fighter", c["type"]))
     if c["slf"] is not None:
-        rows.append(R.kv("SLF", *c["slf"]))
-    rows += [R.kv("Hired", c["hired"]), R.kv("Active", c["active"]), R.kv("Paid", c["paid"])]
-    return Tab("crew", "Crew", rows)
+        out.append(R.kv("SLF", *c["slf"]))
+    out += [R.kv("Hired", c["hired"]), R.kv("Active", c["active"]), R.kv("Paid", c["paid"])]
+    return out
+
+
+def tab(core) -> Tab:
+    return Tab("crew", "Crew", rows(core))

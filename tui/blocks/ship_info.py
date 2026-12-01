@@ -1,6 +1,7 @@
 """tui/blocks/ship_info.py — Ship window (Textual).
 
-The vessel's name, then Stats and Cargo side by side.
+The vessel's name; Stats and Modules side by side, Cargo along the foot
+(core.edcars.SHIP_LAYOUT).
 """
 from __future__ import annotations
 
@@ -30,8 +31,11 @@ class ShipInfoBlock(TuiBlock):
     def _compose_body(self) -> ComposeResult:
         with Horizontal(id="ship-cols"):
             yield VerticalScroll(id="sh-stats")
-            with Vertical(id="ship-cargo"):
-                yield from self._compose_cargo()
+            with Vertical(id="ship-mods"):
+                yield Label("MODULES", id="sh-mods-hdr", classes="block-title")
+                yield VerticalScroll(id="sh-mods-scroll")
+        with Vertical(id="ship-cargo"):
+            yield from self._compose_cargo()
 
     def _compose_cargo(self) -> ComposeResult:
         # The panel prices every row against one market, so it has to say
@@ -99,6 +103,9 @@ class ShipInfoBlock(TuiBlock):
         from core.windows import ship as W
         self._set_label("sh-hdr1", W.header(self.core))
         self._fill("#sh-stats", W.stats(self.core).rows)
+        mods = W.modules(self.core)
+        self._set_label("sh-mods-hdr", mods.heading or "MODULES")
+        self._fill("#sh-mods-scroll", mods.rows)
         src, target = W.price_source(self.core)
         try:
             self.query_one("#cargo-price-src", Label).update(f" {src} ")

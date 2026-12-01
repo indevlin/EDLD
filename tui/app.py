@@ -52,8 +52,8 @@ _MSG_DISPATCH: dict[str, list[str]] = {
     "stats_update":       ["block-career", "block-trade"],
     "state_update":       ["block-career", "block-nav"],
     "colonisation_update": ["block-objectives", "block-trade"],
-    "crew_update":        ["block-status", "block-crew"],
-    "slf_update":         ["block-status", "block-crew"],
+    "crew_update":        ["block-status", "block-commander"],
+    "slf_update":         ["block-status", "block-commander"],
     "vessel_update":      ["block-commander", "block-ship", "block-nav",
                            "block-engineering", "block-helm", "block-fleet"],
     "ship_health_update": ["block-ship", "block-engineering"],
@@ -75,7 +75,7 @@ _MSG_DISPATCH: dict[str, list[str]] = {
 }
 
 _PLUGIN_TO_BLOCK: dict[str, str | tuple] = {
-    "crew_slf":      ("block-status", "block-crew"),
+    "crew_slf":      ("block-status", "block-commander"),
     "alerts":        "block-status",
     "cargo":         ("block-ship", "block-trade"),
     "engineering":   "block-engineering",
@@ -95,11 +95,6 @@ _PLUGIN_TO_BLOCK: dict[str, str | tuple] = {
     "roles":         "block-role",
     "trade":         "block-trade",
 }
-
-
-def _crew_tabs(core):
-    from core.windows import crew
-    return [crew.tab(core)]
 
 
 def _fleet_tabs(core):
@@ -193,8 +188,6 @@ class EdldTui(App):
             if part.part == "fleet":
                 return TabsBlock(c, _fleet_tabs, "FLEET", id="block-fleet")
             return CommanderBlock(c, id=BLOCK_DOM_ID["commander"])
-        if w == "status":
-            return TabsBlock(c, _crew_tabs, "CREW / SLF", id="block-crew")
         if w == "ship_info":
             return ShipInfoBlock(c, id=BLOCK_DOM_ID["ship_info"])
         if w == "helm":
@@ -553,7 +546,7 @@ _VIEW_CLASSES = {"surface": SurfaceBlock, "mining": MiningBlock,
                  "exploration": ExplorationBlock}
 
 #: Ids of windows the layout draws that are not named windows of their own.
-_EXTRA_IDS = ("block-crew", "block-fleet", "block-squadgoals")
+_EXTRA_IDS = ("block-fleet", "block-squadgoals")
 
 
 def run_tui(core: "CoreAPI", program: str, version: str, theme: str = "default") -> None:

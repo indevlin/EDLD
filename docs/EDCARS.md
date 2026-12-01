@@ -10,7 +10,7 @@ EDAM, the Android app, draws EDCARS too, from what EDLD sends it.
 
 <div align="center">
 <img src="../images/edcars-command.png" alt="EDCARS, Command section" width="900"/>
-<br><em>Command — the commander, crew and the ship</em>
+<br><em>Command — the commander and crew, and the ship</em>
 </div>
 
 ---
@@ -79,7 +79,7 @@ strip until you open the Alerts section.
 | Section | Key | Holds |
 |---------|-----|-------|
 | Alerts | `Ctrl+1` | The alert feed, with its Clear button |
-| Command | `Ctrl+2` | The Commander window (Info, Ranks, Wallet), Crew / SLF, and the Ship window: Stats and Cargo side by side |
+| Command | `Ctrl+2` | The Commander window (Info, with Crew / SLF under it; Ranks, Wallet), and the Ship window: Stats and Modules side by side, Cargo along the foot |
 | Helm | `Ctrl+3` | The Helm panel: the game's controls and EDLD's automation, as buttons |
 | Role | `Ctrl+4` | What you are doing now: Surface out of the ship, else the ship's role — Mining, Exploration or Trade (see below) |
 | Objectives | `Ctrl+5` | Missions and colonization |
@@ -230,9 +230,10 @@ The radio has no section. It runs along the foot of the window as a single
 strip — station, add, edit, remove, play, volume, mute — under whichever
 section is showing, so the music never has to be looked for.
 
-Crew / SLF shares Command rather than sitting with Objectives: it is about the
-ship you are flying, and it is light enough that a section of its own would be
-mostly empty.
+Crew / SLF is a section of Commander's Info rather than a window of its own:
+it is light enough that a frame of its own would be mostly empty. Hull,
+shields and fuel are in the Ship window's Stats, not repeated in Info; Modules
+beside Stats gives each module's health, damaged first.
 
 The sections are fixed, so that the desktop window, the terminal and EDAM
 always agree on where a window lives. A `windows.json` from the Dashboard

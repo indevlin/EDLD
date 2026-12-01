@@ -45,6 +45,25 @@ Last updated: 20261128
   Fleet, as **Carrier Log**.
 - Squad Goals is its own section only: its tab in Objectives is gone.
 
+### Changed: Command — module health back, Crew / SLF under Info
+
+The Ship window sets out Stats and **Modules** side by side, with Cargo in a
+band along the foot. Modules gives each module's health, damaged first, with
+its engineering under it, which had been left out of Command. Hull, shields
+and fuel are no longer repeated in the Commander window's Info: Stats has
+them, hull to a tenth below full and coloured, and fuel's share of the tank
+with how long it lasts at the current burn. Crew / SLF is a section at the
+foot of Info rather than a frame of its own, so Commander takes the left
+column whole. The terminal window and EDAM lay it out the same way: EDLD now
+sends a frame's bands (`layout`) with its sections.
+
+### Fixed: the fighter named after the SRV
+
+A restocked SRV was taken for the ship-launched fighter, so Crew / SLF could
+name it "SRV Scarab". SRV restocks are now left out, a fighter launch whose
+type the game writes under an empty key is read, and a fighter name already
+taken from an SRV is cleared at start-up.
+
 ### Fixed: blank emoji and "render glyph failed" warnings
 
 On Linux, when fontconfig offers an OpenType-SVG color font (one whose emoji

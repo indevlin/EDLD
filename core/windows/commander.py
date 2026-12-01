@@ -1,5 +1,6 @@
 """core/windows/commander.py — the Commander window: who the commander is (Info,
-Ranks, Wallet) and what they own (Ships, Modules, Carrier, S. Carrier).
+with their crew under it; Ranks, Wallet) and what they own (Ships, Modules,
+Carrier, S. Carrier).
 
 EDCARS splits the window: the identity tabs stay in Command, the fleet tabs go
 to Fleet.
@@ -7,7 +8,6 @@ to Fleet.
 from __future__ import annotations
 
 from core.windows import R, Tab, cr as _credits, health_cls
-from core.windows.ship import fmt_health
 
 
 def headers(core) -> tuple[str, str]:
@@ -38,46 +38,6 @@ def headers(core) -> tuple[str, str]:
 
 
 from core.ui_helpers import pp_rank_progress  # noqa: E402
-
-
-def _shields(s) -> tuple[str, str]:
-    up = getattr(s, "ship_shields", None)
-    if up is None:
-        return "—", "val dim"
-    if up:
-        return "Up", "val health-good"
-    if getattr(s, "ship_shields_recharging", False):
-        return "Recharging", "val health-warn"
-    return "Down", "val health-crit"
-
-
-def _hull(s) -> tuple[str, str]:
-    exact = getattr(s, "ship_hull_exact", None)
-    if exact is not None:
-        return fmt_health(exact), f"val {health_cls(int(exact * 100))}"
-    pct = getattr(s, "ship_hull", None)
-    if pct is None:
-        return "—", "val dim"
-    return f"{pct}%", f"val {health_cls(pct)}"
-
-
-def _fuel(s) -> tuple[str, str]:
-    from core.state import FUEL_CRIT_THRESHOLD, FUEL_WARN_THRESHOLD
-    current = getattr(s, "fuel_current", None)
-    tank = getattr(s, "fuel_tank_size", None)
-    if current is None or not tank or tank <= 0:
-        return "—", "val dim"
-    text = f"{current / tank * 100:.0f}%"
-    burn = getattr(s, "fuel_burn_rate", None)
-    if burn and burn > 0:
-        secs = (current / burn) * 3600
-        hours, mins = int(secs // 3600), int((secs % 3600) // 60)
-        text += f"  (~{hours}h {mins}m)" if hours else f"  (~{mins}m)"
-    if current < tank * FUEL_CRIT_THRESHOLD:
-        return text, "val health-crit"
-    if current < tank * FUEL_WARN_THRESHOLD:
-        return text, "val health-warn"
-    return text, "val health-good"
 
 
 def home_line(core) -> tuple[str, str]:
@@ -133,11 +93,9 @@ def info(core) -> Tab:
             R.kv("Location", body),
             R.rule(),
             R.kv("Power", getattr(s, "pp_power", None) or "—"),
-            R.kv("PP Rank", pprank),
-            R.rule(),
-            R.kv("Shields", *_shields(s)),
-            R.kv("Hull", *_hull(s)),
-            R.kv("Fuel", *_fuel(s))]
+            R.kv("PP Rank", pprank)]
+    from core.windows import crew
+    rows += [R.hdr("Crew / SLF")] + crew.rows(core)
     return Tab("info", "Info", rows)
 
 

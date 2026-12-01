@@ -70,8 +70,8 @@ _MSG_DISPATCH: dict[str, list[str]] = {
     "state_update":       ["block-career", "block-career", "block-nav"],
     # Colonization now renders in the Cargo window's second tab.
     "colonisation_update": ["block-objectives", "block-trade"],
-    "crew_update":        ["block-status"],
-    "slf_update":         ["block-status"],
+    "crew_update":        ["block-status", "block-commander"],
+    "slf_update":         ["block-status", "block-commander"],
     "vessel_update":      ["block-commander", "block-ship", "block-nav",
                            "block-engineering", "block-helm"],
     "ship_health_update": ["block-ship", "block-engineering"],

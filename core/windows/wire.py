@@ -1,13 +1,14 @@
 """core/windows/wire.py — the windows, as panels for a paired EDAM device.
 
     group        panels                                     window
-    vessel       ship (the vessel's name), cargo            Ship
-    ship         ship.stats                                 Ship
+    vessel       cargo (the vessel's name, panel "ship",    Ship
+                 comes from its overlay panel)
+    ship         ship.stats, ship.modules                   Ship
     engineering  engineering.fitting, .materials (pages)    Engineering (Fleet)
-    commander    commander.info, .ranks, .wallet            Commander
+    commander    commander.info (Crew / SLF under it),      Commander
+                 .ranks, .wallet
     fleet        commander.ships (a fold per ship),         Fleet
                  .stored-modules, .carrier, .squadron-carrier, .carrier-log
-    crew         crew.crew                                  Crew / SLF
     exploration  exploration.system                         Role: Exploration
     navigation   navigation.route — and the forms, sent     Navigation
                  in the header as "tools"
@@ -52,7 +53,7 @@ def _safe(fault, name, fn, *a):
 def panels(core, fault=lambda name, exc: None) -> list[dict]:
     """Every window's panels, in the desktop's tab order."""
     from core import route_view as RV
-    from core.windows import (career, commander, crew, engineering, exploration, mining,
+    from core.windows import (career, commander, engineering, exploration, mining,
                               objectives, ship)
     out: list[dict] = []
 
@@ -62,6 +63,9 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
     t = _safe(fault, "ship stats", ship.stats, core)
     if t is not None:
         out.append(panel(f"ship.{t.id}", t.title, "ship", t, 1001))
+    t = _safe(fault, "ship modules", ship.modules, core)
+    if t is not None:
+        out.append(panel(f"ship.{t.id}", t.title, "ship", t, 1002))
 
     order = 1250
     for fn in (engineering.fitting_tab, engineering.materials):
@@ -78,10 +82,6 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
     for t in _safe(fault, "fleet", commander.fleet_tabs, core) or []:
         out.append(panel(f"commander.{t.id}", t.title, "fleet", t, order))
         order += 1
-
-    t = _safe(fault, "crew", crew.tab, core)
-    if t is not None:
-        out.append(panel("crew.crew", "Crew", "crew", t, 1200))
 
     v = _safe(fault, "exploration", exploration.view, core)
     if v is not None:
