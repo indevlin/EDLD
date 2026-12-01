@@ -54,6 +54,18 @@ class CrewSlfPlugin(BasePlugin):
         if not hasattr(s, "crew_known_ranks"): s.crew_known_ranks = {}
 
 
+    def _needs_type_scan(self, state) -> bool:
+        """Whether the fighter's name needs a history scan: none known, or
+        one with no variant ("GU-97" is also a variant's whole name); once
+        per ship until it is swapped out."""
+        if state.slf_type is not None and "(" in state.slf_type:
+            return False
+        sid = getattr(state, "slf_ship_id", None)
+        if getattr(self, "_type_scanned_for", object()) == sid:
+            return False
+        self._type_scanned_for = sid
+        return True
+
     def _bootstrap_type_from_journals(self) -> None:
         """Scan journals for the most recent RestockVehicle for the CURRENT ship.
         """
@@ -142,6 +154,7 @@ class CrewSlfPlugin(BasePlugin):
                 state.slf_type     = None
                 state.slf_deployed = False
                 state.slf_docked   = False
+                self._type_scanned_for = object()
                 if gq: gq.put(("plugin_refresh", "crew_slf"))
 
             case "Loadout":
@@ -164,7 +177,7 @@ class CrewSlfPlugin(BasePlugin):
                     state.slf_type     = None
                     state.slf_deployed = False
                     state.slf_docked   = False
-                elif state.slf_type is None or "(" not in (state.slf_type or ""):
+                elif self._needs_type_scan(state):
                     # Fighter bay present but type unknown — schedule a
                     # bootstrap scan to recover from RestockVehicle history.
                     import threading as _thr
@@ -226,7 +239,7 @@ class CrewSlfPlugin(BasePlugin):
                 _lo = event.get("Loadout", "")
                 if _ft:
                     state.slf_type = resolve_fighter_name(_ft, _lo)
-                elif state.slf_type is None or "(" not in (state.slf_type or ""):
+                elif self._needs_type_scan(state):
                     import threading as _thr
                     _thr.Thread(
                         target=self._bootstrap_type_from_journals,

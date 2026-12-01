@@ -144,3 +144,19 @@ def test_an_srv_restock_leaves_the_fighter_alone():
     plugin.on_event({"timestamp": "2026-11-07T22:16:43Z", "event": "RestockVehicle",
                      "Type": "testbuggy", "Loadout": "starter", "Count": 1}, state)
     assert state.slf_type == "Gu-97 (Aegis)"
+
+
+def test_a_variantless_fighter_is_looked_up_once_per_ship():
+    from components.crew_slf import CrewSlfPlugin
+    plugin = CrewSlfPlugin.__new__(CrewSlfPlugin)
+    state = MonitorState()
+    state.slf_ship_id = 12
+    state.slf_type = "GU-97"
+    assert plugin._needs_type_scan(state)
+    assert not plugin._needs_type_scan(state), "again for the same ship"
+    state.slf_type = None
+    assert not plugin._needs_type_scan(state), "nothing new to find for this ship"
+    state.slf_ship_id = 7
+    assert plugin._needs_type_scan(state)
+    state.slf_type = "GU-97 (Aegis F)"
+    assert not plugin._needs_type_scan(state)
