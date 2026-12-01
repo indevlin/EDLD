@@ -45,17 +45,42 @@ Last updated: 20261128
   Fleet, as **Carrier Log**.
 - Squad Goals is its own section only: its tab in Objectives is gone.
 
+### Changed: faster starts — history readers carry on from where they stopped
+
+Holdings (vouchers, cartography and exobiology held) and the ring hotspots
+read from scans now keep a checkpoint of every journal but the newest, as
+the career figures do, and a start reads only what came after it. A changed,
+missing or reordered journal, or a change to how the totals are worked out,
+starts that reader over; the journal being written is always read again. On
+338 journals the history read after launch fell from about 5 s to about 1.3 s.
+See [Start-up](docs/STARTUP.md).
+
+With `--debug`, the log shows each step of a start as it is reached and, 45
+seconds after the window opens, a summary of every history read made in the
+first two minutes and what it cost.
+
+### Fixed: the career figures read every journal at every start
+
+The career checkpoint was spoiled by a PowerPlay login in the newest
+journal, so every start read the whole history again. It now carries on as
+intended.
+
+### Fixed: a fighter with no variant was looked up again at every loadout
+
+A fighter whose name has no variant (a GU-97 on its standard loadout) sent
+EDLD through the journals at every Loadout, clearing and reloading the crew
+each time. It is looked up once per ship.
+
 ### Changed: Command — module health back, Crew / SLF under Info
 
-The Ship window sets out Stats and **Modules** side by side, with Cargo in a
-band along the foot. Modules gives each module's health, damaged first, with
-its engineering under it, which had been left out of Command. Hull, shields
-and fuel are no longer repeated in the Commander window's Info: Stats has
-them, hull to a tenth below full and coloured, and fuel's share of the tank
-with how long it lasts at the current burn. Crew / SLF is a section at the
-foot of Info rather than a frame of its own, so Commander takes the left
-column whole. The terminal window and EDAM lay it out the same way: EDLD now
-sends a frame's bands (`layout`) with its sections.
+Command is three columns: Commander; Ship (the vessel's name over Stats)
+above Cargo; and **Modules**, the full height of the third, giving each
+module's health, damaged first, with its engineering under it, which had been
+left out of Command. Hull, shields and fuel are no longer repeated in the
+Commander window's Info: Stats has them, hull to a tenth below full and
+coloured, and fuel's share of the tank with how long it lasts at the current
+burn. Crew / SLF is a section at the foot of Info rather than a frame of its
+own. The terminal window and EDAM lay it out the same way.
 
 ### Fixed: the fighter named after the SRV
 

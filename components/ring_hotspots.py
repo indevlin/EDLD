@@ -91,10 +91,26 @@ class RingHotspotsPlugin(BasePlugin):
         jdir = getattr(self._core, "journal_dir", None)
         if not jdir:
             return
+        from core.history_checkpoint import Checkpoint
         from core.journal_index import index_for
-        system, created = "", 0
-        for _f, ev in index_for(jdir).events(("Scan", "SAASignalsFound", "FSDJump",
-                                              "Location", "CarrierJump")):
+        idx = index_for(jdir)
+        files, sizes = idx.files(), idx.file_stats()
+        if not files:
+            return
+        # What the journals add is kept in the hotspot database; the
+        # checkpoint says which journals that already covers. A database that
+        # has lost rings since is read into again from the start.
+        ck = getattr(self, "_checkpoint", None) or Checkpoint(
+            jdir, "ring-hotspots", sources=(__file__, RH.__file__))
+        resume, done = ck.load(files, sizes)
+        if resume is not None and self._db.counts()["rings"] < resume["rings"]:
+            resume, done = None, []
+        system, created = (resume or {}).get("system", ""), 0
+        live, snap = files[-1], None
+        for _f, ev in idx.events(("Scan", "SAASignalsFound", "FSDJump", "Location",
+                                  "CarrierJump"), files=files[len(done):]):
+            if snap is None and _f == live:
+                snap = {"system": system}
             name = ev.get("event")
             if name in ("FSDJump", "Location", "CarrierJump"):
                 system = ev.get("StarSystem") or system
@@ -103,6 +119,9 @@ class RingHotspotsPlugin(BasePlugin):
             else:
                 created += self._on_signals(ev, system, seen_at=ev.get("timestamp", ""))
         counts = self._db.counts()
+        if done != files[:-1]:
+            ck.save(files[:-1], sizes, {**(snap or {"system": system}),
+                                        "rings": counts["rings"]})
         self._log(f"history read — {created} new hotspot(s); {counts['hotspots']} hotspot(s) "
                   f"in {counts['rings']} ring(s), {counts['pending']} unpublished")
         self._refresh()
