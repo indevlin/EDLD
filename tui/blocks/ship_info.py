@@ -1,7 +1,6 @@
-"""tui/blocks/ship_info.py — Ship window (Textual).
-
-The vessel's name; Stats and Modules side by side, Cargo along the foot
-(core.edcars.SHIP_LAYOUT).
+"""tui/blocks/ship_info.py — Ship window (Textual): the vessel's name over
+Stats (ShipInfoBlock), and Modules and Cargo, each framed on its own
+(ShipModulesBlock, ShipCargoBlock).
 """
 from __future__ import annotations
 
@@ -26,22 +25,53 @@ class ShipInfoBlock(TuiBlock):
         # One header line naming the vessel.  The focus of this window is the
         # ship, not its condition, so the identity is the whole heading.
         yield Label("", id="sh-hdr1", classes="block-title")
-        yield from self._compose_body()
+        yield VerticalScroll(id="sh-stats")
 
-    def _compose_body(self) -> ComposeResult:
-        with Horizontal(id="ship-cols"):
-            yield VerticalScroll(id="sh-stats")
-            with Vertical(id="ship-mods"):
-                yield Label("MODULES", id="sh-mods-hdr", classes="block-title")
-                yield VerticalScroll(id="sh-mods-scroll")
-        with Vertical(id="ship-cargo"):
-            yield from self._compose_cargo()
+    def refresh_data(self) -> None:
+        # The window's content is core/windows/ship.py, drawn here as it is
+        # in the desktop window and on EDAM.
+        from core.windows import ship as W
+        self._set_label("sh-hdr1", W.header(self.core))
+        self._fill("#sh-stats", W.stats(self.core).rows)
 
-    def _compose_cargo(self) -> ComposeResult:
-        # The panel prices every row against one market, so it has to say
-        # which.  theme.py has carried rules for this row all along; the row
-        # itself was never mounted, and the update was wrapped in a bare
-        # except, so the label simply never appeared.
+    def _fill(self, selector: str, rows) -> None:
+        try:
+            scroll = self.query_one(selector, VerticalScroll)
+        except Exception:
+            return
+        scroll.remove_children()
+        widgets = self.render_rows(rows)
+        if widgets:
+            scroll.mount(*widgets)
+
+    def _set_label(self, node_id: str, text: str) -> None:
+        try:
+            label = self.query_one(f"#{node_id}", Label)
+            label.update(text)
+            label.display = bool(text)
+        except Exception:
+            pass
+
+
+class ShipModulesBlock(ShipInfoBlock):
+    BLOCK_TITLE = "MODULES"
+
+    def compose(self) -> ComposeResult:
+        yield Label("", id="sh-mods-hdr", classes="block-title")
+        yield VerticalScroll(id="sh-mods-scroll")
+
+    def refresh_data(self) -> None:
+        from core.windows import ship as W
+        mods = W.modules(self.core)
+        self._set_label("sh-mods-hdr", mods.heading or "")
+        self._fill("#sh-mods-scroll", mods.rows)
+
+
+class ShipCargoBlock(ShipInfoBlock):
+    BLOCK_TITLE = "CARGO"
+
+    def compose(self) -> ComposeResult:
+        # The market every row is priced at, right of the title.
         with Horizontal(id="cargo-hdr-row"):
             yield Label("Cargo", id="cargo-title", classes="block-title")
             yield Label("", id="cargo-price-src", classes="block-title")
@@ -98,14 +128,7 @@ class ShipInfoBlock(TuiBlock):
     # ── Refresh ───────────────────────────────────────────────────────────────
 
     def refresh_data(self) -> None:
-        # The window's content is core/windows/ship.py, drawn here as it is
-        # in the desktop window and on EDAM.
         from core.windows import ship as W
-        self._set_label("sh-hdr1", W.header(self.core))
-        self._fill("#sh-stats", W.stats(self.core).rows)
-        mods = W.modules(self.core)
-        self._set_label("sh-mods-hdr", mods.heading or "MODULES")
-        self._fill("#sh-mods-scroll", mods.rows)
         src, target = W.price_source(self.core)
         try:
             self.query_one("#cargo-price-src", Label).update(f" {src} ")
@@ -116,21 +139,3 @@ class ShipInfoBlock(TuiBlock):
 
     def _refresh_cargo(self) -> None:
         self.refresh_data()
-
-    def _fill(self, selector: str, rows) -> None:
-        try:
-            scroll = self.query_one(selector, VerticalScroll)
-        except Exception:
-            return
-        scroll.remove_children()
-        widgets = self.render_rows(rows)
-        if widgets:
-            scroll.mount(*widgets)
-
-    def _set_label(self, node_id: str, text: str) -> None:
-        try:
-            label = self.query_one(f"#{node_id}", Label)
-            label.update(text)
-            label.display = bool(text)
-        except Exception:
-            pass

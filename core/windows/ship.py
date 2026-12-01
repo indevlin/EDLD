@@ -118,14 +118,14 @@ def modules(core) -> Tab:
                                      m.get("name_display", "")))
     damaged = sum(1 for m in mods if float(m.get("health", 1.0) or 0.0) < 1.0)
     if damaged:
-        heading = f"MODULES — {damaged} damaged"
+        heading = f"{damaged} of {len(mods)} damaged"
     elif mods:
-        heading = f"MODULES — {len(mods)} all nominal"
+        heading = f"All {len(mods)} nominal"
     else:
-        heading = "MODULES"
+        heading = ""
     if not mods:
         return Tab("modules", "Modules",
-                   [R.text("No loadout data yet — dock or jump to populate.", "dim")], heading=heading)
+                   [R.text("No loadout data yet — dock or jump to populate.", "dim")])
     rows = []
     for m in mods:
         health = float(m.get("health", 1.0) or 0.0)
@@ -139,7 +139,7 @@ def modules(core) -> Tab:
         eng = engineering_line(m.get("engineering"))
         if eng:
             rows.append(R.note(eng, prio + rating_prefix(name)))
-    return Tab("modules", "Modules", rows, heading=heading)
+    return Tab("modules", "Modules", rows, heading=heading.upper())
 
 
 _RATING = re.compile(r"^\d[A-I] ")

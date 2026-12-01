@@ -463,16 +463,19 @@ so a device offers the same choice without spelling a name itself.
                   "CMDR MERRICK CALBRUIN [MALL]","CMDR MERRICK CALBRUIN"],
         "sections":[{"id":"command","label":"Command",
                      "groups":["commander","ship","vessel"],"panels":[],
-                     "columns":[36,64],
+                     "columns":[30,32,38],
                      "parts":[{"id":"commander.identity","title":"Commander","column":0,
                                "weight":1,"groups":["commander"],"panels":[],"tabs":true,
                                "header":"","tools":false},
-                              {"id":"ship_info","title":"Ship","column":1,"weight":1,
-                               "groups":["ship","vessel"],"panels":[],"tabs":false,
-                               "header":"ship","tools":false,
-                               "layout":[{"panels":["ship.stats","ship.modules"],
-                                          "weight":3,"widths":[2,3]},
-                                         {"panels":["cargo"],"weight":2,"widths":[1]}]}]},
+                              {"id":"ship_info","title":"Ship","column":1,"weight":3,
+                               "groups":["ship","vessel"],"panels":["ship.stats"],
+                               "tabs":false,"header":"ship","tools":false},
+                              {"id":"ship_info.modules","title":"Modules","column":2,
+                               "weight":1,"groups":[],"panels":["ship.modules"],
+                               "tabs":false,"header":"","tools":false},
+                              {"id":"ship_info.cargo","title":"Cargo","column":1,
+                               "weight":2,"groups":[],"panels":["cargo"],"tabs":false,
+                               "header":"","tools":false}]},
                     {"id":"helm","label":"Helm","groups":["helm"],"panels":[],
                      "columns":[1],
                      "parts":[{"id":"helm","title":"Helm","column":0,"weight":1,
@@ -512,11 +515,7 @@ group, and otherwise the last part. `tabs` says whether the desktop shows
 that window's panels as tabs or one under another. `header` names a panel
 drawn as the line above the part's tabs rather than as a tab — the vessel's
 name and type over the Ship window's — and `tools` that the Navigation forms
-follow the part's panels as tabs, as the desktop's follow Route. An untabbed
-part may carry `layout`: bands stacked top to bottom, each taking `weight`
-of the part's height and setting its `panels` side by side at `widths`; a
-panel in the part that no band names goes in the last. The Ship window's
-puts Stats and Modules side by side over a Cargo band. The Role
+follow the part's panels as tabs, as the desktop's follow Route. The Role
 slot (`role`) also carries `view`, what it shows now (`surface`, `mining`,
 `exploration`, `trade`, or `""` for nothing), and `view_groups`, the groups
 of that view: a device shows the section's panels in those groups and keeps

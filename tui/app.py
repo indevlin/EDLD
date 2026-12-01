@@ -26,7 +26,7 @@ from core import edcars as H
 from tui.preferences   import PreferencesScreen
 from tui.confirm_modal import ConfirmModal
 from tui.sell_modal    import SellModal
-from tui.blocks.ship_info   import ShipInfoBlock
+from tui.blocks.ship_info   import ShipCargoBlock, ShipInfoBlock, ShipModulesBlock
 from tui.blocks.objectives  import ObjectivesBlock
 from tui.blocks.mining      import MiningBlock
 from tui.blocks.surface     import SurfaceBlock
@@ -189,6 +189,10 @@ class EdldTui(App):
                 return TabsBlock(c, _fleet_tabs, "FLEET", id="block-fleet")
             return CommanderBlock(c, id=BLOCK_DOM_ID["commander"])
         if w == "ship_info":
+            if part.part == "modules":
+                return ShipModulesBlock(c, id="block-ship-modules")
+            if part.part == "cargo":
+                return ShipCargoBlock(c, id="block-ship-cargo")
             return ShipInfoBlock(c, id=BLOCK_DOM_ID["ship_info"])
         if w == "helm":
             return HelmBlock(c, id=BLOCK_DOM_ID["helm"])
@@ -214,6 +218,9 @@ class EdldTui(App):
         return None
 
     def on_mount(self) -> None:
+        from core import startup
+        startup.mark("terminal window shown")
+        startup.report_later()
         #: Set while a repaint was suppressed during preload, so exactly one
         #: full refresh is done when the replay finishes.
         self._preload_pending = True
@@ -430,6 +437,8 @@ class EdldTui(App):
                 self.screen.styles.opacity = 1.0
 
     def _refresh_block(self, block_id: str) -> None:
+        for other in _COMPANIONS.get(block_id, ()):
+            self._refresh_block(other)
         try:
             block = self.query_one(f"#{block_id}")
         except Exception:
@@ -546,7 +555,10 @@ _VIEW_CLASSES = {"surface": SurfaceBlock, "mining": MiningBlock,
                  "exploration": ExplorationBlock}
 
 #: Ids of windows the layout draws that are not named windows of their own.
-_EXTRA_IDS = ("block-fleet", "block-squadgoals")
+_EXTRA_IDS = ("block-fleet", "block-squadgoals", "block-ship-modules", "block-ship-cargo")
+
+#: Frames a window is split into, refreshed with it.
+_COMPANIONS = {"block-ship": ("block-ship-modules", "block-ship-cargo")}
 
 
 def run_tui(core: "CoreAPI", program: str, version: str, theme: str = "default") -> None:

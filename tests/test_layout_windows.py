@@ -922,7 +922,7 @@ import core as core_mod
 
 
 @pytest.mark.parametrize("module,cls_name", [
-    ("tui.blocks.ship_info",  "ShipInfoBlock"),
+    ("tui.blocks.ship_info",  "ShipCargoBlock"),
     ("tui.blocks.navigation", "NavigationBlock"),
 ])
 def test_no_footer_control_is_laid_out_off_screen(module, cls_name):
@@ -942,11 +942,11 @@ def test_no_footer_control_is_laid_out_off_screen(module, cls_name):
 
 def test_the_cargo_footer_draws_both_of_its_controls():
     """The specific regression: Set Target rendered, Gal."""
-    from tui.blocks.ship_info import ShipInfoBlock
+    from tui.blocks.ship_info import ShipCargoBlock
 
     lines, _ = _render_block(
-        ShipInfoBlock,
-        before_render=lambda app: app.query_one(ShipInfoBlock)._refresh_cargo())
+        ShipCargoBlock,
+        before_render=lambda app: app.query_one(ShipCargoBlock)._refresh_cargo())
     footer = [ln for ln in lines if ">> Set Target" in ln]
     assert footer, "the Cargo footer did not render at all"
     assert "Gal. Avg" in footer[0], (

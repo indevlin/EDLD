@@ -745,6 +745,14 @@ class EdcarsShell(QWidget):
             elif isinstance(block, _Group):
                 block = block.members[0]
             return block.fleet_tabs if part == "fleet" else block
+        if window == "ship_info":
+            block = self.blocks.get(bid)
+            if block is None:
+                block = cls(self.core, theme=self.theme)
+                self.blocks[bid] = block
+            elif isinstance(block, _Group):
+                block = block.members[0]
+            return {"modules": block.modules_view, "cargo": block.cargo_view}.get(part, block)
         if window == "helm":
             # The Helm panel, at EDCARS's size, in its caps.
             block = cls(self.core, theme=self.theme)

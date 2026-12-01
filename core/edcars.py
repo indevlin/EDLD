@@ -136,8 +136,8 @@ class Part:
     ``window`` is a window name (core.window_names.BLOCK_DISPLAY),
     or ``"alerts"`` for the Alerts list EDCARS draws itself, or ``"helm"`` for
     the Helm panel (core/helm.py). ``part`` picks a piece of a window that EDCARS
-    splits between sections: the Commander window's identity tabs and its fleet
-    tabs. ``column`` and ``weight`` place it:
+    splits between sections or frames: the Commander window's identity tabs
+    and its fleet tabs, and the Ship window's Modules and Cargo. ``column`` and ``weight`` place it:
     parts sharing a column stack, columns sit side by side, and weight is the
     share of the column or row it gets.
 
@@ -148,7 +148,7 @@ class Part:
     when it is, and one under another when it is not. ``header`` is a panel drawn
     as the line above the tabs. ``tools`` puts the Navigation window's forms
     (header "tools") after the frame's panels, as the desktop's tabs follow
-    Route. ``layout`` sets an untabbed frame's panels out in bands (Band).
+    Route.
     """
     window: str
     part: str = ""
@@ -160,30 +160,10 @@ class Part:
     tabs: bool = True
     header: str = ""
     tools: bool = False
-    layout: tuple["Band", ...] = ()
 
     @property
     def id(self) -> str:
         return f"{self.window}.{self.part}" if self.part else self.window
-
-
-@dataclass(frozen=True)
-class Band:
-    """One row of an untabbed frame laid out in bands: ``panels`` side by side
-    at ``widths``, taking ``weight`` of the frame's height. A frame with a
-    ``layout`` stacks its bands; panels a band does not name go in the last."""
-    panels: tuple[str, ...]
-    weight: int = 1
-    widths: tuple[int, ...] = ()
-
-    def wire(self) -> dict:
-        return {"panels": list(self.panels), "weight": self.weight,
-                "widths": list(self.widths) or [1] * len(self.panels)}
-
-
-#: The Ship window: Stats and Modules side by side, Cargo along the foot.
-SHIP_LAYOUT = (Band(("ship.stats", "ship.modules"), weight=3, widths=(2, 3)),
-               Band(("cargo",), weight=2))
 
 
 @dataclass(frozen=True)
@@ -226,10 +206,14 @@ SECTIONS: tuple[Section, ...] = (
         "command", "Command",
         parts=(Part("commander", "identity", column=0, title="Commander",
                     groups=("commander",)),
-               Part("ship_info", column=1, title="Ship", groups=("ship", "vessel"),
-                    header="ship", tabs=False, layout=SHIP_LAYOUT)),
+               Part("ship_info", column=1, weight=3, title="Ship", groups=("ship", "vessel"),
+                    panels=("ship.stats",), header="ship", tabs=False),
+               Part("ship_info", "modules", column=2, title="Modules",
+                    panels=("ship.modules",), tabs=False),
+               Part("ship_info", "cargo", column=1, weight=2, title="Cargo",
+                    panels=("cargo",), tabs=False)),
         groups=("commander", "ship", "vessel"),
-        columns=(36, 64),
+        columns=(30, 32, 38),
     ),
     Section(
         HELM_SECTION, HELM_NAME,
@@ -382,8 +366,7 @@ def wire_sections(core=None) -> list[dict]:
              "parts": [{"id": p.id, "title": p.title or p.window,
                         "column": p.column, "weight": p.weight, "tabs": p.tabs,
                         "groups": list(p.groups), "panels": list(p.panels),
-                        "header": p.header, "tools": p.tools,
-                        **({"layout": [b.wire() for b in p.layout]} if p.layout else {})}
+                        "header": p.header, "tools": p.tools}
                        for p in s.parts]}
         if s.id == ROLE_SECTION:
             view = role_view(core)

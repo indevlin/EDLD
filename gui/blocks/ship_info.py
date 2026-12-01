@@ -1,7 +1,7 @@
 """gui/blocks/ship_info.py — Ship window (Qt).
 
-The vessel's name; Stats and Modules side by side, Cargo along the foot
-(core.edcars.SHIP_LAYOUT).
+The vessel's name over Stats; Modules and Cargo are widgets of their own
+(modules_view, cargo_view) that EDCARS frames separately.
 """
 
 from __future__ import annotations
@@ -26,46 +26,30 @@ class ShipInfoBlock(GuiBlock):
     BLOCK_TITLE = "SHIP"
 
     def _build_body(self, layout) -> None:
-        from core.edcars import SHIP_LAYOUT
-        top, foot = SHIP_LAYOUT
         self._hdr1 = self.text("", "section-hdr", wrap=False)
         layout.addWidget(self._hdr1)
-
-        # Stats and Modules side by side.
-        body = QWidget()
-        cols = QHBoxLayout(body)
-        cols.setContentsMargins(0, 0, 0, 0)
-        cols.setSpacing(12)
         self._stats = self.scroll()
-        cols.addWidget(self._stats, top.widths[0])
-        mods = QWidget()
-        ml = QVBoxLayout(mods)
+        layout.addWidget(self._stats, 1)
+
+        # Modules and Cargo: widgets EDCARS frames itself, filled here.
+        self.modules_view = QWidget()
+        ml = QVBoxLayout(self.modules_view)
         ml.setContentsMargins(0, 0, 0, 0)
         ml.setSpacing(2)
         self._mods_hdr = self.text("", "section-hdr", wrap=False)
         ml.addWidget(self._mods_hdr)
         self._mods = self.scroll()
         ml.addWidget(self._mods, 1)
-        cols.addWidget(mods, top.widths[1])
-        layout.addWidget(body, top.weight)
 
-        # Cargo along the foot: the market it is priced at, the manifest,
-        # then the target controls.
-        cargo_page = QWidget()
-        cargo_page_layout = QVBoxLayout(cargo_page)
-        cargo_page_layout.setContentsMargins(0, 6, 0, 0)
+        self.cargo_view = QWidget()
+        cargo_page_layout = QVBoxLayout(self.cargo_view)
+        cargo_page_layout.setContentsMargins(0, 0, 0, 0)
         cargo_page_layout.setSpacing(2)
-        chdr = QWidget()
-        hl = QHBoxLayout(chdr)
-        hl.setContentsMargins(0, 0, 8, 0)
-        hl.setSpacing(8)
-        hl.addWidget(self.text("CARGO", "section-hdr", wrap=False), 1, Qt.AlignVCenter)
         self._price_src = QLabel()
         self._price_src.setTextFormat(Qt.RichText)
         self._price_src.setProperty("role", "dim")
         self._price_src.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        hl.addWidget(self._price_src, 0, Qt.AlignVCenter)
-        cargo_page_layout.addWidget(chdr)
+        cargo_page_layout.addWidget(self._price_src)
 
         self._cargo_scroll = RowScroll()
         cargo_page_layout.addWidget(self._cargo_scroll, 1)
@@ -91,7 +75,6 @@ class ShipInfoBlock(GuiBlock):
         fl.addWidget(self._galavg_btn, 0)
         fl.addWidget(self._target_lbl, 1)
         cargo_page_layout.addWidget(footer)
-        layout.addWidget(cargo_page, foot.weight)
 
     # ── Target market search ──────────────────────────────────────────────────
 
@@ -138,7 +121,7 @@ class ShipInfoBlock(GuiBlock):
         self._hdr1.set_text(W.header(self.core))
         self._stats.set_rows(self.render_rows(W.stats(self.core).rows))
         mods = W.modules(self.core)
-        self._mods_hdr.set_text(mods.heading or "MODULES")
+        self._mods_hdr.set_text(mods.heading or "")
         self._mods.set_rows(self.render_rows(mods.rows))
         src, target = W.price_source(self.core)
         self._price_src.setText(to_html(f" {src} ", self.palette_map))

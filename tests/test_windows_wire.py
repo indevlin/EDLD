@@ -56,7 +56,7 @@ def test_modules_carry_the_damage_count_and_tones():
     ])
     p = _panels(core)["ship.modules"]
     assert p["group"] == "ship"
-    assert p["heading"] == "MODULES — 1 damaged"
+    assert p["heading"] == "1 OF 2 DAMAGED"
     tones = {r["label"].split("  ", 1)[1]: r.get("tone") for r in p["rows"]}
     assert tones == {"Thrusters (off)": "dim", "Refinery": "warn"}
 

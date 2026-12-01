@@ -91,7 +91,7 @@ def test_the_agreed_sections_in_order():
 
 def test_no_section_holds_more_than_three_windows():
     for s in H.SECTIONS:
-        assert 1 <= len(s.parts) <= 3, s.id
+        assert 1 <= len({p.window for p in s.parts}) <= 3, s.id
 
 
 @pytest.mark.parametrize("pid, group, want", [
@@ -135,10 +135,10 @@ def test_every_group_edld_sends_has_a_section():
 @pytest.mark.parametrize("pid,group,want", [
     ("commander.info", "commander", "commander.identity"),
     ("commander.wallet", "commander", "commander.identity"),
-    ("cargo", "vessel", "ship_info"),
     ("ship", "vessel", "ship_info"),
     ("ship.stats", "ship", "ship_info"),
-    ("ship.modules", "ship", "ship_info"),
+    ("ship.modules", "ship", "ship_info.modules"),
+    ("cargo", "vessel", "ship_info.cargo"),
     ("engineering.fitting", "engineering", "engineering"),
     ("engineering.materials", "engineering", "engineering"),
     ("commander.ships", "fleet", "commander.fleet"),
@@ -171,18 +171,14 @@ def test_the_wire_carries_the_desktop_layout():
         assert len(w["columns"]) == max(p.column for p in sec.parts) + 1
         assert [(p["id"], p["title"], p["column"], p["weight"]) for p in w["parts"]] == \
             [(p.id, p.title or p.window, p.column, p.weight) for p in sec.parts]
-    assert wire["command"]["columns"] == [36, 64]
+    assert wire["command"]["columns"] == [30, 32, 38]
     # Tabs where the desktop window has them, and nowhere else.
     tabs = {p["id"]: p["tabs"] for s in wire.values() for p in s["parts"]}
     assert not tabs["ship_info"] and not tabs["alerts"]
     assert tabs["commander.identity"] and tabs["role"] and tabs["navigation"]
     assert wire["role"]["label"] == "ROLE" and wire["role"]["view_groups"] == ["role"]
-    assert [p["title"] for p in wire["command"]["parts"]] == ["Commander", "Ship"]
-    ship = wire["command"]["parts"][1]["layout"]
-    assert ship == [{"panels": ["ship.stats", "ship.modules"], "weight": 3, "widths": [2, 3]},
-                    {"panels": ["cargo"], "weight": 2, "widths": [1]}]
-    assert all("layout" not in p for s in wire.values() for p in s["parts"]
-               if p["id"] != "ship_info")
+    assert [(p["title"], p["column"]) for p in wire["command"]["parts"]] == \
+        [("Commander", 0), ("Ship", 1), ("Modules", 2), ("Cargo", 1)]
 
 
 # ── Header strip ──────────────────────────────────────────────────────────────

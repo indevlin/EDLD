@@ -79,7 +79,7 @@ strip until you open the Alerts section.
 | Section | Key | Holds |
 |---------|-----|-------|
 | Alerts | `Ctrl+1` | The alert feed, with its Clear button |
-| Command | `Ctrl+2` | The Commander window (Info, with Crew / SLF under it; Ranks, Wallet), and the Ship window: Stats and Modules side by side, Cargo along the foot |
+| Command | `Ctrl+2` | The Commander window (Info, with Crew / SLF under it; Ranks, Wallet), Ship (Stats) over Cargo, and Modules |
 | Helm | `Ctrl+3` | The Helm panel: the game's controls and EDLD's automation, as buttons |
 | Role | `Ctrl+4` | What you are doing now: Surface out of the ship, else the ship's role — Mining, Exploration or Trade (see below) |
 | Objectives | `Ctrl+5` | Missions and colonization |
