@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261128
+Last updated: 20261201
 
 ---
 
-## Unreleased
+## Released in 20261201
 
 ### Changed: the overlay's figures fit, and say what they are
 
