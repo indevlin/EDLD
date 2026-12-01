@@ -438,6 +438,97 @@ class KVRow(_GroupedRow):
         self._changed()
 
 
+class MapRow(QWidget):
+    """A map (core/map_scene.py), square.
+
+    In a column of rows it spans the width, up to MAX_PX. ``side=True`` stands
+    it beside them instead: as tall as the space it is given, and as wide,
+    up to SIDE_SHARE of its parent's width.
+    
+    ``on_zoom`` (+1 in, -1 out), when set, takes the mouse wheel over the map
+    and + / - from the number row or the keypad while it has focus; a click
+    gives it focus.
+    """
+
+    MAX_PX = 520
+    MIN_PX = 180
+    SIDE_SHARE = 0.6
+
+    def __init__(self, scene: dict, palette: dict | None = None,
+                 parent: QWidget | None = None, side: bool = False) -> None:
+        super().__init__(parent)
+        self._palette = palette or rgb("default")
+        self._scene = scene or {}
+        self._side = side
+        self.on_zoom = None
+        self._wheel = 0
+        self.setFocusPolicy(Qt.StrongFocus)
+        if side:
+            self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+            self.setMinimumWidth(self.MIN_PX)
+        else:
+            self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            self.setMinimumHeight(self.MIN_PX)
+
+    def set_scene(self, scene: dict) -> None:
+        self._scene = scene or {}
+        self.update()
+
+    def resizeEvent(self, event) -> None:      # noqa: N802 (Qt naming)
+        if self._side:
+            room = self.parentWidget().width() * self.SIDE_SHARE if self.parentWidget() \
+                else self.height()
+            side = int(max(self.MIN_PX, min(self.height(), room)))
+            if self.width() != side:
+                self.setFixedWidth(side)
+        else:
+            side = max(self.MIN_PX, min(self.MAX_PX, self.width() - 8))
+            if self.height() != side:
+                self.setFixedHeight(side)
+        super().resizeEvent(event)
+
+    def wheelEvent(self, event) -> None:       # noqa: N802 (Qt naming)
+        if self.on_zoom is None:
+            return super().wheelEvent(event)
+        # A notch is 120; a touchpad sends many smaller steps.
+        self._wheel += event.angleDelta().y()
+        while abs(self._wheel) >= 120:
+            step = 1 if self._wheel > 0 else -1
+            self._wheel -= 120 * step
+            self.on_zoom(step)
+        event.accept()
+
+    def keyPressEvent(self, event) -> None:    # noqa: N802 (Qt naming)
+        key = event.key()
+        if self.on_zoom is not None and key in (Qt.Key_Plus, Qt.Key_Equal):
+            self.on_zoom(1)
+        elif self.on_zoom is not None and key in (Qt.Key_Minus, Qt.Key_Underscore):
+            self.on_zoom(-1)
+        else:
+            return super().keyPressEvent(event)
+        event.accept()
+
+    def focusInEvent(self, event) -> None:     # noqa: N802 (Qt naming)
+        super().focusInEvent(event)
+        self.update()
+
+    def focusOutEvent(self, event) -> None:    # noqa: N802 (Qt naming)
+        super().focusOutEvent(event)
+        self.update()
+
+    def paintEvent(self, _event) -> None:      # noqa: N802 (Qt naming)
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QPainter
+        from gui.map_paint import ink_from_palette, paint_scene
+        p = QPainter(self)
+        try:
+            paint_scene(p, QRectF(self.rect()).adjusted(4, 4, -4, -4), self._scene,
+                        ink_from_palette(self._palette), font=self.font(),
+                        focused=self.hasFocus() and self.on_zoom is not None)
+        finally:
+            p.end()
+
+
 class NoteRow(QWidget):
     """A line under a row, set in by ``indent`` drawn unseen in the label's
     own face."""
@@ -763,6 +854,8 @@ class GuiBlock(QFrame):
                 out.append(self.text(row[1], row[2] if len(row) > 2 else ""))
             elif kind == "rule":
                 out.append(self.rule())
+            elif kind == "map":
+                out.append(MapRow(row[1], palette=self.palette_map))
             elif kind == "note":
                 out.append(NoteRow(row[1], row[2] if len(row) > 2 else "",
                                    row[3] if len(row) > 3 else "dim",

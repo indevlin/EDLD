@@ -6,7 +6,7 @@ structural rules (layout, spacing, borders) are fixed in the UI and are not
 part of a theme, so switching themes only changes colors.
 
 Themes apply to **both** interfaces.  The palettes live in `core/palette.py`,
-which the terminal dashboard turns into Textual CSS and the desktop window
+which the terminal window turns into Textual CSS and the desktop window
 turns into a Qt stylesheet, so a theme is defined once and appears in both.
 Custom themes work the same way in each.
 
@@ -59,7 +59,7 @@ being corrected.
 
 A console's own lettering — EDCARS's band, rail and frame headings, ORDER's,
 REBEL's and ROGUE's alike — keeps its face and size, since the shapes are
-drawn to fit it. The terminal dashboard is drawn in the terminal's own font,
+drawn to fit it. The terminal window is drawn in the terminal's own font,
 and the overlay has type settings of its own (Options → Overlay).
 
 <div align="center">
@@ -68,8 +68,8 @@ and the overlay has type settings of its own (Options → Overlay).
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-appearance.png" alt="Options → Appearance, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-appearance.png" alt="Options → Appearance, terminal window" width="760"/></p>
 </details>
 
 ---
@@ -92,7 +92,7 @@ and the overlay has type settings of its own (Options → Overlay).
 | `rogue` | Amber CRT phosphor `#ffb347` on slate — made for [ROGUE](EDCARS.md#consoles) |
 
 The last three are made for EDCARS's consoles of the same names, and work
-anywhere: the Dashboard window and the terminal dashboard wear them too.
+anywhere: the Dashboard window and the terminal window wear them too.
 
 <div align="center">
 <img src="../images/themes.png" alt="The built-in themes side by side" width="900"/>

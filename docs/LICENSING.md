@@ -119,7 +119,7 @@ open is by far the easier path.
 
 ## A note on the terminal interface
 
-The terminal dashboard uses Textual, which is MIT and carries no such
+The terminal window uses Textual, which is MIT and carries no such
 conditions. A build that ships only `--dasht` and `--term` would have no LGPL
 obligations at all. The official EDLD binaries include the desktop interface, so
 they do. EDLD-server, the build for server mode, has no Qt and no dashboards, so

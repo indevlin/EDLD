@@ -32,7 +32,7 @@ MOUNT_LOCAL="${HOME}/mnt/ed-journals"         # where to mount it locally
 EDLD_DIR="$HOME/.local/bin/EDLD"      # path to your EDLD installation
 GAME_PROFILE="EDP1"                   # your normal profile, on the game machine
 REMOTE_PROFILE="REMOTE"               # the dashboard profile, on this machine
-REMOTE_INTERFACE="--dasht"            # --dasht (terminal), --edcars or --dashg (needs a display)
+REMOTE_INTERFACE="--dasht"            # --dasht (terminal), or --edcars (needs a display)
 
 # ------------------------------------------------------------------------------
 

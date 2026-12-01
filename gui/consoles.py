@@ -744,7 +744,7 @@ _ACTIVE: Optional[Console] = None
 
 
 def set_active(console_id: Optional[str]) -> Optional[Console]:
-    """The console the window is wearing, or None for the Dashboard layout.
+    """The console the window is wearing, or None for none.
     Set once, when the window is built; dialogs opened from it follow it."""
     global _ACTIVE
     _ACTIVE = CONSOLES.get(str(console_id or "")) if console_id is not None else None

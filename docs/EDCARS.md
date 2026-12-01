@@ -1,18 +1,16 @@
 # EDCARS
 
-EDCARS is EDLD's default interface: the desktop window drawn as a console. The
-Dashboard layout (`--dashg` or `--gui`) shows every window at once; EDCARS is a
-console. A header band across the top keeps
-the essentials in view, a rail of pills down the left switches between
+EDCARS is EDLD's layout: the desktop window drawn as a console, and the same
+layout in a terminal. A header band across the top keeps the essentials in
+view, a rail of pills down the left switches between
 sections, and each section frames one to three windows at a size where they
-can breathe. The same windows, the same data, the same keys — only the
-arrangement differs.
+can breathe.
 
 EDAM, the Android app, draws EDCARS too, from what EDLD sends it.
 
 <div align="center">
 <img src="../images/edcars-command.png" alt="EDCARS, Command section" width="900"/>
-<br><em>Command — the commander, crew and the ship</em>
+<br><em>Command — the commander and crew, and the ship</em>
 </div>
 
 ---
@@ -22,8 +20,9 @@ EDAM, the Android app, draws EDCARS too, from what EDLD sends it.
 EDCARS is what EDLD opens by default, so a first `./edld.py` or the Windows
 binary opens it, and the **EDLD EDCARS** shortcut always does. `--edcars` asks for
 it by name. After that, a plain launch opens whichever interface you last
-chose. The Dashboard layout is its own interface, with
-its own flag (`--dashg` or `--gui`) and shortcut, **EDLD Dashboard**.
+chose. The Dashboard layout is retired: its flags (`--dashg`, `--gui`), and
+a saved `Interface = "gui"`, open EDCARS, and its shortcut is removed the
+next time the shortcuts are made.
 
 To make a plain launch open something else, start that interface once with
 its shortcut or flag, or set **Options → Interface → Interface**. Both are
@@ -31,12 +30,16 @@ kept in `config.toml`:
 
 ```toml
 [UI]
-Interface    = "edcars"   # or "gui", "textual", "terminal", "headless"
+Interface    = "edcars"   # or "textual", "terminal", "headless"
 EdcarsAlerts = "pulse"    # or "switch"
 ```
 
-The terminal dashboard (`--dasht`) cannot draw EDCARS's curves; it draws the
-Dashboard's windows. EDAM draws EDCARS too.
+In a terminal (`--dasht`), EDCARS is drawn without its curves: the rail of
+sections down the left as buttons, the strip of facts under the header, and
+the shown section's windows in the desktop's columns. `Ctrl+1` to `Ctrl+8`
+move between sections there too, and `F1` to `F8` for terminals that do not
+pass Ctrl with a digit. The radio stays in Alerts there, behind the alert
+feed. EDAM draws EDCARS too.
 
 ---
 
@@ -76,18 +79,82 @@ strip until you open the Alerts section.
 | Section | Key | Holds |
 |---------|-----|-------|
 | Alerts | `Ctrl+1` | The alert feed, with its Clear button |
-| Command | `Ctrl+2` | The Commander window (Info, Ranks, Wallet), Crew / SLF, and the Ship window |
+| Command | `Ctrl+2` | The Commander window (Info, with Crew / SLF under it; Ranks, Wallet), Ship (Stats) over Cargo, and Modules |
 | Helm | `Ctrl+3` | The Helm panel: the game's controls and EDLD's automation, as buttons |
-| Objectives | `Ctrl+4` | Missions and colonization |
-| Exploration | `Ctrl+5` | Exploration / Exobiology beside Navigation |
-| Mining | `Ctrl+6` | Ring Hotspots and Surface Sites, each a filterable table |
-| Fleet | `Ctrl+7` | Ships — a line each, opened with **+** to its figures and fitting — stored modules, the fleet carrier and the squadron carrier |
-| Engineering | `Ctrl+8` | Fitting — each ship beside the build planned for it, the work left and its materials — and Materials |
-| Career | `Ctrl+9` | Career / Session |
+| Role | `Ctrl+4` | What you are doing now: Surface out of the ship, else the ship's role — Mining, Exploration or Trade (see below) |
+| Objectives | `Ctrl+5` | Missions and colonization |
+| Navigation | `Ctrl+6` | The route and the plot and survey forms |
+| Fleet | `Ctrl+7` | Ships — a line each, opened with **+** to its figures and fitting — stored modules, the fleet carrier, the squadron carrier and Carrier Log, beside Engineering: Fitting and Materials |
+| Session | `Ctrl+8` | This session's totals |
 
 EDCARS opens on Command, though Alerts leads the rail.
 
+### The Role slot
+
+The fourth pill keeps its place and its key. It holds your role — what you
+are doing — and one switch, **Role**, across the top of the section sets it.
+Where you are decides how the role is shown:
+
+| You are | Roles | It shows |
+|---------|-------|----------|
+| In a ship | Mining, Exploration & Exobiology, Trade | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken) or **Trade** (Hold, This Market, Session, Hauling) |
+| In an SRV | Mining, Exobiology, Combat, Vehicle | **Surface**, live, beside its map, in that role's mode ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)) |
+| On foot | Exobiology, Combat, On foot | The same |
+
+The pill says the role: **ROLE: MINING**, **ROLE: EXOBIOLOGY**, or **ROLE**
+alone for a ship with none yet.
+
+Exobiology is in both places on purpose. From the ship, the Exploration
+window shows each body's biology so you can choose where to land; on the
+surface, Exobiology shows the same rows for the body you are on, above the
+sample in progress and its spacing.
+
+In a ship, the switch sets that ship's role, and it stays until you change
+it, across restarts. The switch also offers **Surface**, to look at the
+Surface panel from the ship — the guide from orbit, say — which is not a role
+and lasts until you change ship or get in or out of something.
+
+Out of the ship, each SRV type and being on foot has its own role, kept like
+a ship's: set Exobiology for the Rhino once and every Rhino deploy opens on
+it, until you change it. Until set, each starts on its default — Mining in
+the Rhino, Exobiology in the Nomad, Vehicle in the Scarab and the Scorpion,
+On foot on foot. The same choices are in Surface's **Settings…**.
+
+**Combat** on the surface follows a ground conflict zone: the war (both
+sides, what each has at stake, days won, which side you are on), this zone
+(kills, bonds and their rate, drops by dropship, deaths and what killed you,
+how often your shield went down, time), your suit (health, oxygen when it is
+short, the weapon in hand, the loadout) and supplies (medkits, energy cells,
+grenades and e-breaches carried, and how many used in the zone), and your
+Mercenary rank. A kill bond on foot or a drop by dropship starts the count,
+and puts on-foot in Combat for that outing. The game never says when a zone
+is won, so EDLD counts what happened and not the result. Ship conflict zones
+are recorded the same way, for later; Operations, the game's mode that mixes
+ship and ground combat in stages, is kept apart until it has been logged.
+
+Until you set one, a ship's role is guessed from its fitting: mining lasers,
+a refinery or a prospector controller mean Mining; a Detailed Surface Scanner
+on a ship with no weapons means Exploration; a hold of 100 t or more on a
+ship with none of those and no weapons means Trade. The bar says when a role
+is a guess.
+
+Getting out in an SRV, or on foot, with Surface's switch on for it
+([SURFACE_SURVEY.md](SURFACE_SURVEY.md)) brings the Role slot up, showing
+Surface; getting back aboard hands back to Command or Helm, but only if you
+were still on the Role slot.
+
+**Trade** has four tabs. **Hold** is the manifest, priced. **This Market** is
+the market you last opened against the galactic average: what it pays over
+the average, with its demand, and what it sells under it, with its stock.
+Carrier markets are left out. **Session** is this session's trade profit, by
+commodity. **Hauling** adds up what every construction site still needs, with
+what is in your hold and what this market sells each for, and lists the
+community goals you have signed up for.
+
 ### Engineering
+
+Engineering sits beside the fleet in the Fleet section.
+
 
 **Fitting** shows one ship at a time, chosen from the list at its top: every
 ship you own, then the builds you have planned for hulls you do not own yet,
@@ -118,8 +185,16 @@ EDSY links and EDOMH ships are read with the tables EDLD ships with,
 against them, and where the two differ the journal's recipe is used and the
 difference logged.
 
-**Materials** is the materials you hold, by kind, as it was on the Ship
-window: they travel with every ship rather than the one you are in.
+**Materials** is the materials you hold, by kind: they travel with every
+ship rather than the one you are in.
+
+### Fleet and Session
+
+**Carrier Log** is the carriers' lifetime figures — bank, travel and services
+rendered — from your journals, the fleet carrier and the squadron carrier side
+by side. **Session** holds this session's totals. The lifetime figures the
+Career window used to show are still recorded from your journals, and appear
+on [edcmdr.com](https://edcmdr.com) if you contribute.
 
 Under the sections, the last pill on the rail is **Settings**, as on EDAM. It
 is not a section: it opens Options (`Ctrl+O`, or **File → Options…**) over
@@ -127,8 +202,8 @@ whichever section is showing, and leaves that section showing when Options
 closes.
 
 <div align="center">
-<img src="../images/edcars-exploration.png" alt="EDCARS, Exploration section" width="900"/>
-<br><em>Exploration — the system's bodies beside the route plotter</em>
+<img src="../images/edcars-exploration.png" alt="EDCARS, Exploration and Navigation" width="900"/>
+<br><em>Exploration and Navigation, as they were before the Role slot</em>
 </div>
 
 <div align="center">
@@ -147,7 +222,7 @@ bound to nothing EDLD can press — is grayed, and its tooltip says why. See
 <p align="center">
 <img src="../images/edcars-fleet.png" alt="EDCARS, Fleet section" width="900"/><br><em>Fleet</em><br><br>
 <img src="../images/edcars-objectives.png" alt="EDCARS, Objectives section" width="900"/><br><em>Objectives</em><br><br>
-<img src="../images/edcars-career.png" alt="EDCARS, Career section" width="900"/><br><em>Career</em>
+<img src="../images/edcars-career.png" alt="EDCARS, Career section" width="900"/><br><em>Career, before it became Session</em>
 </p>
 </details>
 
@@ -155,14 +230,14 @@ The radio has no section. It runs along the foot of the window as a single
 strip — station, add, edit, remove, play, volume, mute — under whichever
 section is showing, so the music never has to be looked for.
 
-Crew / SLF shares Command rather than sitting with Objectives: it is about the
-ship you are flying, and it is light enough that a section of its own would be
-mostly empty. The Dashboard's Crew / Alerts window is split in two for the same
-reason: the crew half goes to Command, the alerts to their own section.
+Crew / SLF is a section of Commander's Info rather than a window of its own:
+it is light enough that a frame of its own would be mostly empty. Hull,
+shields and fuel are in the Ship window's Stats, not repeated in Info; Modules
+beside Stats gives each module's health, damaged first.
 
-EDCARS does not use the Dashboard's window layout (Options → Interface,
-`windows.json`). Its sections are fixed, so that the desktop window and EDAM
-always agree on where a window lives.
+The sections are fixed, so that the desktop window, the terminal and EDAM
+always agree on where a window lives. A `windows.json` from the Dashboard
+layout is no longer read.
 
 ---
 
@@ -200,7 +275,7 @@ Opening the section, or clearing the alerts, settles the pill.
 ## Consoles
 
 EDCARS can be drawn as four consoles. The layout is the same in all of them —
-the band and the strip of facts, the rail of nine sections, the same windows
+the band and the strip of facts, the rail of sections, the same windows
 framed in the same places, the radio along the foot, the same shortcuts and
 the same alerts. What differs is how the band, the pills and the frames are
 drawn, and the faces the chrome is set in. **Options → Interface →
@@ -231,8 +306,7 @@ Options and every dialog opened from the window — the sell table, search,
 the deposit form, About, the radio's station forms and the confirmation boxes —
 are dressed as the console too: Options picks its pages from the console's
 own pills, and every dialog's headings, Apply / OK / Cancel buttons and
-scrollbars are the console's. Opened from the Dashboard, they keep the theme's
-plain look.
+scrollbars are the console's.
 
 The three names are homages, not borrowings: no insignia, no alien
 lettering, no names from anywhere but Elite. The faces are free: Rajdhani,
@@ -272,8 +346,7 @@ size, or on a pill's mid-tone color, the regular weight was hard to read.
 
 EDAM's **Settings → Style** offers:
 
-- **Follow EDLD** — the default; EDCARS when EDLD is running as EDCARS, the
-  Dashboard when it is running as anything else
+- **Follow EDLD** — the default; EDCARS, the only layout EDLD draws
 - **Dashboard**
 - **EDCARS**
 - **EDCARS in landscape, Dashboard in portrait** — for phones where a portrait
@@ -299,8 +372,8 @@ the strip give way on a narrow screen as they do on a narrow window, and the
 band, the strip and the pills keep their text at the size they are drawn
 for, whatever the phone's font size; the sections follow it.
 
-The sections, their order, which pages each holds, the name, and the
-`EdcarsAlerts` setting all arrive with every snapshot (see
+The sections, their order, which pages each holds, the name, the Role slot's
+label and the view it shows, and the `EdcarsAlerts` setting all arrive with every snapshot (see
 [SERVER.md](SERVER.md#header)), so EDAM and the desktop window cannot
 disagree; so does every window, sent from the one model the desktop window
 draws (`core/windows`), and a test fails if an EDCARS tab on the desktop has no

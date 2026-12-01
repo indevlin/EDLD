@@ -50,7 +50,7 @@ from typing import Iterable, Optional
 from core.geo import surface_distance
 from core.surface_survey import canonical_commodity, learn_commodity_name
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 #: Two sightings of the same commodity on the same body within this many meters
 #: are the same deposit. Sized between two measurements.
@@ -67,8 +67,10 @@ AMOUNT_LEVELS  = ("Low", "Medium", "High")
 #: The assessed fields, which only a correction changes once they are set.
 ASSESSED_FIELDS = ("amount", "density_observed", "density_claimed")
 
-#: Days for a worked-out site to refill. Unknown: None until it is measured.
-REPLENISH_DAYS: int | None = None
+#: Days for a worked-out site to refill: after this it returns to the compass.
+#: Field reports put first returns between eleven days (partly) and about forty
+#: (High); core/surface_stats.py has the "may be back" day as well.
+REPLENISH_DAYS: int | None = 40
 
 #: Longest note kept. A cap against a pasted page rather than a style rule: the
 #: note travels to a shared sheet and back into every squadron member's form.
@@ -285,6 +287,17 @@ class MiningDB:
                 " merged_into  TEXT NOT NULL,"
                 " merged_at    TEXT NOT NULL,"
                 " on_sheet     INTEGER NOT NULL DEFAULT 0)")
+        if have < 4:
+            # Tons refined at a deposit, as they were flushed: a cycle's tons
+            # are those after its last depletion date.
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS refine_log ("
+                " deposit_id TEXT NOT NULL REFERENCES deposits(deposit_id)"
+                "            ON DELETE CASCADE,"
+                " at   TEXT NOT NULL,"
+                " tons INTEGER NOT NULL)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_refine_log_deposit "
+                         "ON refine_log(deposit_id, at)")
         if have < SCHEMA_VERSION:
             conn.execute(
                 "INSERT OR REPLACE INTO meta(key, value) VALUES('schema_version', ?)",
@@ -587,7 +600,8 @@ class MiningDB:
         (latest depletion date), ordered system, body, commodity."""
         conn = self._connect()
         return [dict(r) for r in conn.execute(
-            "SELECT d.*, b.system_name, b.body_name, b.gravity, "
+            "SELECT d.*, b.system_name, b.body_name, b.gravity, b.planet_class, "
+            "b.volcanism, "
             "(SELECT MAX(noted_at) FROM depletion_log l "
             " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
             "FROM deposits d LEFT JOIN bodies b "
@@ -861,6 +875,8 @@ class MiningDB:
                      "SELECT ?, noted_at, note FROM depletion_log WHERE deposit_id=?",
                      (keep["deposit_id"], dup["deposit_id"]))
         conn.execute("DELETE FROM depletion_log WHERE deposit_id=?", (dup["deposit_id"],))
+        conn.execute("UPDATE refine_log SET deposit_id=? WHERE deposit_id=?",
+                     (keep["deposit_id"], dup["deposit_id"]))
         conn.execute("DELETE FROM deposits WHERE deposit_id=?", (dup["deposit_id"],))
         conn.execute("INSERT OR REPLACE INTO merged_deposits"
                      "(deposit_id, merged_into, merged_at, on_sheet) VALUES(?,?,?,?)",
@@ -868,6 +884,55 @@ class MiningDB:
                       1 if dup.get("published_at") else 0))
         self._log(f"merged duplicate deposit {dup['deposit_id']} into "
                   f"{keep['deposit_id']}")
+
+    # ── tons refined ──────────────────────────────────────────────────────────
+
+    def record_refines(self, dep_id: str, tons: int, at: str = "") -> None:
+        """``tons`` refined at a deposit, one row per flush."""
+        if tons <= 0:
+            return
+        conn = self._connect()
+        with self._lock:
+            conn.execute("INSERT INTO refine_log(deposit_id, at, tons) VALUES(?,?,?)",
+                         (dep_id, at or _utcnow(), int(tons)))
+            conn.commit()
+
+    def tons_since(self, dep_id: str, since: str = "") -> int:
+        conn = self._connect()
+        r = conn.execute("SELECT COALESCE(SUM(tons), 0) AS t FROM refine_log "
+                         "WHERE deposit_id=? AND at > ?", (dep_id, since or "")).fetchone()
+        return int(r["t"])
+
+    def cycles(self, dep_id: str | None = None) -> list[dict]:
+        """Each deposit's cycles: the tons refined up to each depletion date,
+        then those since. ``{"deposit_id", "start", "end", "tons", "complete",
+        "rigs", "density", "amount"}``; complete when a depletion ended it and
+        the site is recorded as High when full."""
+        conn = self._connect()
+        where = "WHERE d.deposit_id=?" if dep_id else ""
+        deps = conn.execute(
+            f"SELECT d.deposit_id, d.rigs, d.amount, d.density_observed, d.density_claimed "
+            f"FROM deposits d {where}", (dep_id,) if dep_id else ()).fetchall()
+        out = []
+        for d in deps:
+            refines = conn.execute("SELECT at, tons FROM refine_log WHERE deposit_id=? "
+                                   "ORDER BY at", (d["deposit_id"],)).fetchall()
+            ends = [r["noted_at"] for r in conn.execute(
+                "SELECT noted_at FROM depletion_log WHERE deposit_id=? ORDER BY noted_at",
+                (d["deposit_id"],))]
+            density = d["density_observed"] or d["density_claimed"] or ""
+            start = ""
+            for end in ends + [None]:
+                tons = sum(r["tons"] for r in refines
+                           if r["at"] > start and (end is None or r["at"] <= end))
+                if tons or end is not None:
+                    out.append({"deposit_id": d["deposit_id"], "start": start, "end": end,
+                                "tons": tons, "rigs": d["rigs"], "density": density,
+                                "amount": d["amount"],
+                                "complete": end is not None and tons > 0
+                                and d["amount"] == "High"})
+                start = end or start
+        return out
 
     def pending_sheet_removals(self) -> list[str]:
         """Merged deposits the shared sheet still holds."""
@@ -889,6 +954,7 @@ class MiningDB:
         conn = self._connect()
         with self._lock:
             conn.execute("DELETE FROM depletion_log WHERE deposit_id=?", (dep_id,))
+            conn.execute("DELETE FROM refine_log WHERE deposit_id=?", (dep_id,))
             cur = conn.execute("DELETE FROM deposits WHERE deposit_id=?", (dep_id,))
             conn.commit()
             return bool(cur.rowcount)

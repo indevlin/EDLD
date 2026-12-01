@@ -7,7 +7,7 @@ ships inside every release archive and every binary.
 
 | Component | License | Used by | Bundled in binaries |
 |---|---|---|---|
-| **PySide6 / Qt** | **LGPL v3** | desktop window (EDCARS and `--dashg`) | yes |
+| **PySide6 / Qt** | **LGPL v3** | desktop window (EDCARS) | yes |
 | **Textual** | MIT | terminal dashboard (`--dasht`) | yes |
 | **Rich** | MIT | terminal dashboard markup | yes |
 | **miniaudio** (pyminiaudio) | MIT | Radio tab playback | yes |

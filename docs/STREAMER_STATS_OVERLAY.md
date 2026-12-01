@@ -38,7 +38,15 @@ the first link that breaks.
 ## Panels
 
 A panel belongs to the component that owns its data, so what a panel can show
-is whatever that part of EDLD already knows.
+is whatever that part of EDLD already knows. Panels come in two kinds, listed
+apart in Options:
+
+- **Reporting** — figures for the record and the camera: who you are, what
+  you are flying, what the session has earned.
+- **HUD** — what bears on what you are doing now, in a line or a few, and
+  nothing once there is nothing left to do.
+
+### Reporting
 
 | Panel | Shows |
 |---|---|
@@ -47,8 +55,24 @@ is whatever that part of EDLD already knows.
 | `income` | Credits, and the session's earnings with its rate |
 | `powerplay` | Your power and your rank — nothing at all if you are unpledged |
 | `cargo` | How full the hold is; both holds when you are in an SRV |
-| `survey_compass` | Distance and bearing to the nearest deposits recorded on this body, leaving out any marked depleted |
-| `combat`, `exploration`, `exobiology`, `mining`, `trade`, `missions_session`, `odyssey` | That activity's figures |
+| `survey_compass` | On foot with the SRV parked, the way back to it first; then the guide target, if one is set, with its distance and which way to turn; then distance and bearing to the nearest deposits recorded on this body, leaving out any marked depleted. Shown from orbital cruise down, in the ship, the SRV and on foot |
+| `survey_map` | The Surface map, as the Surface panel's mode draws it. In the SRV, on foot while the SRV is parked, and in the ship below 2 km over ground already mapped. `MapSize` sets its size |
+| `sample_guide` | While sampling a species: samples taken, and how far you are from the nearest one taken against its genus's clonal distance |
+| `rig_guide` | In the SRV: the lap being driven round a deposit, the next planned rig with its distance and turn, and how far you are from the nearest rig already down |
+| `combat`, `exploration`, `exobiology`, `mining`, `trade`, `missions_session` | That activity's figures. Exploration's include the footfalls (first of all) and settlements visited |
+
+### HUD
+
+| Panel | Shows |
+|---|---|
+| `massacre` | Each target faction of the massacre stack, with the kills its stack has made of the kills it needs, or *done* once every mission is. Nothing without massacre missions |
+| `mining_missions` | Each commodity the mining missions still want, with what the ship holds of the tons still to deliver, or ✓ once it holds enough. No destinations, no deadlines |
+| `system_exploration` | The current system: bodies scanned of bodies known, the bodies worth mapping not yet mapped, its cartographic value as scanned, and what it would be with every planet mapped |
+| `system_exobio` | Each body in the current system with biology left to sample, how many of its signals are sampled, and on the body you are on, the species in hand with its stage and clonal distance. Nothing once every body is sampled |
+
+In `auto` a HUD panel is drawn only while it has something to say, so a
+stack of them takes no room until a mission, a system or a body gives it
+some.
 
 <div align="center">
 <img src="../images/overlay-survey-compass.png" alt="The survey_compass panel with every visibility tweak on, over a stand-in background" width="340"/>
@@ -65,7 +89,7 @@ a single stacked column. Every zone takes positions 1–9.
 
 **On** draws the panel whenever it has anything to draw. **Off** never draws it.
 **Auto** lets the panel's own component decide — the survey compass appears
-only when you are in an SRV near a recorded deposit, PowerPlay only when you are
+only when you are over a body with a recorded deposit or a guide target, PowerPlay only when you are
 pledged, cargo only when there is a hold.
 
 `On` still needs content: it means *always show this*, not *invent something*.
@@ -79,7 +103,15 @@ career and session where only one exists is a control that does nothing.
 - **Career** — lifetime totals. Drawn from the first frame, whether or not
   anything has happened today.
 - **Career (Session: )** — the career figure with the session in parentheses,
-  so you can see what today added to the total without doing the subtraction.
+  and the session's rate where it has one (tons refined an hour, light years
+  jumped), so you can see what today added to the total without doing the
+  subtraction.
+
+The career figures the overlay shows are a short cut of Career's: one figure
+to a row, no per-ton rates, and two counts of one thing as `a / b` (planets
+FSS-scanned / DSS-mapped, first footfalls / all footfalls). A row too long
+for its zone — a third of the top window, or the dock's width — puts its value
+on a line of its own under the label.
 
 ### Hidden panels
 
@@ -167,7 +199,7 @@ off by default:
 
 ## Settings
 
-All of these but `MaxTargets` are on the **Overlay** tab in Options, in both
+All of these but `MaxTargets` and `MapSize` are on the **Overlay** tab in Options, in both
 interfaces, and all take effect without a restart, whether changed there or in `config.toml`.
 
 <div align="center">
@@ -176,8 +208,8 @@ interfaces, and all take effect without a restart, whether changed there or in `
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-overlay.png" alt="Options → Overlay, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-overlay.png" alt="Options → Overlay, terminal window" width="760"/></p>
 </details>
 
 ### `[Overlay]` — the windows and how they draw
@@ -201,6 +233,7 @@ interfaces, and all take effect without a restart, whether changed there or in `
 | `Outline`, `BackingPanel`, `SolidText`, `ContrastFloor`, `EmphasiseValues` | `false` | The [visibility tweaks](#visibility-tweaks) |
 | `HideInCombat`, `HideDocked`, `HideOnFoot` | `false` | [Auto-hide](#auto-hide) |
 | `MaxTargets` | `4` | How many of the nearest deposits the `survey_compass` panel lists, 1–9. Not in Options |
+| `MapSize` | `240` | The `survey_map` panel's size in pixels, square, 120–640. Not in Options |
 
 ### `[OverlayPanels]` — what goes where
 

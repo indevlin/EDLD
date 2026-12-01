@@ -439,7 +439,7 @@ def test_squad_window_form(qapp):
         squad_access=lambda: {"show": True, "lead": False, "why": ""},
         squad_admin=lambda action, **b: calls.append((action, b)) or {"event": {"id": "e1", "title": b.get("title")}})
     core = SimpleNamespace(_plugins={"edcmdr": plug}, state=SimpleNamespace(), cfg=None)
-    win = G.SquadGoalsWindow(core)
+    win = G.SquadGoalsPanel(core)
     assert win.tabs.isTabVisible(1) is False, "the event form only for the squadron's verified leader"
     plug.squad_access = lambda: {"show": True, "lead": True, "why": ""}
     win.refresh(force=True)
@@ -597,11 +597,12 @@ def test_squad_goals_end_to_end(tmp_path, monkeypatch):
         ts.tearDownModule()
 
 
-def test_squad_goals_terminal_screen():
-    """The terminal's read-only Squad Goals screen draws the events, and closes with Escape."""
+def test_squad_goals_terminal_section():
+    """The terminal's Squad Goals section draws the events, read only."""
     import asyncio
     from textual.app import App
-    from tui.squad_screen import SquadScreen
+    from tui.app import _squad_tabs
+    from tui.blocks.tabs import TabsBlock
     from tui.theme import build_css
     now = int(time.time())
     ev = {"id": "e1", "title": "Bounty Week", "metric": "bounty_value", "metric_label": "Bounty value earned",
@@ -614,23 +615,23 @@ def test_squad_goals_terminal_screen():
     class _Host(App):
         CSS = build_css("default")
 
+        def compose(self):
+            yield TabsBlock(core, _squad_tabs, "SQUAD GOALS · BETA", id="block-squadgoals")
+
     async def _run():
         app = _Host()
         async with app.run_test(size=(110, 40)) as pilot:
-            await app.push_screen(SquadScreen(core))
-            await pilot.pause()
+            app.query_one(TabsBlock).refresh_data()
+            for _ in range(4):
+                await pilot.pause()
             out["lines"] = "\n".join("".join(seg.text for seg in strip)
                                      for strip in app.screen._compositor.render_strips())
-            await pilot.press("escape")
-            await pilot.pause()
-            out["stack"] = [type(s).__name__ for s in app.screen_stack]
     asyncio.run(_run())
     assert "Bounty Week" in out["lines"] and "CMDR ONE" in out["lines"], out["lines"]
-    assert "SquadScreen" not in out["stack"]
 
 
 def test_squad_goals_menu_follows_access(qapp):
-    """The Squad Goals menu shows only while Squad Goals applies, and opens its window."""
+    """The Squad Goals menu shows only while Squad Goals applies, and opens its section."""
     import queue
 
     class State:
@@ -674,10 +675,10 @@ def test_squad_goals_menu_follows_access(qapp):
     w._check_squad()
     assert w._squad_menu.menuAction().isVisible() is True
     w.action_squad_goals()
-    assert w._squad_window is not None and w._squad_window.isVisible()
-    assert w._squad_window.tabs.isTabVisible(1) is False, "not the leader: no event form"
+    assert w._edcars.current_section() == "squad_goals"
+    assert w._edcars.squad_panel.tabs.isTabVisible(1) is False, "not the leader: no event form"
     access.update(show=False)
     w._squad_checked = 0
     w._check_squad()
-    assert not w._squad_window.isVisible(), "closed once it no longer applies"
+    assert w._edcars.current_section() != "squad_goals", "left once it no longer applies"
     w.close()

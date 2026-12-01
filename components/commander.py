@@ -602,6 +602,12 @@ class CommanderPlugin(BasePlugin):
                 if event.get("OnFoot") and state.vessel_mode != "on_foot":
                     state.vessel_mode = "on_foot"
                     if gq: gq.put(("vessel_update", None))
+                # Rejoining after dying on foot puts the commander back in the
+                # ship: a Location without OnFoot, and no Embark.
+                elif (not event.get("OnFoot") and not event.get("Taxi")
+                      and state.vessel_mode == "on_foot"):
+                    state.vessel_mode = "ship"
+                    if gq: gq.put(("vessel_update", None))
                 if gq: gq.put(("cmdr_update", None))
 
             case "Docked":

@@ -1,8 +1,290 @@
 # EDLD CHANGELOG
 
-Last updated: 20261128
+Last updated: 20261201
 
 ---
+
+## Released in 20261201
+
+### Changed: the overlay's figures fit, and say what they are
+
+- A row too long for its zone puts its value on a line of its own under its
+  label, so the career figures with a session in parentheses no longer run
+  off the edge of the dock.
+- Career figures on the overlay are a short cut of Career's: Mining and Trade
+  drop their credits a ton; Exploration gives jumps and distance jumped on
+  rows of their own, planets FSS-scanned / DSS-mapped as one, and gains the
+  first footfalls (of all footfalls) and settlements visited; Exobiology's
+  "Systems 20 36 planets" is now Systems sampled and Planets sampled.
+- With Career (Session: ), the session's rate rides along: tons refined an
+  hour, light years jumped.
+- The Odyssey panel is gone: none of it was Odyssey's, and its footfalls and
+  settlements are under Exploration.
+- The current system's panel says what its figures are: Bodies scanned,
+  To map, Cartography (as scanned) and All mapped (with every planet mapped).
+
+### Added: HUD panels on the overlay
+
+The overlay's panels were all reporting: who you are, your ship, what the
+session has earned, figures for the record and the camera. Nothing on it
+helped with the job in hand, so a commander running a massacre stack or a
+mining run still looked away to the dashboard for the one number that
+mattered. The panels now come in two kinds, listed apart in Options:
+Reporting, the panels there were, and HUD, a line or a few on what you are
+doing now, each drawn in `auto` only while it has something to say.
+
+The first HUD panels: `massacre`, each target faction's kills made of kills
+needed; `mining_missions`, each commodity the mining missions still want with
+what the ship holds of it, and no destinations or deadlines; and for the
+current system `system_exploration`, bodies scanned, those worth mapping not
+yet mapped, and its value, and `system_exobio`, each body with biology left
+to sample and, on the body underfoot, the species in hand.
+
+### Changed: EDCARS's rail, and a Role slot that follows what you are doing
+
+- The rail is now **Alerts, Command, Helm, Role, Objectives, Navigation,
+  Fleet** and **Session**, with Squad Goals while it applies: eight sections
+  where there were ten, `Ctrl+1` to `Ctrl+8`.
+- **Role** is what you are doing, with one switch at its top. In a ship it is
+  the ship's role — Mining, Exploration & Exobiology or Trade — shown as that
+  role's window, and the switch also offers a look at Surface from the ship.
+  In an SRV it is Mining, Exobiology, Combat or Vehicle, and on foot
+  Exobiology, Combat or On foot, shown as the Surface panel in the matching
+  mode. Each SRV type and being on foot keeps the role you give it, as a ship
+  does. Its pill says the role, ROLE: MINING. The Surface panel's own Mode
+  picker is gone: the Role switch is the one.
+- **Exobiology on the surface** shows the body's biology as the Exploration
+  window does — the genera known or predicted, what each is worth, what is
+  sampled — below the sample in progress.
+- **Combat on the surface**, for ground conflict zones: the war (both sides,
+  their stakes, days won, your side), this zone (kills, bonds and their rate,
+  drops, deaths and what killed you, shield breaks, time), your suit (health,
+  oxygen, the weapon in hand, the loadout), supplies carried and used, and
+  your Mercenary rank. A kill bond on foot or a drop by dropship starts it and
+  turns on-foot to Combat for that outing. Dying and flying back in carries
+  on the same zone. The game never records a zone's result, so none is shown.
+- Conflict zones are recorded, ship and ground — system, place, intensity,
+  side, kills, bonds, deaths — for a ship Combat role and EDCMDR later.
+- Each ship's role is guessed from its fitting — mining tools or a refinery
+  for Mining, a Detailed Surface Scanner and no weapons for Exploration, a
+  hold of 100 t or more for Trade — until you set one, and what you set stays
+  until you change it.
+- **Navigation** has the route and its forms on their own; Exploration is a
+  Role view. **Fleet** holds Engineering beside the fleet. **Command**'s Ship
+  window shows Stats and Cargo side by side, without Modules: the fitting is
+  in Fleet.
+- **Session** is the session's totals. The Career window's lifetime tabs are
+  no longer drawn; EDLD still records them from your journals, and edcmdr.com
+  shows them if you contribute. The carriers' lifetime figures moved to
+  Fleet, as **Carrier Log**.
+- Squad Goals is its own section only: its tab in Objectives is gone.
+
+### Changed: faster starts — history readers carry on from where they stopped
+
+Holdings (vouchers, cartography and exobiology held) and the ring hotspots
+read from scans now keep a checkpoint of every journal but the newest, as
+the career figures do, and a start reads only what came after it. A changed,
+missing or reordered journal, or a change to how the totals are worked out,
+starts that reader over; the journal being written is always read again. On
+338 journals the history read after launch fell from about 5 s to about 1.3 s.
+See [Start-up](docs/STARTUP.md).
+
+With `--debug`, the log shows each step of a start as it is reached and, 45
+seconds after the window opens, a summary of every history read made in the
+first two minutes and what it cost.
+
+### Fixed: the career figures read every journal at every start
+
+The career checkpoint was spoiled by a PowerPlay login in the newest
+journal, so every start read the whole history again. It now carries on as
+intended.
+
+### Fixed: a fighter with no variant was looked up again at every loadout
+
+A fighter whose name has no variant (a GU-97 on its standard loadout) sent
+EDLD through the journals at every Loadout, clearing and reloading the crew
+each time. It is looked up once per ship.
+
+### Changed: Command — module health back, Crew / SLF under Info
+
+Command is three columns: Commander; Ship (the vessel's name over Stats)
+above Cargo; and **Modules**, the full height of the third, giving each
+module's health, damaged first, with its engineering under it, which had been
+left out of Command. Hull, shields and fuel are no longer repeated in the
+Commander window's Info: Stats has them, hull to a tenth below full and
+coloured, and fuel's share of the tank with how long it lasts at the current
+burn. Stats reads Condition, Fuel, Mass, then Jump range. Crew / SLF is a
+section at the foot of Info rather than a frame of its own. The terminal
+window and EDAM lay it out the same way.
+
+### Fixed: the fighter named after the SRV
+
+A restocked SRV was taken for the ship-launched fighter, so Crew / SLF could
+name it "SRV Scarab". SRV restocks are now left out, a fighter launch whose
+type the game writes under an empty key is read, and a fighter name already
+taken from an SRV is cleared at start-up.
+
+### Fixed: blank emoji and "render glyph failed" warnings
+
+On Linux, when fontconfig offers an OpenType-SVG color font (one whose emoji
+are SVG documents), Qt cannot draw its glyphs: each emoji came out blank and
+the log filled with `render glyph failed err=84` (or `err=9e`). The desktop
+window now points its emoji at the installed color fonts Qt can draw (Noto
+Color Emoji first) and leaves SVG ones out. With no such font installed it
+logs a warning naming the SVG font; installing Noto Color Emoji fixes it.
+Needs PySide6 6.9 or later.
+
+### Fixed: back in the ship after dying on foot
+
+Rejoining after dying on foot left EDLD showing the suit as the vessel: the
+game puts you back in the ship with no Embark, only a Location without
+OnFoot, which now counts.
+
+### Added: a Trade window
+
+The Role slot's Trade view, for a trading ship or picked by hand. **Hold** is
+the manifest, priced. **This Market** is the market you last opened against the
+galactic average: what it pays over the average, with its demand, and what it
+sells under it, with its stock — carrier markets left out. **Session** is this
+session's trade profit by commodity. **Hauling** adds up what every
+construction site still needs, with what is in the hold and what this market
+sells each for, and lists the community goals you have signed up for. The
+market's buy price, stock and demand are now kept from Market.json and CAPI
+for it.
+
+### Changed: EDCARS in the terminal
+
+`--dasht` draws EDCARS: the rail of sections down the left, the strip of facts
+under the header, and the shown section's windows in the desktop's columns.
+`Ctrl+1` to `Ctrl+8` move between sections, and `F1` to `F8` for terminals
+that do not pass Ctrl with a digit. Ctrl+U opens Squad Goals as a section.
+
+### Removed: the Dashboard layout
+
+EDCARS is the only layout. `--dashg`, `--gui`, `--mode gui` and a saved
+`Interface = "gui"` open EDCARS, and the **EDLD Dashboard** shortcut is
+removed the next time the shortcuts are made. The window slots
+(`windows.json`, Options → Interface → Dashboard windows,
+`example.layout.json`) and the Helm strip along the Dashboard's foot
+(`[UI] HelmPanel`) went with it.
+
+### Fixed: minimum distance between exobiology samples
+
+The Exobiology window's in-progress line gave 100 m for six genera whatever
+their real distance: Bacterium (500 m), Fonticulua (500 m), Cactoida and
+Fungoida (300 m), Aleoida and Frutexa (150 m). The game's species keys spell
+those genera differently from their names (Bacterial, Fonticulus, Cactoid,
+Fungoids, Aleoids, Shrubs), and the lookup went by the names. It now reads
+either.
+
+### Added: the Surface panel, live on a body (experimental)
+
+- A new **Surface** panel, shown in EDCARS's Role slot while you are out of
+  the ship, on the desktop, in the terminal and on EDAM: what is round you on
+  a body, from Status.json, with a map beside it.
+- It works in a **mode** for what you are in. Mining in the Rhino, Exobiology
+  in the Nomad, Vehicle in the Scarab, the Scorpion and the ship, On foot on
+  foot — each changeable in **Settings…**. A mode picked by hand, with the
+  Role slot's switch, holds until you next get in or out of something, then
+  the default takes over again.
+- **Bring up Surface** for each SRV and for stepping out on foot, in the same
+  settings: EDCARS turns to the Role slot, showing Surface, as the SRV leaves
+  the ship or you step out. Back aboard the ship it returns to Command or
+  Helm, as you choose — only if you are still on the Role slot; anywhere else
+  is left as you chose it. All off by default.
+
+### Added: a guide to any surface deposit, from orbit down (experimental)
+
+- In Mining and Vehicle modes the Surface panel lists the body's recorded
+  deposits nearest first, with distance, bearing and which way to turn.
+- Choose a deposit as the **guide target** from its row or with **Guide
+  nearest**; **Next target** steps through the body's deposits and **Clear
+  guide** lets it go. Before there is a position the guide names the body to
+  fly to; from orbital cruise down it gives distance, bearing, the turn from
+  your heading and your altitude.
+- The overlay's `survey_compass` panel leads with the guide target and now
+  shows in the ship and on foot as well as in the SRV, wherever the game
+  gives a latitude.
+
+### Added: the way back to the SRV (experimental)
+
+- Step out of an SRV and EDLD pins where you left it. On foot the Surface
+  panel gives its distance, bearing and which way to turn, the map draws it
+  with a line from you, and the overlay's `survey_compass` panel leads with
+  it; the `survey_map` overlay panel shows on foot while there is a pin.
+- The pin goes when you get back in the SRV, board a ship, die or leave the
+  body, or with **Clear SRV pin**.
+
+### Added: exobiology sample spacing (experimental)
+
+- In Exobiology mode the Surface panel follows the species being sampled:
+  samples taken, its genus's clonal distance, and how far you are from the
+  nearest sample already taken — clear, or too close. The map rings each
+  sample at that distance, and a new overlay panel, `sample_guide`, carries
+  the same.
+
+### Added: tracing a deposit's edge and planning its rigs (experimental)
+
+- **Trace border** in Mining mode: drive once round a deposit in the SRV
+  and the lap closes itself back at the start (or **Finish lap**). The outline
+  gives the area and room for a number of rigs, planned 80 m apart on a
+  hexagonal grid fitted to the shape; that number fills the deposit's **Rigs**
+  when it has none.
+- The guide walks you from rig to rig in the shortest order. Standing still
+  for three seconds within 15 m of the spot counts as the rig placed and moves
+  the guide on; **Next rig** skips one and **Rig placed** records one by hand.
+- **Spacing** to the nearest rig already down — clear, tight or too close —
+  on the Surface panel and in a new overlay panel, `rig_guide`.
+
+### Added: a map of the ground driven, on every interface (experimental)
+
+- The Surface panel has a map beside the rest of it, north up: the ground painted
+  within 2 km of the SRV as you drive, kept per body and carried on when you
+  come back; the body's deposits; the guide target with a line to it; the lap,
+  the planned rigs and a 76–80 m band round each rig down; and in the ship a
+  2 km circle for what an SRV put down there would scan.
+- Zoomed all the way out the map fits the site you are at — the ground
+  driven, nearby deposits, rigs and sweep circles — rather than a fixed width;
+  zooming in centres on you, down to 300 m across. Zoom with the mouse wheel
+  over the map, or click it and press + or − (number row or keypad), on the
+  desktop and in the terminal; **Zoom in** and **Zoom out** buttons do the
+  same everywhere, EDAM included.
+- **Set centre** and **Set border** draw the circles to drive round a spot so
+  the scanner's reach overlaps out to where you want to stop.
+- Painted means driven within 2 km, not scanned: the game writes nothing to
+  say a scan happened.
+- Maps are a new kind of row in EDLD's window model, so the desktop, the
+  terminal (in braille), the overlay (a new `survey_map` panel, sized by
+  `[Overlay] MapSize`) and EDAM all draw the same one.
+
+### Changed: steadier tables on the Surface panel and the Grounds tab
+
+Each column of the Surface panel's deposit table, and of the Grounds table,
+holds the width its values can reach, so columns no longer shift as distances
+and tons change or a cell fills in. Text (amount, state, what is found) is
+aligned left, figures right, and the turn's degrees line up whatever the
+arrow. Window tables can now mark a column as left-aligned on every interface,
+EDAM included.
+
+### Added: one-stop groups, refill, tons left and what each kind of body holds (experimental)
+
+- **One-stop groups** under the body's deposits on the Surface panel and ringed
+  on the map: deposits within 1,250 m of one point with five rigs or more
+  between them (four when nothing reaches five), the three richest. Click one
+  to guide to it. `[SurfaceSurvey] GroupRadius` sets the radius, 500–2500 m.
+- **Refill:** a depleted site shows as *empty* for 14 days, then *may be
+  back*, and after 40 days returns to the compass as refilled.
+- **Tons:** each ton refined is now logged against its deposit, so the Surface
+  panel shows the tons mined this cycle and an estimate of what is left, from the
+  rig count and density. Your own completed cycles replace the field figures.
+- A new **Grounds** tab in the Mining window, on every interface: each kind of
+  body, how many have deposits recorded, and the commodities found on the most
+  of them; and tons per rig, the field figures beside your own.
+
+### Changed: depleted sites come back
+
+A site marked depleted now returns to the survey compass 40 days later instead
+of never; the shared sheet's depletion dates are read the same way.
 
 ## Released in 20261128
 

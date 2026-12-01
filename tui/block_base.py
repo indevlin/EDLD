@@ -206,6 +206,9 @@ class TuiBlock(Widget):
                 out.append(Label(row[1], classes=row[2] if len(row) > 2 else ""))
             elif kind == "rule":
                 out.append(HRule())
+            elif kind == "map":
+                from tui.map_view import MapRow
+                out.append(MapRow(row[1]))
             elif kind == "note":
                 # The indent as left padding, one cell per letter.
                 indent = row[2] if len(row) > 2 else ""

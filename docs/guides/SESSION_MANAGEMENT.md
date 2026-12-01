@@ -30,7 +30,7 @@ QuitOnLowFuelPercent = 15
 QuitOnSLFDead        = true
 ```
 
-**Options.** Open Options and select the **Session Mgmt** tab, in either the terminal dashboard or the desktop window. Set the master enable and triggers there, then **Apply & Save** — the same staged save used by every other preference. Changes are written to your active profile (or globally if no profile is loaded) and take effect live.
+**Options.** Open Options and select the **Session Mgmt** tab, in either the terminal window or the desktop window. Set the master enable and triggers there, then **Apply & Save** — the same staged save used by every other preference. Changes are written to your active profile (or globally if no profile is loaded) and take effect live.
 
 <div align="center">
 <img src="../../images/options/gui-session-mgmt.png" alt="Options → Session Mgmt, desktop window" width="640"/>
@@ -38,8 +38,8 @@ QuitOnSLFDead        = true
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../../images/options/tui-session-mgmt.png" alt="Options → Session Mgmt, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../../images/options/tui-session-mgmt.png" alt="Options → Session Mgmt, terminal window" width="760"/></p>
 </details>
 
 The master switch (`Enabled`) is the gate for everything: with it off, no trigger fires regardless of the other settings.

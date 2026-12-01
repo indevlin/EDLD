@@ -274,11 +274,11 @@ def test_options_appearance_holds_the_text_and_rows(qt, tmp_path):
     assert len(faces) == 2
 
 
-def test_options_interface_holds_the_layout_and_general_the_backups(qt, tmp_path):
+def test_options_interface_holds_edcars_and_general_the_backups(qt, tmp_path):
     dlg = _dialog(tmp_path)
     iface = _page_texts(dlg, "Interface")
-    assert {"INTERFACE", "EDCARS", "DASHBOARD", "DASHBOARD WINDOWS"} <= set(iface)
-    assert dlg._display_selects
+    assert {"INTERFACE", "EDCARS"} <= set(iface)
+    assert not {"DASHBOARD", "DASHBOARD WINDOWS"} & set(iface), "the Dashboard is gone"
     general = _page_texts(dlg, "General")
     assert "JOURNALS" in general and "JOURNAL BACKUPS" in general
     services = _page_texts(dlg, "Services")
@@ -310,14 +310,13 @@ def test_the_terminal_options_leave_the_text_to_the_desktop(tmp_path):
         seen["ids"] = [w.id for w in page.query("*") if w.id]
         general = scr.query_one("#pref-tab-general")
         seen["general"] = [str(w.render()) for w in general.query(Label)]
-        seen["interface"] = bool(scr.query("#pref-tab-interface #disp-L1")) or bool(
-            [w for w in scr.query_one("#pref-tab-interface").query("*")
-             if (w.id or "").startswith("disp-")])
+        seen["interface"] = [w.id for w in scr.query_one("#pref-tab-interface").query("*")
+                             if (w.id or "").startswith("disp-")]
 
     seen = _run_tui(_core(tmp_path), steps)
     assert seen["ids"] == ["app-theme"] or all("font" not in i.lower() for i in seen["ids"])
     assert "JOURNAL BACKUPS" in seen["general"]
-    assert seen["interface"]
+    assert seen["interface"] == [], "no Dashboard window slots"
 
 
 def test_a_hand_edited_config_is_taken_up_on_the_next_poll(qt):

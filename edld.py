@@ -17,11 +17,15 @@ import time
 import queue
 from pathlib import Path
 
+_LAUNCH = time.perf_counter()
+
 # ── Ensure repo root is on sys.path ───────────────────────────────────────────
 _HERE = Path(__file__).parent.resolve()
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+from core import startup as _startup  # noqa: E402
+_startup.T0 = _LAUNCH
 from core.state  import PROGRAM, VERSION, AUTHOR, GITHUB_REPO, DEBUG_MODE
 
 from core.emit   import Terminal
@@ -47,14 +51,14 @@ parser.add_argument("-d", "--trace", action="store_true", default=None,
                     help="Write the diagnostic log with trace detail")
 parser.add_argument("--debug", action="store_true", default=None,
                     help="Write the diagnostic log")
-parser.add_argument("--mode", choices=list(_modes.IDS),
+parser.add_argument("--mode", choices=list(_modes.IDS) + list(_modes.RETIRED),
                     default=None, metavar="MODE",
                     help="Interface by id: " + " | ".join(_modes.IDS)
                          + f" (default {_modes.DEFAULT})")
 
 # One flag group for the interfaces, built from core/modes.py so the flags,
 # Options and the launcher shortcuts cannot disagree.  Each interface has its
-# flags (--dasht and --tui both open the terminal dashboard, and so on); they
+# flags (--dasht and --tui both open the terminal window, and so on); they
 # are mutually exclusive, and equivalent to the matching --mode value, which
 # stays supported for existing scripts.  Without any of them EDLD opens what
 # [UI] Interface says, and EDCARS when that is not set.
@@ -115,6 +119,8 @@ except Exception:
     pass
 
 args = parser.parse_args()
+if args.mode in _modes.RETIRED:
+    args.mode = _modes.RETIRED[args.mode]
 if args.mode == _modes.HEADLESS or args.mode_flag == _modes.HEADLESS:
     try:
         from core.win_console import no_dialogs
@@ -179,8 +185,8 @@ if args.selftest:
     import importlib as _il
     _results, _failed = [], False
     _frontends = () if SERVER_BUILD else (
-        ("terminal dashboard (--dasht)",     "tui.app"),
-        ("desktop window (--edcars, --dashg)", "gui.app"))
+        ("terminal window (--dasht)",  "tui.app"),
+        ("desktop window (--edcars)",  "gui.app"))
     # Both builds carry the server: its key generation (cryptography's
     # compiled half is the part a bundle can lose) and the QR code.
     if True:
@@ -245,7 +251,7 @@ _chosen_mode = args.mode
 if SERVER_BUILD:
     if args.mode and args.mode not in _modes.SERVER_BUILD_IDS:
         parser.error("this is EDLD-server, built without the dashboards; "
-                     "use EDLD for the desktop window and the terminal dashboard")
+                     "use EDLD for the desktop window and the terminal window")
     args.server = True
     # EDLD-server has no window to open: its default is the terminal log.
     if not args.mode:
@@ -463,6 +469,7 @@ def _scan_journals(jdir: Path, field: str) -> str:
 
 
 state.pilot_name = _scan_journals(journal_dir, "Name") or None
+_startup.mark("journal index ready")
 
 # ── Commander FID — for per-commander data directory ─────────────────────────
 
@@ -694,6 +701,7 @@ except Exception:
 
 loader = PluginLoader(_HERE)
 loader.load_all(core)
+_startup.mark("components loaded")
 
 # A component that fails to load is otherwise invisible: its events are never
 # dispatched and the windows reading it show their "nothing yet" placeholder,
@@ -958,7 +966,7 @@ def _start_background_threads() -> tuple:
 
 
 if __name__ == "__main__":
-    if _modes.is_window(ui_mode):    # EDCARS or the Dashboard layout
+    if _modes.is_window(ui_mode):    # EDCARS
         try:
             from gui.app import run_gui
         except ImportError as _gui_err:
@@ -987,9 +995,9 @@ if __name__ == "__main__":
             try:
                 sys.__stderr__.write(
                     "PySide6 is not installed, so the desktop window (EDCARS) "
-                    "cannot open; starting the terminal dashboard instead. "
-                    "pip install PySide6 for EDCARS, or pass --dasht to choose "
-                    "the terminal dashboard.\n")
+                    "cannot open; starting the terminal window instead. "
+                    "pip install PySide6 for the desktop window, or pass --dasht "
+                    "to choose the terminal window.\n")
                 sys.__stderr__.flush()
             except Exception:
                 pass

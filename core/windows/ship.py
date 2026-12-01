@@ -1,11 +1,11 @@
-"""core/windows/ship.py — the Ship window: the vessel's name, then Cargo,
-Modules (each engineered module with its blueprint, grade and experimental
-effect on the line under it) and Stats (jump range, fuel, mass, condition,
-pips: what the game reports, and the jump range worked out from it).
+"""core/windows/ship.py — the Ship window: the vessel's name, then Stats
+(condition and pips, fuel, mass, jump range: what the game reports, and the
+jump range worked out from it), Modules (each module's health, and each
+engineered one's blueprint, grade and experimental effect on the line under
+it) and Cargo.
 
-Hull, shields and fuel live in the Commander window's Info tab. The materials
-are in the Engineering window's Materials tab (core/windows/engineering.py):
-they travel with every ship, not this one.
+The materials are in the Engineering window's Materials tab
+(core/windows/engineering.py): they travel with every ship, not this one.
 """
 from __future__ import annotations
 
@@ -119,14 +119,14 @@ def modules(core) -> Tab:
                                      m.get("name_display", "")))
     damaged = sum(1 for m in mods if float(m.get("health", 1.0) or 0.0) < 1.0)
     if damaged:
-        heading = f"MODULES — {damaged} damaged"
+        heading = f"{damaged} of {len(mods)} damaged"
     elif mods:
-        heading = f"MODULES — {len(mods)} all nominal"
+        heading = f"All {len(mods)} nominal"
     else:
-        heading = "MODULES"
+        heading = ""
     if not mods:
         return Tab("modules", "Modules",
-                   [R.text("No loadout data yet — dock or jump to populate.", "dim")], heading=heading)
+                   [R.text("No loadout data yet — dock or jump to populate.", "dim")])
     rows = []
     for m in mods:
         health = float(m.get("health", 1.0) or 0.0)
@@ -140,7 +140,7 @@ def modules(core) -> Tab:
         eng = engineering_line(m.get("engineering"))
         if eng:
             rows.append(R.note(eng, prio + rating_prefix(name)))
-    return Tab("modules", "Modules", rows, heading=heading)
+    return Tab("modules", "Modules", rows, heading=heading.upper())
 
 
 _RATING = re.compile(r"^\d[A-I] ")
@@ -172,7 +172,7 @@ def engineering_line(eng: dict | None) -> str:
 
 
 def tabs(core) -> list[Tab]:
-    return [cargo(core), modules(core), stats(core)]
+    return [stats(core), modules(core), cargo(core)]
 
 
 # ── Stats: what the game reports, and what follows from it exactly ───────────
@@ -193,10 +193,49 @@ def pips_text(pips) -> str:
     return " · ".join(f"{k} {half(int(n))}" for k, n in zip(("SYS", "ENG", "WEP"), pips))
 
 
-def shields_text(s) -> str:
+def shields(s) -> tuple[str, str]:
+    """(value, classes): Up, Recharging or Down, coloured."""
+    up = getattr(s, "ship_shields", None)
+    if up is None:
+        return "—", "val dim"
+    if up:
+        return "Up", "val health-good"
     if getattr(s, "ship_shields_recharging", False):
-        return "Recharging"
-    return "Up" if getattr(s, "ship_shields", True) else "Down"
+        return "Recharging", "val health-warn"
+    return "Down", "val health-crit"
+
+
+def hull(s) -> tuple[str, str]:
+    """(value, classes): to a tenth below full, from the exact fraction when
+    the game gave one."""
+    exact = getattr(s, "ship_hull_exact", None)
+    if exact is not None:
+        return fmt_health(exact), f"val {health_cls(int(exact * 100))}"
+    pct = getattr(s, "ship_hull", None)
+    if pct is None:
+        return "—", "val dim"
+    return f"{pct}%", f"val {health_cls(pct)}"
+
+
+def fuel_left(s) -> tuple[str, str] | None:
+    """(the share of the main tank and roughly how long it lasts at the
+    current burn, classes); None with no tank known."""
+    from core.state import FUEL_CRIT_THRESHOLD, FUEL_WARN_THRESHOLD
+    current = getattr(s, "fuel_current", None)
+    tank = getattr(s, "fuel_tank_size", None)
+    if current is None or not tank or tank <= 0:
+        return None
+    text = f"{current / tank * 100:.0f}%"
+    burn = getattr(s, "fuel_burn_rate", None)
+    if burn and burn > 0:
+        secs = (current / burn) * 3600
+        hours, mins = int(secs // 3600), int((secs % 3600) // 60)
+        text += f"  (~{hours}h {mins}m)" if hours else f"  (~{mins}m)"
+    if current < tank * FUEL_CRIT_THRESHOLD:
+        return text, "val health-crit"
+    if current < tank * FUEL_WARN_THRESHOLD:
+        return text, "val health-warn"
+    return text, "val health-good"
 
 
 def stats(core) -> Tab:
@@ -216,14 +255,17 @@ def stats(core) -> Tab:
     cargo = RV.cargo_tons(s)
     cap = getattr(s, "cargo_capacity", 0) or 0
     unladen = getattr(s, "ship_unladen_mass", None)
-    rows = [R.hdr("Jump range"),
-            R.kv("Now", ly(RV.jump_range(s))),
-            R.kv("Full tank", ly(RV.plan_range(s))),
-            R.kv("Unladen max", ly(getattr(s, "ship_max_jump_range", None)))]
-    tj = RV.tank_jumps(s)
-    if tj:
-        rows.append(R.kv("On this tank", RV.tank_text(tj)))
+    rows = [R.hdr("Condition"),
+            R.kv("Hull", *hull(s)),
+            R.kv("Shields", *shields(s)),
+            R.kv("Pips", pips_text(getattr(s, "ship_pips", None)))]
+    rebuy = ((getattr(s, "assets_current_ship", None) or {}).get("rebuy"))
+    if rebuy:
+        rows.append(R.kv("Rebuy", cr(rebuy)))
     rows.append(R.hdr("Fuel"))
+    left = fuel_left(s)
+    if left:
+        rows.append(R.kv("Left", *left))
     rows.append(R.kv("Main tank", f"{tons(fuel, 2)} / {tons(tank, 0)}" if fuel is not None and tank
                      else tons(tank, 0) if tank else "—"))
     if reserve:
@@ -236,13 +278,11 @@ def stats(core) -> Tab:
     rows.append(R.kv("Cargo", f"{cargo:,.0f} / {cap:,} t" if cap else tons(cargo, 0)))
     if unladen is not None and fuel is not None:
         rows.append(R.kv("Total", tons(float(unladen) + fuel + (res or 0.0) + cargo)))
-    rows.append(R.hdr("Condition"))
-    hull = getattr(s, "ship_hull", None)
-    rows.append(R.kv("Hull", f"{int(hull)}%" if hull is not None else "—",
-                     f"val {health_cls(int(hull))}" if hull is not None and hull < 100 else "val"))
-    rows.append(R.kv("Shields", shields_text(s)))
-    rows.append(R.kv("Pips", pips_text(getattr(s, "ship_pips", None))))
-    rebuy = ((getattr(s, "assets_current_ship", None) or {}).get("rebuy"))
-    if rebuy:
-        rows.append(R.kv("Rebuy", cr(rebuy)))
+    rows += [R.hdr("Jump range"),
+             R.kv("Now", ly(RV.jump_range(s))),
+             R.kv("Full tank", ly(RV.plan_range(s))),
+             R.kv("Unladen max", ly(getattr(s, "ship_max_jump_range", None)))]
+    tj = RV.tank_jumps(s)
+    if tj:
+        rows.append(R.kv("On this tank", RV.tank_text(tj)))
     return Tab("stats", "Stats", rows)

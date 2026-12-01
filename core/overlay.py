@@ -60,6 +60,7 @@ CFG_DEFAULTS = {
     "DockTop":     140,    # monitor top edge → top of a dock window
     "Scale":       1.0,
     "MaxTargets":  4,     # deposits listed in the survey_compass panel
+    "MapSize":     240,   # px square, the survey_map panel
     "Monitor":     0,
 }
 

@@ -23,9 +23,9 @@ membership current, and lets the server read Frontier's journal for Squad
 Goals. There is no second sign-in in the browser.
 
 Squad Goals: EDCMDR-core reads the commander's events and, while one is open,
-has the server read Frontier's journal. The Squad Goals section of EDCARS (or
-the menu's window in the Dashboard style; gui/squad_goals.py, and
-core/windows/squad.py for EDAM and the terminal) shows them to a commander
+has the server read Frontier's journal. The Squad Goals section of EDCARS
+(gui/squad_goals.py, and core/windows/squad.py for EDAM and the terminal)
+shows them to a commander
 signed in to Frontier and in a squadron, and gives the squadron's verified
 leader the Create event tab. Squad Goals is in beta. Options → ED Commanders holds
 the take-part switch and invitation codes.

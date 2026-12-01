@@ -461,6 +461,17 @@ def resolve_vehicle_name(raw: str) -> str:
     return key.replace("_", " ").title() if key else ""
 
 
+def is_srv_type(vehicle_type: str) -> bool:
+    """Whether a RestockVehicle Type is a surface vehicle, not a fighter."""
+    return (vehicle_type or "").lower().strip() in SRV_TYPE_NAMES
+
+
+def event_vehicle_type(event: dict) -> str:
+    """A vehicle event's Type, also when the game writes its key empty
+    ("": "empire_fighter")."""
+    return str(event.get("Type") or event.get("") or "")
+
+
 def resolve_fighter_name(fighter_type: str, loadout: str) -> str:
     """Return display name for a fighter given type + loadout key.
 

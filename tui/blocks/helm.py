@@ -101,23 +101,7 @@ class HelmBlock(TuiBlock):
                                 "Automation is not available in this EDLD.")
         return auto.helm_view()
 
-    def shown(self) -> bool:
-        auto = self._plugin()
-        if auto is None:
-            return False
-        try:
-            on = bool(auto.settings().get("Enabled"))
-        except Exception:
-            on = False
-        ui = getattr(getattr(self.core, "cfg", None), "ui_cfg", None) or {}
-        return on and H.panel_wanted(ui)
-
     def refresh_data(self) -> None:
-        want = self.shown()
-        if self.display != want:
-            self.display = want
-        if not want:
-            return
         v = self.view()
         self._build(v)
         self._show(v)

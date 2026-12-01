@@ -5,15 +5,8 @@ Colors match the theme requested via [UI] Theme config key.
 
 # ── Structural CSS (layout, spacing — no colors) ─────────────────────────────
 #
-# Column layout and block heights come from the shared layout model
-# (core/layout_model.py), so every block's size follows its size class and the
-# Options → Interface page can reassign windows.  Each block's height percentage is generated
-# at build time by _height_css() from the model's per-column apportionment.
-#
-# Textual is fully terminal-resolution aware — at very narrow widths
-# (< 100 cols) the three columns will compress; below the cargo /
-# career blocks' minimum useful width they'll horizontally scroll
-# rather than break, which is preferable to hard-clipping content.
+# The EDCARS layout: a rail of section buttons down the left, and the shown
+# section's windows in columns beside it (tui/app.py, core/edcars.py).
 
 STRUCTURAL_CSS = """
 /* Screen stacks Header / dashboard / Footer vertically. */
@@ -21,17 +14,56 @@ Screen {
     layout: vertical;
 }
 
-/* Dashboard fills the space between header and footer. */
-#dashboard {
+/* The rail and the section beside it fill the space between header and footer. */
+#edcars-body {
     layout: horizontal;
     width: 100%;
     height: 1fr;
 }
+#edcars-strip {
+    height: 1;
+    padding: 0 1;
+    background: $title-bg;
+    color: $fg;
+}
+#edcars-rail {
+    width: 20;
+    height: 100%;
+    background: $bg;
+}
+.edcars-pill {
+    width: 100%;
+    height: 1;
+    min-width: 8;
+    border: none;
+    margin: 0 0 1 0;
+    padding: 0 1;
+    content-align: right middle;
+    text-style: bold;
+    background: $title-bg;
+    color: $fg;
+}
+.edcars-pill.-current {
+    background: $accent;
+    color: $bg;
+}
+#edcars-pages { width: 1fr; height: 100%; }
+.edcars-page { width: 100%; height: 100%; }
+.edcars-col { height: 100%; }
+.edcars-col > * { height: 1fr; }
 
-/* Column widths: left 34% : center 32% : right 34%. */
-#col-left   { width: __COL_A__%; height: 100%; }
-#col-centre { width: __COL_B__%; height: 100%; }
-#col-right  { width: __COL_C__%; height: 100%; }
+/* The Role slot: its bar, then the view it shows. */
+#block-role { height: 1fr; }
+#role-bar { height: 3; padding: 0 1; }
+#role-bar Label { height: 3; content-align: left middle; }
+.role-select { width: 22; }
+#role-why { width: 1fr; }
+#role-views { height: 1fr; }
+#role-views > * { height: 1fr; }
+#role-none { padding: 1 2; }
+
+/* The Ship window: Stats and Cargo side by side. */
+#sh-stats, #sh-mods-scroll { height: 1fr; }
 
 /* Blocks: no auto-height, no margin (border provides visual separation). */
 TuiBlock {
@@ -46,9 +78,6 @@ TuiBlock {
 TuiBlock > VerticalScroll { height: 1fr; }
 TuiBlock > TabbedContent  { height: 1fr; }
 
-/* Per-block heights are generated from the shared layout model and appended to
-   the CSS at build time (see build_css / _height_css), so block heights
-   follow the size classes and the Options → Interface page can reassign windows. */
 
 .block-title {
     background: $title-bg;
@@ -101,7 +130,7 @@ TuiBlock > TabbedContent  { height: 1fr; }
 .alert-entry { padding: 0 1; height: 1; }
 
 /* ── The Helm panel along the foot (tui/blocks/helm.py) ───────────────────── */
-#block-helm { height: auto; }
+#block-helm { height: 1fr; }
 #helm-note { color: $amber; padding: 0 1; height: auto; }
 #helm-status { color: $dim; padding: 0 1; height: 1; }
 #helm-groups { height: auto; grid-gutter: 0 0; padding: 0 1; grid-rows: auto; }
@@ -222,6 +251,8 @@ DepositScreen, HotspotScreen {
 #hotspot-dialog .key { width: 30%; }
 #hotspot-fields { height: auto; }
 .mining-footer { height: 1; }
+#surface-split { height: 1fr; }
+#surface-scroll { width: 1fr; }
 #hotspots-scroll, #sites-scroll { overflow-x: auto; }
 .mining-row { width: auto; min-width: 100%; }
 .mining-row Label { width: auto; }
@@ -418,18 +449,6 @@ PreferencesScreen Button { height: 3; margin-left: 1; }
 /* Cargo footer: two controls then the target name taking the slack */
 #cargo-target-lbl { width: 1fr; text-align: right; }
 
-/* ── Squad Goals screen ────────────────────────────────────────────────────── */
-SquadScreen { align: center middle; }
-#squad-outer {
-    width: 70%;
-    height: 85%;
-    background: $block-bg;
-    border: solid $accent;
-    padding: 1 2;
-}
-#block-squad   { height: 1fr; }
-#squad-scroll  { height: 1fr; }
-
 /* ── Sell table modal ──────────────────────────────────────────────────────── */
 SellModal { align: center middle; }
 
@@ -595,18 +614,13 @@ def build_css(theme_name: str) -> str:
     from core.palette import palette_for
     palette = palette_for(theme_name)
     css = STRUCTURAL_CSS
-    # Column widths come from the layout model so both front ends stay in
-    # step; hard-coding them here let the desktop window drift.
-    from core.layout_model import COLUMN_WIDTH_PCT
-    for col, pct in COLUMN_WIDTH_PCT.items():
-        css = css.replace(f"__COL_{col}__", str(pct))
     for var, colour in palette.items():
         css = css.replace(var, colour)
-    return css + "\n" + _height_css()
+    return css
 
 
-# Map a layout-model window name to its Textual DOM id.  Single source of the
-# id mapping, shared with tui/app.py.
+# A window's name (core/window_names.py) to its Textual DOM id.  Single source
+# of the id mapping, shared with tui/app.py.
 BLOCK_DOM_ID = {
     "commander":    "block-commander",
     "status":       "block-status",
@@ -615,25 +629,10 @@ BLOCK_DOM_ID = {
     "ship_info":    "block-ship",
     "objectives":   "block-objectives",
     "mining":       "block-mining",
+    "surface":      "block-surface",
+    "trade":        "block-trade",
     "exploration":  "block-exploration",
     "engineering":  "block-engineering",
-    # Not a slot of the layout: the Helm panel along the foot (tui/blocks/helm.py).
     "helm":         "block-helm",
+    "role":         "block-role",
 }
-
-
-def _height_css(assignment=None) -> str:
-    """Per-block ``height`` rules generated from the shared layout model."""
-    try:
-        from core import layout_model
-        asn = assignment if assignment is not None else layout_model.load_assignment()
-        cols = layout_model.tui_columns(asn)
-        lines = []
-        for col in layout_model.COLUMNS:
-            for block, pct in cols[col]:
-                dom = BLOCK_DOM_ID.get(block)
-                if dom:
-                    lines.append(f"#{dom} {{ height: {pct}%; }}")
-        return "\n".join(lines)
-    except Exception:
-        return ""

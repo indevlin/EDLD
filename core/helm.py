@@ -330,15 +330,6 @@ def in_context(control: Control, context: str) -> bool:
     return context in control.contexts
 
 
-def panel_wanted(ui_cfg: Optional[dict]) -> bool:
-    """``[UI] HelmPanel``: whether the Dashboard layouts show the panel while
-    automation is on. On unless turned off."""
-    raw = (ui_cfg or {}).get("HelmPanel", True)
-    if isinstance(raw, str):
-        return raw.strip().lower() not in ("false", "0", "no", "off")
-    return bool(raw)
-
-
 # ── What a front end draws ────────────────────────────────────────────────────
 
 @dataclass

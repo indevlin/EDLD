@@ -612,9 +612,9 @@ class JournalHistoryPlugin(BasePlugin):
                         except Exception:
                             pass
                 pp_active = bool(snap_power)
-                snap = ev.get("Merits", 0)
-                if snap and snap > pp_total_merits:
-                    pp_total_merits = snap   # use login snapshot as floor
+                merits = ev.get("Merits", 0)
+                if merits and merits > pp_total_merits:
+                    pp_total_merits = merits   # use login snapshot as floor
 
             elif name == "PowerplayMerits" and pp_active:
                 ev_power = ev.get("Power") or ""

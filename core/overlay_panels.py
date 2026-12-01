@@ -11,6 +11,16 @@ Panels belong to the components that own the data.
     def overlay_panel(self, panel_id: str, ctx: PanelContext) -> Panel | None:
         ...                                        # None means "not now"
 
+    OVERLAY_CATEGORY = {"cargo_srv": "hud"}        # optional; else "reporting"
+
+Categories
+----------
+``reporting``  figures for the record and the camera: credits, session and
+               career rates, ranks.
+``hud``        what bears on what you are doing now, in a line or a few:
+               the massacre stack's kills, the ore the missions want, the
+               current system's bodies left to map and biology left to sample.
+
 Hidden panels
 -------------
 When a panel in ``auto`` mode is not currently eligible, the stack either closes up or holds the space.
@@ -25,7 +35,7 @@ When a panel in ``auto`` mode is not currently eligible, the stack either closes
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Iterable, NamedTuple, Optional
 
 #: Where a panel can be placed.
@@ -43,6 +53,17 @@ ZONE_WINDOW = {
 }
 
 WINDOWS = ("top", "dock-left", "dock-right")
+
+#: The kinds of panel, in the order Options lists them: (id, label).
+CATEGORIES: tuple[tuple[str, str], ...] = (("reporting", "Reporting"), ("hud", "HUD"))
+
+
+def category_of(comp, panel_id: str) -> str:
+    """A component's panel's category: its OVERLAY_CATEGORY entry, else
+    reporting."""
+    cat = (getattr(comp, "OVERLAY_CATEGORY", None) or {}).get(panel_id, "reporting")
+    return cat if cat in dict(CATEGORIES) else "reporting"
+
 
 #: Positions a panel can take within its zone. A closed vocabulary, so it is a
 #: picker rather than a number field.
@@ -91,6 +112,7 @@ class PanelContext(NamedTuple):
     latitude:     Optional[float] = None
     longitude:    Optional[float] = None
     heading:      Optional[float] = None
+    altitude:     Optional[float] = None
     body_radius:  Optional[float] = None
     body_name:    str = ""
     system_name:  str = ""
@@ -107,6 +129,9 @@ class Panel:
     title:  str = ""
     rows:   list[tuple[str, str]] = field(default_factory=list)
     accent: str = ""          # optional color override for the title
+    #: A map under the rows (core/map_scene.py), drawn ``scene_px`` square.
+    scene:  Optional[dict] = None
+    scene_px: int = 0
 
     #: Set by the layout so height matches the configured body size.
     line_h: int = LINE_HEIGHT
@@ -114,10 +139,10 @@ class Panel:
     @property
     def height(self) -> int:
         lines = len(self.rows) + (1 if self.title else 0)
-        return lines * self.line_h
+        return lines * self.line_h + (self.scene_px + 4 if self.scene else 0)
 
     def is_empty(self) -> bool:
-        return not self.rows and not self.title
+        return not self.rows and not self.title and not self.scene
 
 
 @dataclass
@@ -239,6 +264,31 @@ def resolve_zone(placements: Iterable[PanelPlacement],
     return slots
 
 
+#: A body character's advance, in ems: generous for a proportional face, so a
+#: row reckoned to fit does.
+CHAR_EM = 0.62
+
+
+def zone_chars(zone: str, width: int, margin: int, body_size: int) -> int:
+    """How many body characters fit across a zone: a dock window's width, or
+    a third of the top window's."""
+    room = width if zone.startswith("dock-") else width // 3
+    return max(12, int((room - 2 * margin) / (max(6, body_size) * CHAR_EM)))
+
+
+def fit_rows(rows: list[tuple[str, str]], max_chars: int) -> list[tuple[str, str]]:
+    """A row too long for the zone puts its value on a line of its own, under
+    its label."""
+    out: list[tuple[str, str]] = []
+    for label, value in rows:
+        value = str(value)
+        if label and value.strip() and len(f"{label}  {value}") > max_chars:
+            out += [(label, ""), ("", f"  {value.strip()}")]
+        else:
+            out.append((label, value))
+    return out
+
+
 def zone_x(zone: str, width: int, margin: int = 16) -> tuple[int, str]:
     """Anchor x and text alignment for a zone within its own window."""
     if zone in ("left", "dock-left", "dock-right"):
@@ -281,10 +331,15 @@ def layout(placements: Iterable[PanelPlacement],
     elements: list[dict] = []
     heights: dict[str, int] = {}
 
+    body_size = int(colours.get("BodySize", 13))
     for zone, zone_placements in by_zone.items():
         x, align = zone_x(zone, width, pad_x)
         y = top + pad_y
-        for slot in resolve_zone(zone_placements, panels, hide_mode,
+        limit = zone_chars(zone, width, pad_x, body_size)
+        fitted = {pl.panel_id: replace(panels[pl.panel_id],
+                                       rows=fit_rows(panels[pl.panel_id].rows, limit))
+                  for pl in zone_placements if panels.get(pl.panel_id) is not None}
+        for slot in resolve_zone(zone_placements, {**panels, **fitted}, hide_mode,
                                  reserve_heights):
             heights[slot.placement.panel_id] = slot.height
             if slot.panel is None:
@@ -320,6 +375,12 @@ def layout(placements: Iterable[PanelPlacement],
                     ]
                 _finish(el)
                 y += lh
+            if panel.scene and panel.scene_px:
+                size = int(panel.scene_px)
+                mx = {"left": x, "right": x - size}.get(align, x - size // 2)
+                _finish({"type": "map", "id": f"{panel.id}.map", "x": int(mx), "y": int(y),
+                         "size": size, "scene": panel.scene})
+                y += size + 4
             y += PANEL_GAP
 
     return elements, heights
@@ -363,6 +424,7 @@ def context_from(position, state=None) -> PanelContext:
         latitude    = position.latitude,
         longitude   = position.longitude,
         heading     = position.heading,
+        altitude    = getattr(position, "altitude", None),
         body_radius = position.radius_m,
         body_name   = position.body_name,
         on_foot     = bool(getattr(state, "on_foot", False)) if state else False,

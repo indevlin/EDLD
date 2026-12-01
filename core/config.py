@@ -497,9 +497,6 @@ CFG_DEFAULTS_UI = {
     # EDCARS: the console it is drawn as (core/edcars.py CONSOLES): "edcars",
     # "order", "rebel" or "rogue".
     "Console": "edcars",
-    # The Dashboard layouts (desktop and terminal): show the Helm panel along
-    # the foot while automation is on (core/helm.py). EDCARS always has it.
-    "HelmPanel": True,
     # The desktop windows (not the terminal dashboard, nor the overlay, which
     # has its own): the text's face ("" for the system's), the fixed-width
     # face for figures ("" for the bundled stack) and the size in points.

@@ -1,6 +1,7 @@
 """gui/blocks/ship_info.py — Ship window (Qt).
 
-The vessel's name, then Cargo, Modules and Stats.
+The vessel's name over Stats; Modules and Cargo are widgets of their own
+(modules_view, cargo_view) that EDCARS frames separately.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from core.ui_helpers import cargo_cols, fmt_cargo_cr, is_limpet
 from core.windows.ship import fmt_health as _fmt_health  # noqa: F401
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 from gui.markup import to_html
 from gui.block_base import GuiBlock, RowScroll
@@ -25,32 +26,32 @@ class ShipInfoBlock(GuiBlock):
     BLOCK_TITLE = "SHIP"
 
     def _build_body(self, layout) -> None:
-        # One line: the vessel (accent) left, the price source right.
         self._hdr1 = self.text("", "section-hdr", wrap=False)
+        layout.addWidget(self._hdr1)
+        self._stats = self.scroll()
+        layout.addWidget(self._stats, 1)
+
+        # Modules and Cargo: widgets EDCARS frames itself, filled here.
+        self.modules_view = QWidget()
+        ml = QVBoxLayout(self.modules_view)
+        ml.setContentsMargins(0, 0, 0, 0)
+        ml.setSpacing(2)
+        self._mods_hdr = self.text("", "section-hdr", wrap=False)
+        ml.addWidget(self._mods_hdr)
+        self._mods = self.scroll()
+        ml.addWidget(self._mods, 1)
+
+        self.cargo_view = QWidget()
+        cargo_page_layout = QVBoxLayout(self.cargo_view)
+        cargo_page_layout.setContentsMargins(0, 0, 0, 0)
+        cargo_page_layout.setSpacing(2)
         self._price_src = QLabel()
         self._price_src.setTextFormat(Qt.RichText)
         self._price_src.setProperty("role", "dim")
         self._price_src.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        hdr = QWidget()
-        hl = QHBoxLayout(hdr)
-        hl.setContentsMargins(0, 0, 8, 0)
-        hl.setSpacing(8)
-        hl.addWidget(self._hdr1, 1, Qt.AlignVCenter)
-        hl.addWidget(self._price_src, 0, Qt.AlignVCenter)
-        layout.addWidget(hdr)
-
-        self._tabs = QTabWidget()
-        self._tabs.setDocumentMode(True)
-
-        cargo_page = QWidget()
-        cargo_page_layout = QVBoxLayout(cargo_page)
-        cargo_page_layout.setContentsMargins(0, 0, 0, 0)
-
-        # Two tabs: Cargo is what the hold contains, Colonization is what a
-        # construction depot still needs.  Same activity from opposite ends.
+        cargo_page_layout.addWidget(self._price_src)
 
         self._cargo_scroll = RowScroll()
-
         cargo_page_layout.addWidget(self._cargo_scroll, 1)
 
         footer = QWidget()
@@ -74,21 +75,6 @@ class ShipInfoBlock(GuiBlock):
         fl.addWidget(self._galavg_btn, 0)
         fl.addWidget(self._target_lbl, 1)
         cargo_page_layout.addWidget(footer)
-        self._tabs.addTab(cargo_page, "Cargo")
-
-        modules_page = QWidget()
-        modules_layout = QVBoxLayout(modules_page)
-        modules_layout.setContentsMargins(0, 0, 0, 0)
-        self._modules_hdr = self.hdr("Modules")
-        self._scroll = self.scroll()
-        modules_layout.addWidget(self._modules_hdr)
-        modules_layout.addWidget(self._scroll, 1)
-        self._tabs.addTab(modules_page, "Modules")
-
-        self._stats = self.scroll()
-        self._tabs.addTab(self._stats, "Stats")
-
-        layout.addWidget(self._tabs, 1)
 
     # ── Target market search ──────────────────────────────────────────────────
 
@@ -130,13 +116,13 @@ class ShipInfoBlock(GuiBlock):
 
     def refresh_data(self) -> None:
         # The window's content is core/windows/ship.py, drawn here as it is
-        # in the terminal dashboard and on EDAM.
+        # in the terminal window and on EDAM.
         from core.windows import ship as W
         self._hdr1.set_text(W.header(self.core))
-        mods = W.modules(self.core)
-        self._modules_hdr.set_title(mods.heading)
-        self._scroll.set_rows(self.render_rows(mods.rows))
         self._stats.set_rows(self.render_rows(W.stats(self.core).rows))
+        mods = W.modules(self.core)
+        self._mods_hdr.set_text(mods.heading or "")
+        self._mods.set_rows(self.render_rows(mods.rows))
         src, target = W.price_source(self.core)
         self._price_src.setText(to_html(f" {src} ", self.palette_map))
         self._target_lbl.setText(to_html(target, self.palette_map))

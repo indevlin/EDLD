@@ -210,6 +210,11 @@ def _scan_value(planet_class: str, mass_em: float, terraform_state: str,
     return value
 
 
+#: The scan's state, in the order _bootstrap_all unpacks a checkpoint.
+_ACC = ("bounties", "bonds", "trade", "carto", "exobio", "pending",
+        "seen_v", "seen_b", "seen_x")
+
+
 def _voucher_key(ev: dict) -> tuple:
     """Composite dedup key: (timestamp, event, amount)."""
     return (
@@ -273,10 +278,11 @@ class HoldingsPlugin(BasePlugin):
         t.start()
 
     def _bootstrap_all(self) -> None:
-        """Full journal scan: rebuild vouchers, cartography, and exobiology.
+        """Journal scan: rebuild vouchers, cartography, and exobiology.
 
-        Runs in a background thread on every startup.  Produces the canonical
-        balance from the complete journal record.  Live events arriving during
+        Runs in a background thread on every startup, carrying on from the
+        checkpoint of every journal but the newest (core/history_checkpoint.py).
+        Produces the canonical balance from the complete journal record.  Live events arriving during
         the scan are handled by on_event with dedup — they will be skipped
         when the scanner reaches the same timestamp/amount.
         """
@@ -286,10 +292,17 @@ class HoldingsPlugin(BasePlugin):
             self._bootstrap_done.set()
             return
 
+        from core.history_checkpoint import Checkpoint
         from core.journal_index import index_for
-        if not index_for(jdir).files():
+        idx = index_for(jdir)
+        files = idx.files()
+        if not files:
             self._bootstrap_done.set()
             return
+        sizes = idx.file_stats()
+        ck = getattr(self, "_checkpoint", None) or Checkpoint(
+            jdir, "holdings", sources=(__file__,))
+        resume, done = ck.load(files, sizes)
 
         bounties = 0
         bonds    = 0
@@ -300,8 +313,18 @@ class HoldingsPlugin(BasePlugin):
         seen_v: set[tuple]      = set()   # voucher composite keys
         seen_b: set[tuple]      = set()   # (system, body_id)
         seen_x: set[str]        = set()   # exobio timestamps
+        if resume is not None:
+            (bounties, bonds, trade, carto, exobio, pending,
+             seen_v, seen_b, seen_x) = (resume[k] for k in _ACC)
 
-        for _jname, ev in index_for(jdir).events(_BOOTSTRAP_EVENTS):
+        def now() -> dict:
+            return dict(zip(_ACC, (bounties, bonds, trade, carto, exobio, pending,
+                                   seen_v, seen_b, seen_x)))
+
+        live, snap = files[-1], None
+        for _jname, ev in idx.events(_BOOTSTRAP_EVENTS, files=files[len(done):]):
+            if snap is None and _jname == live:
+                snap = ck.snapshot(now())
             name = ev.get("event", "")
 
             if name == "Died":
@@ -440,6 +463,11 @@ class HoldingsPlugin(BasePlugin):
                                 seen_x.discard(ts)
                             exobio.pop(i)
                             break
+
+        if snap is None:          # nothing in the newest journal to read
+            snap = ck.snapshot(now())
+        if done != files[:-1]:
+            ck.save(files[:-1], sizes, snap)
 
         # Publish results to state
         state = self.core.state

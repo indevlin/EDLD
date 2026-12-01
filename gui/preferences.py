@@ -4,8 +4,7 @@ The Qt counterpart of ``tui/preferences.py``, carrying the same pages, in the
 order core/options_pages.py sets:
 
   General       — journal folder, UTC (and the Backups component's settings)
-  Interface     — the interface a plain launch opens, EDCARS, the Dashboard's
-                  Helm panel and window layout
+  Interface     — the interface a plain launch opens, and EDCARS's settings
   Appearance    — theme; the desktop windows' text face and size, and rows
   Notifications — per-event log levels (0–3)
   Discord       — webhook, user ID, display options
@@ -228,7 +227,6 @@ class PreferencesDialog(QDialog):
         self._edcars = bool(edcars)
         self._pending: dict[tuple[str, str], object] = {}
         self._restart_required = False
-        self._display_selects: dict[str, QComboBox] = {}
         self._fill = None
 
         self.setWindowTitle("Options")
@@ -593,7 +591,7 @@ class PreferencesDialog(QDialog):
         page, lay = _scroll_page()
         lay.addWidget(_section("THEME  (⚠ restart required to persist)"))
         lay.addWidget(_note(
-            "The dashboard restyles immediately when a theme is chosen; the "
+            "The window restyles immediately when a theme is chosen; the "
             "choice is written to config.toml on Apply."))
 
         box = QComboBox()
@@ -703,7 +701,7 @@ class PreferencesDialog(QDialog):
             "The right edge is firm: offsets a window is too narrow for are "
             "corrected, and said so above. Leave one blank to set only the "
             "other. Shading stripes every other row, in the windows and in "
-            "the tables. The terminal dashboard and EDAM keep their own "
+            "the tables. The terminal window and EDAM keep their own "
             "layout."))
         lay.addStretch(1)
         return page
@@ -747,7 +745,6 @@ class PreferencesDialog(QDialog):
 
     def _tab_interface(self) -> QWidget:
         from core import edcars as _edcars
-        from core import helm as _helm
         from core import modes as _modes
         ui = self._cfg.ui_cfg
         page, lay = _scroll_page()
@@ -755,10 +752,10 @@ class PreferencesDialog(QDialog):
         lay.addWidget(_note(
             f"What EDLD opens when it is started without an interface flag: the "
             f"one chosen here, or the last one started by its shortcut or flag "
-            f"(--dasht and the rest), whichever was more recent. "
-            f"{_edcars.EDCARS_NAME} groups the windows into sections on a rail, "
-            "with the essentials always in its header; the Dashboard shows every "
-            "window at once. Used from the next start; nothing restarts now."))
+            f"(--dasht and the rest), whichever was more recent. Both windows "
+            f"are {_edcars.EDCARS_NAME}: the windows in sections on a rail, with "
+            "the essentials always in its header. Used from the next start; "
+            "nothing restarts now."))
         form = QFormLayout()
         lay.addLayout(form)
         form.addRow("Interface", self._choice_pairs(
@@ -774,17 +771,6 @@ class PreferencesDialog(QDialog):
             _edcars.console_of(ui), "UI", _edcars.CONSOLE_KEY, _edcars.console_choices()))
         lay.addWidget(_note(_edcars.console_note()))
 
-        lay.addWidget(_section("DASHBOARD"))
-        form = QFormLayout()
-        lay.addLayout(form)
-        form.addRow(f"{_helm.HELM_NAME} panel", self._bool_combo(
-            _helm.panel_wanted(ui), "UI", "HelmPanel"))
-        lay.addWidget(_note(
-            f"The {_helm.HELM_NAME} panel — the game's controls and EDLD's "
-            "automation — runs along the foot of the Dashboard while automation "
-            f"is on (Options → Automation). {_edcars.EDCARS_NAME} gives it a "
-            "section of its own."))
-        self._window_layout(lay)
         lay.addStretch(1)
         return page
 
@@ -871,38 +857,6 @@ class PreferencesDialog(QDialog):
         lay.addStretch(1)
         return page
 
-    def _window_layout(self, lay: QVBoxLayout) -> None:
-        """The Dashboard's positions, each with the window it shows."""
-        from core import layout_model as LM
-        lay.addWidget(_section("DASHBOARD WINDOWS"))
-        lay.addWidget(_note(
-            "Choose which window appears in each position. Only windows of a "
-            "matching size fit a position; choosing one already shown "
-            "elsewhere moves it. Layout changes apply on restart."))
-
-        asn = LM.load_assignment()
-        avail = set(LM.BLOCK_CLASS)
-        last_col = None
-        form: QFormLayout | None = None
-        for info in LM.summary(asn, avail):
-            if info["column"] != last_col:
-                lay.addWidget(_note(f"{info['column'].title()} column"))
-                form = QFormLayout()
-                lay.addLayout(form)
-                last_col = info["column"]
-
-            box = QComboBox()
-            box.addItem("(empty)", "")
-            for b in info["eligible"]:
-                box.addItem(LM.block_display(b), b)
-            value = info["block"] if (info["block"] and
-                                      info["block"] in info["eligible"]) else ""
-            idx = box.findData(value)
-            box.setCurrentIndex(idx if idx >= 0 else 0)
-            self._display_selects[info["slot"]] = box
-            if form is not None:
-                form.addRow(f"{info['slot']}  ·  {info['class_label']}", box)
-
     # ── Component-injected preference tabs ────────────────────────────────────
 
     def _extra_tabs(self) -> list[tuple[str, str, object]]:
@@ -978,27 +932,8 @@ class PreferencesDialog(QDialog):
 
     # ── Apply ─────────────────────────────────────────────────────────────────
 
-    def _collect_window_assignment(self):
-        """Read the Interface page's window combos into a validated assignment."""
-        from core import layout_model as LM
-        if not self._display_selects:
-            return None
-        raw = {}
-        for sid in LM.slot_ids():
-            box = self._display_selects.get(sid)
-            if box is None:
-                return None
-            v = box.currentData()
-            raw[sid] = v if (isinstance(v, str) and v) else None
-        return LM.normalize_assignment(raw)
-
     def _apply_changes(self) -> None:
-        from core import layout_model as LM
-
-        new_asn = self._collect_window_assignment()
-        windows_changed = new_asn is not None and new_asn != LM.load_assignment()
-
-        if not self._pending and not windows_changed:
+        if not self._pending:
             self.reject()
             return
 
@@ -1026,10 +961,7 @@ class PreferencesDialog(QDialog):
                 self._show_error(f"Could not write config.toml: {exc}")
                 return
 
-        if windows_changed:
-            LM.save_assignment(new_asn)
-
-        if self._restart_required or windows_changed:
+        if self._restart_required:
             self._core.restart_process()
         else:
             try:

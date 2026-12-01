@@ -97,13 +97,10 @@ class ActivityProviderMixin:
         if not section or core is None:
             return []
         try:
-            from core.summary_model import career_sections
-            for block in career_sections(core) or []:
-                if str(block.get("title", "")) == section:
-                    return [r for r in block.get("rows", []) if r.get("value")]
+            from core.summary_model import overlay_career
+            return [r for r in overlay_career(core, section) if r.get("value")]
         except Exception:
             return []
-        return []
 
     def overlay_has_career(self, core) -> bool:
         """Whether a career/session choice means anything for this activity."""
@@ -149,7 +146,10 @@ class ActivityProviderMixin:
                 value = f"{value}  {rate}"
             twin = session_by_label.get(label)
             if twin and twin is not row and twin.get("value"):
-                value = f"{value} (Session: {twin['value']})"
+                # The session's rate rides along: refine rate, jumps' distance.
+                extra = str(twin.get("rate") or "").split("  ")[0]
+                value = (f"{value} (Session: {twin['value']}"
+                         + (f", {extra}" if extra else "") + ")")
             out.append((label, value))
         return Panel(id=panel_id,
                      title=str(getattr(self, "ACTIVITY_TAB_TITLE", "") or

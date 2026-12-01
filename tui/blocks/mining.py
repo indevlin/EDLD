@@ -4,6 +4,8 @@
                     HotspotScreen; Add hotspot opens it blank
     Surface Sites   surface survey deposits with a filter; Edit › opens
                     DepositScreen for that deposit
+    Grounds         how often each commodity is found on each kind of body,
+                    and tons per rig measured
 """
 from __future__ import annotations
 
@@ -28,6 +30,8 @@ class MiningBlock(TuiBlock):
             with TabPane("Surface Sites", id="mining-tab-sites"):
                 yield Input(placeholder="Filter", id="sites-filter")
                 yield VerticalScroll(id="sites-scroll")
+            with TabPane("Grounds", id="mining-tab-grounds"):
+                yield VerticalScroll(id="grounds-scroll")
 
     def on_mount(self) -> None:
         self._shown: dict[str, list] = {}
@@ -58,7 +62,8 @@ class MiningBlock(TuiBlock):
                              lambda _r=None: self._reload())
 
     def on_click(self, event) -> None:
-        if str(getattr(event.widget, "id", "")) == "hotspot-add-btn":
+        wid = str(getattr(event.widget, "id", ""))
+        if wid == "hotspot-add-btn":
             self._open_hotspot(None)
 
     def _active(self) -> str:
@@ -79,6 +84,18 @@ class MiningBlock(TuiBlock):
             self._fill("hotspots", W.hotspots)
         elif tab == "mining-tab-sites":
             self._fill("sites", W.surface_sites)
+        elif tab == "mining-tab-grounds":
+            rows = W.grounds(self.core).rows
+            if rows != self._shown.get("grounds"):
+                self._shown["grounds"] = rows
+                try:
+                    scroll = self.query_one("#grounds-scroll", VerticalScroll)
+                except Exception:
+                    return
+                scroll.remove_children()
+                widgets = self.render_rows(rows)
+                if widgets:
+                    scroll.mount(*widgets)
 
     def _fill(self, name: str, fn) -> None:
         try:

@@ -3,8 +3,7 @@
 EDLD's own pages, in the order core/options_pages.py sets, with the
 components' pages among them:
   General       — journal folder, UTC (and the Backups component's settings)
-  Interface     — the interface a plain launch opens, EDCARS, the Dashboard's
-                  Helm panel and window layout
+  Interface     — the interface a plain launch opens, and EDCARS's settings
   Appearance    — theme
   Notifications — per-event log levels (0–3)
   Discord       — webhook, user ID, display options
@@ -414,17 +413,15 @@ class PreferencesScreen(ModalScreen):
                         # opens. The same setting, worded the same, as the
                         # desktop window's Options (core/modes.py).
                         from core import edcars as _edcars
-                        from core import helm as _helm
                         from core import modes as _modes
                         yield Label("INTERFACE", classes="pref-section")
                         yield Label(f"What EDLD opens when it is started without an "
                                     f"interface flag: the one chosen here, or the "
                                     f"last one started by its shortcut or flag "
                                     f"(--dasht and the rest), whichever was more "
-                                    f"recent. {_edcars.EDCARS_NAME} groups the "
-                                    "windows into sections on a rail; the Dashboard "
-                                    "shows every window at once. Used from the next "
-                                    "start; nothing restarts now.",
+                                    f"recent. Both windows are {_edcars.EDCARS_NAME}: "
+                                    "the windows in sections on a rail. Used from "
+                                    "the next start; nothing restarts now.",
                                     classes="pref-note")
                         with Horizontal(classes="pref-row"):
                             yield Label("Interface", classes="key")
@@ -450,51 +447,6 @@ class PreferencesScreen(ModalScreen):
                                 classes="pref-select", allow_blank=False,
                             )
                         yield Label(_edcars.console_note(), classes="pref-note")
-                        yield Label("DASHBOARD", classes="pref-section")
-                        with Horizontal(classes="pref-row"):
-                            yield Label(f"{_helm.HELM_NAME} panel", classes="key")
-                            yield Select(
-                                [("Off", "false"), ("On", "true")],
-                                value="true" if _helm.panel_wanted(ui) else "false",
-                                id="app-helm-panel", classes="pref-bool-sel",
-                                allow_blank=False,
-                            )
-                        yield Label(f"The {_helm.HELM_NAME} panel — the game's controls "
-                                    "and EDLD's automation — runs along the foot of "
-                                    "the Dashboard while automation is on (Options → "
-                                    f"Automation). {_edcars.EDCARS_NAME} gives it a "
-                                    "section of its own.",
-                                    classes="pref-note")
-                        from core import layout_model as _LM
-                        yield Label("DASHBOARD WINDOWS", classes="pref-section")
-                        yield Label(
-                            "Choose which window appears in each position.  Only windows of a "
-                            "matching size fit a position; choosing one already shown elsewhere "
-                            "moves it.  Layout changes apply on restart.",
-                            classes="pref-note",
-                        )
-                        _asn   = _LM.load_assignment()
-                        _avail = set(_LM.BLOCK_CLASS)
-                        _last_col = None
-                        for _info in _LM.summary(_asn, _avail):
-                            if _info["column"] != _last_col:
-                                yield Label(f"{_info['column'].title()} column", classes="pref-note")
-                                _last_col = _info["column"]
-                            _opts = [("(empty)", "")] + [
-                                (_LM.block_display(b), b) for b in _info["eligible"]
-                            ]
-                            _val = _info["block"] if (_info["block"] and _info["block"] in _info["eligible"]) else ""
-                            # Width this select to its own longest option, plus
-                            # chrome for the border, the ▼ arrow, the dropdown's
-                            # own border and per-option padding, so every option
-                            # stays on a single line.
-                            _selw = max(len(_lbl) for _lbl, _ in _opts) + 10
-                            with Horizontal(classes="pref-row"):
-                                yield Label(f"{_info['slot']}  ·  {_info['class_label']}", classes="key")
-                                _sel = Select(_opts, value=_val, id=f"disp-{_info['slot']}",
-                                              classes="pref-bool-sel", allow_blank=False)
-                                _sel.styles.width = _selw
-                                yield _sel
 
                     # ── Component-injected pages (optional components)
                     for tab_id, tab_label, tab_composer in self._cached_extra_tabs:
@@ -630,7 +582,6 @@ class PreferencesScreen(ModalScreen):
             "ksw-slf":        ("SessionMgmt", "QuitOnSLFDead"),
             "ksw-fuel":       ("SessionMgmt", "QuitOnLowFuel"),
             "ksw-hull":       ("SessionMgmt", "QuitOnLowHull"),
-            "app-helm-panel": ("UI",        "HelmPanel"),
         }
         if wid in _BOOL_MAP:
             section, key = _BOOL_MAP[wid]
@@ -852,27 +803,8 @@ class PreferencesScreen(ModalScreen):
 
     # ── Apply ─────────────────────────────────────────────────────────────────
 
-    def _collect_window_assignment(self):
-        """Read the Interface page's window selects into a validated
-        assignment, or None if they aren't present."""
-        from core import layout_model as LM
-        raw = {}
-        for sid in LM.slot_ids():
-            try:
-                sel = self.query_one(f"#disp-{sid}", Select)
-            except Exception:
-                return None
-            v = sel.value
-            raw[sid] = v if (isinstance(v, str) and v) else None
-        return LM.normalize_assignment(raw)
-
     def _apply_changes(self) -> None:
-        from core import layout_model as LM
-
-        new_asn = self._collect_window_assignment()
-        windows_changed = new_asn is not None and new_asn != LM.load_assignment()
-
-        if not self._pending and not windows_changed:
+        if not self._pending:
             self.dismiss(None)
             return
 
@@ -900,10 +832,7 @@ class PreferencesScreen(ModalScreen):
                 self._show_error(f"Could not write config.toml:\n{exc}")
                 return
 
-        if windows_changed:
-            LM.save_assignment(new_asn)
-
-        if self._restart_required or windows_changed:
+        if self._restart_required:
             self._core.restart_process()
         else:
             try:
