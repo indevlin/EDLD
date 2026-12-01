@@ -1,6 +1,6 @@
 # EDLD CHANGELOG
 
-Last updated: 20261116
+Last updated: 20261128
 
 ---
 
@@ -22,6 +22,734 @@ what the ship holds of it, and no destinations or deadlines; and for the
 current system `system_exploration`, bodies scanned, those worth mapping not
 yet mapped, and its value, and `system_exobio`, each body with biology left
 to sample and, on the body underfoot, the species in hand.
+
+### Changed: EDCARS's rail, and a Role slot that follows what you are doing
+
+- The rail is now **Alerts, Command, Helm, Role, Objectives, Navigation,
+  Fleet** and **Session**, with Squad Goals while it applies: eight sections
+  where there were ten, `Ctrl+1` to `Ctrl+8`.
+- **Role** is what you are doing, with one switch at its top. In a ship it is
+  the ship's role — Mining, Exploration & Exobiology or Trade — shown as that
+  role's window, and the switch also offers a look at Surface from the ship.
+  In an SRV it is Mining, Exobiology, Combat or Vehicle, and on foot
+  Exobiology, Combat or On foot, shown as the Surface panel in the matching
+  mode. Each SRV type and being on foot keeps the role you give it, as a ship
+  does. Its pill says the role, ROLE: MINING. The Surface panel's own Mode
+  picker is gone: the Role switch is the one.
+- **Exobiology on the surface** shows the body's biology as the Exploration
+  window does — the genera known or predicted, what each is worth, what is
+  sampled — below the sample in progress.
+- **Combat on the surface**, for ground conflict zones: the war (both sides,
+  their stakes, days won, your side), this zone (kills, bonds and their rate,
+  drops, deaths and what killed you, shield breaks, time), your suit (health,
+  oxygen, the weapon in hand, the loadout), supplies carried and used, and
+  your Mercenary rank. A kill bond on foot or a drop by dropship starts it and
+  turns on-foot to Combat for that outing. Dying and flying back in carries
+  on the same zone. The game never records a zone's result, so none is shown.
+- Conflict zones are recorded, ship and ground — system, place, intensity,
+  side, kills, bonds, deaths — for a ship Combat role and EDCMDR later.
+- Each ship's role is guessed from its fitting — mining tools or a refinery
+  for Mining, a Detailed Surface Scanner and no weapons for Exploration, a
+  hold of 100 t or more for Trade — until you set one, and what you set stays
+  until you change it.
+- **Navigation** has the route and its forms on their own; Exploration is a
+  Role view. **Fleet** holds Engineering beside the fleet. **Command**'s Ship
+  window shows Stats and Cargo side by side, without Modules: the fitting is
+  in Fleet.
+- **Session** is the session's totals. The Career window's lifetime tabs are
+  no longer drawn; EDLD still records them from your journals, and edcmdr.com
+  shows them if you contribute. The carriers' lifetime figures moved to
+  Fleet, as **Carrier Log**.
+- Squad Goals is its own section only: its tab in Objectives is gone.
+
+### Changed: faster starts — history readers carry on from where they stopped
+
+Holdings (vouchers, cartography and exobiology held) and the ring hotspots
+read from scans now keep a checkpoint of every journal but the newest, as
+the career figures do, and a start reads only what came after it. A changed,
+missing or reordered journal, or a change to how the totals are worked out,
+starts that reader over; the journal being written is always read again. On
+338 journals the history read after launch fell from about 5 s to about 1.3 s.
+See [Start-up](docs/STARTUP.md).
+
+With `--debug`, the log shows each step of a start as it is reached and, 45
+seconds after the window opens, a summary of every history read made in the
+first two minutes and what it cost.
+
+### Fixed: the career figures read every journal at every start
+
+The career checkpoint was spoiled by a PowerPlay login in the newest
+journal, so every start read the whole history again. It now carries on as
+intended.
+
+### Fixed: a fighter with no variant was looked up again at every loadout
+
+A fighter whose name has no variant (a GU-97 on its standard loadout) sent
+EDLD through the journals at every Loadout, clearing and reloading the crew
+each time. It is looked up once per ship.
+
+### Changed: Command — module health back, Crew / SLF under Info
+
+Command is three columns: Commander; Ship (the vessel's name over Stats)
+above Cargo; and **Modules**, the full height of the third, giving each
+module's health, damaged first, with its engineering under it, which had been
+left out of Command. Hull, shields and fuel are no longer repeated in the
+Commander window's Info: Stats has them, hull to a tenth below full and
+coloured, and fuel's share of the tank with how long it lasts at the current
+burn. Stats reads Condition, Fuel, Mass, then Jump range. Crew / SLF is a
+section at the foot of Info rather than a frame of its own. The terminal
+window and EDAM lay it out the same way.
+
+### Fixed: the fighter named after the SRV
+
+A restocked SRV was taken for the ship-launched fighter, so Crew / SLF could
+name it "SRV Scarab". SRV restocks are now left out, a fighter launch whose
+type the game writes under an empty key is read, and a fighter name already
+taken from an SRV is cleared at start-up.
+
+### Fixed: blank emoji and "render glyph failed" warnings
+
+On Linux, when fontconfig offers an OpenType-SVG color font (one whose emoji
+are SVG documents), Qt cannot draw its glyphs: each emoji came out blank and
+the log filled with `render glyph failed err=84` (or `err=9e`). The desktop
+window now points its emoji at the installed color fonts Qt can draw (Noto
+Color Emoji first) and leaves SVG ones out. With no such font installed it
+logs a warning naming the SVG font; installing Noto Color Emoji fixes it.
+Needs PySide6 6.9 or later.
+
+### Fixed: back in the ship after dying on foot
+
+Rejoining after dying on foot left EDLD showing the suit as the vessel: the
+game puts you back in the ship with no Embark, only a Location without
+OnFoot, which now counts.
+
+### Added: a Trade window
+
+The Role slot's Trade view, for a trading ship or picked by hand. **Hold** is
+the manifest, priced. **This Market** is the market you last opened against the
+galactic average: what it pays over the average, with its demand, and what it
+sells under it, with its stock — carrier markets left out. **Session** is this
+session's trade profit by commodity. **Hauling** adds up what every
+construction site still needs, with what is in the hold and what this market
+sells each for, and lists the community goals you have signed up for. The
+market's buy price, stock and demand are now kept from Market.json and CAPI
+for it.
+
+### Changed: EDCARS in the terminal
+
+`--dasht` draws EDCARS: the rail of sections down the left, the strip of facts
+under the header, and the shown section's windows in the desktop's columns.
+`Ctrl+1` to `Ctrl+8` move between sections, and `F1` to `F8` for terminals
+that do not pass Ctrl with a digit. Ctrl+U opens Squad Goals as a section.
+
+### Removed: the Dashboard layout
+
+EDCARS is the only layout. `--dashg`, `--gui`, `--mode gui` and a saved
+`Interface = "gui"` open EDCARS, and the **EDLD Dashboard** shortcut is
+removed the next time the shortcuts are made. The window slots
+(`windows.json`, Options → Interface → Dashboard windows,
+`example.layout.json`) and the Helm strip along the Dashboard's foot
+(`[UI] HelmPanel`) went with it.
+
+### Fixed: minimum distance between exobiology samples
+
+The Exobiology window's in-progress line gave 100 m for six genera whatever
+their real distance: Bacterium (500 m), Fonticulua (500 m), Cactoida and
+Fungoida (300 m), Aleoida and Frutexa (150 m). The game's species keys spell
+those genera differently from their names (Bacterial, Fonticulus, Cactoid,
+Fungoids, Aleoids, Shrubs), and the lookup went by the names. It now reads
+either.
+
+### Added: the Surface panel, live on a body (experimental)
+
+- A new **Surface** panel, shown in EDCARS's Role slot while you are out of
+  the ship, on the desktop, in the terminal and on EDAM: what is round you on
+  a body, from Status.json, with a map beside it.
+- It works in a **mode** for what you are in. Mining in the Rhino, Exobiology
+  in the Nomad, Vehicle in the Scarab, the Scorpion and the ship, On foot on
+  foot — each changeable in **Settings…**. A mode picked by hand, with the
+  Role slot's switch, holds until you next get in or out of something, then
+  the default takes over again.
+- **Bring up Surface** for each SRV and for stepping out on foot, in the same
+  settings: EDCARS turns to the Role slot, showing Surface, as the SRV leaves
+  the ship or you step out. Back aboard the ship it returns to Command or
+  Helm, as you choose — only if you are still on the Role slot; anywhere else
+  is left as you chose it. All off by default.
+
+### Added: a guide to any surface deposit, from orbit down (experimental)
+
+- In Mining and Vehicle modes the Surface panel lists the body's recorded
+  deposits nearest first, with distance, bearing and which way to turn.
+- Choose a deposit as the **guide target** from its row or with **Guide
+  nearest**; **Next target** steps through the body's deposits and **Clear
+  guide** lets it go. Before there is a position the guide names the body to
+  fly to; from orbital cruise down it gives distance, bearing, the turn from
+  your heading and your altitude.
+- The overlay's `survey_compass` panel leads with the guide target and now
+  shows in the ship and on foot as well as in the SRV, wherever the game
+  gives a latitude.
+
+### Added: the way back to the SRV (experimental)
+
+- Step out of an SRV and EDLD pins where you left it. On foot the Surface
+  panel gives its distance, bearing and which way to turn, the map draws it
+  with a line from you, and the overlay's `survey_compass` panel leads with
+  it; the `survey_map` overlay panel shows on foot while there is a pin.
+- The pin goes when you get back in the SRV, board a ship, die or leave the
+  body, or with **Clear SRV pin**.
+
+### Added: exobiology sample spacing (experimental)
+
+- In Exobiology mode the Surface panel follows the species being sampled:
+  samples taken, its genus's clonal distance, and how far you are from the
+  nearest sample already taken — clear, or too close. The map rings each
+  sample at that distance, and a new overlay panel, `sample_guide`, carries
+  the same.
+
+### Added: tracing a deposit's edge and planning its rigs (experimental)
+
+- **Trace border** in Mining mode: drive once round a deposit in the SRV
+  and the lap closes itself back at the start (or **Finish lap**). The outline
+  gives the area and room for a number of rigs, planned 80 m apart on a
+  hexagonal grid fitted to the shape; that number fills the deposit's **Rigs**
+  when it has none.
+- The guide walks you from rig to rig in the shortest order. Standing still
+  for three seconds within 15 m of the spot counts as the rig placed and moves
+  the guide on; **Next rig** skips one and **Rig placed** records one by hand.
+- **Spacing** to the nearest rig already down — clear, tight or too close —
+  on the Surface panel and in a new overlay panel, `rig_guide`.
+
+### Added: a map of the ground driven, on every interface (experimental)
+
+- The Surface panel has a map beside the rest of it, north up: the ground painted
+  within 2 km of the SRV as you drive, kept per body and carried on when you
+  come back; the body's deposits; the guide target with a line to it; the lap,
+  the planned rigs and a 76–80 m band round each rig down; and in the ship a
+  2 km circle for what an SRV put down there would scan.
+- Zoomed all the way out the map fits the site you are at — the ground
+  driven, nearby deposits, rigs and sweep circles — rather than a fixed width;
+  zooming in centres on you, down to 300 m across. Zoom with the mouse wheel
+  over the map, or click it and press + or − (number row or keypad), on the
+  desktop and in the terminal; **Zoom in** and **Zoom out** buttons do the
+  same everywhere, EDAM included.
+- **Set centre** and **Set border** draw the circles to drive round a spot so
+  the scanner's reach overlaps out to where you want to stop.
+- Painted means driven within 2 km, not scanned: the game writes nothing to
+  say a scan happened.
+- Maps are a new kind of row in EDLD's window model, so the desktop, the
+  terminal (in braille), the overlay (a new `survey_map` panel, sized by
+  `[Overlay] MapSize`) and EDAM all draw the same one.
+
+### Changed: steadier tables on the Surface panel and the Grounds tab
+
+Each column of the Surface panel's deposit table, and of the Grounds table,
+holds the width its values can reach, so columns no longer shift as distances
+and tons change or a cell fills in. Text (amount, state, what is found) is
+aligned left, figures right, and the turn's degrees line up whatever the
+arrow. Window tables can now mark a column as left-aligned on every interface,
+EDAM included.
+
+### Added: one-stop groups, refill, tons left and what each kind of body holds (experimental)
+
+- **One-stop groups** under the body's deposits on the Surface panel and ringed
+  on the map: deposits within 1,250 m of one point with five rigs or more
+  between them (four when nothing reaches five), the three richest. Click one
+  to guide to it. `[SurfaceSurvey] GroupRadius` sets the radius, 500–2500 m.
+- **Refill:** a depleted site shows as *empty* for 14 days, then *may be
+  back*, and after 40 days returns to the compass as refilled.
+- **Tons:** each ton refined is now logged against its deposit, so the Surface
+  panel shows the tons mined this cycle and an estimate of what is left, from the
+  rig count and density. Your own completed cycles replace the field figures.
+- A new **Grounds** tab in the Mining window, on every interface: each kind of
+  body, how many have deposits recorded, and the commodities found on the most
+  of them; and tons per rig, the field figures beside your own.
+
+### Changed: depleted sites come back
+
+A site marked depleted now returns to the survey compass 40 days later instead
+of never; the shared sheet's depletion dates are read the same way.
+
+## Released in 20261128
+
+### Added: Squad Goals (beta)
+
+**Beta:** Squad Goals is new and still being tested, and is labelled so in
+EDLD. Feedback and bug reports are very welcome on the Indevlin Discord
+(https://discord.indevlin.com).
+
+Events a squadron's verified leader runs for their squadron on ED Commanders: a
+mining push, a bounty week, a trade run or a construction drive, with a prize
+pool shared out by place. Members take part just by playing, signed in to
+Frontier; only what Frontier's own journal confirms counts.
+
+- A **Squad Goals** button in the EDCARS rail, between Objectives and
+  Exploration, and a **Squad Goals** menu (**Ctrl+U**, in the terminal too),
+  shown only when you are signed in to Frontier and in a squadron or invited
+  to an event. Its **Events** tab shows each event with the squadron's total, the prize pool
+  and the standings, your own row highlighted; EDAM gets the same page. Nothing
+  about events is on the website.
+- **Create event**, a tab for the squadron's verified leader only, in groups
+  laid side by side on a wide window: title and
+  note, first and last day from calendars (whole UTC days, 00:00:00 to
+  23:59:59), the measure, prize pool, reward tiers, shares for the top places
+  and for everyone else, a participation floor, and an example payout that
+  updates as you type. Optionally one star system (by name or number, checked
+  to be real), a station, outpost, settlement or carrier in it chosen from a
+  list, and commodities with suggestions as you type and close misses
+  understood. Then End now, Finalize results, Cancel event, Make invitation…,
+  removing or restoring a member, and the squadron's Discord webhook with
+  Save, Forget, Announce now and automatic announcements kept by edcmdr.com.
+  Event ids stay out of sight.
+- **Options → ED Commanders** keeps **Take part in my squadron's events** (on
+  unless switched off) and **Invitation code** with **Use invitation**.
+- See docs/EDCMDR.md for the plain-language guide.
+
+### Added: one Frontier sign-in
+
+EDLD verifies your commander with ED Commanders using its own Frontier CAPI
+sign-in, by itself, within a minute of signing in: no code to compare and no
+second sign-in on edcmdr.com. **Verify with Frontier** opens Frontier's
+sign-in if there is none yet, and otherwise takes the commander over from
+another computer.
+
+### Changed: Codex portrait
+
+**Screenshot file** has a **Browse…** button that opens the file chooser,
+instead of a path to type.
+
+### Fixed: check boxes and date boxes
+
+Check boxes are drawn in the theme, so an unticked one can be seen on a dark
+theme, and date boxes have their arrow beside the date and a calendar in the
+theme's colors.
+
+### Fixed: Career → Carrier
+
+The Carrier tab shows your own fleet carrier first, where it showed whichever
+carrier had last reported, often the squadron carrier. When your journal also
+reports a squadron carrier, it gets a second column beside yours: callsign,
+type, capacity, tritium, jump range and bank. Frontier's lifetime carrier
+travel and service figures are your fleet carrier's, so the squadron column
+leaves them blank. Each carrier keeps its own bank deposits and withdrawals,
+and the balance comes from whichever of CarrierStats and CarrierFinance is
+newer. Net worth and the Credits tab count only your own carrier's bank.
+
+The squadron column shows only while you are still in the squadron the carrier
+reported for (a renamed squadron keeps it); leave or change squadrons and it
+goes. When the squadron carrier's last report is more than 30 days old, its
+column stays but its figures are cleared, under a notice that says how to
+refresh them: open its carrier management screen in game, and the new figures
+show as soon as the game writes them.
+
+### Changed: ED Commanders, built in
+
+EDLD publishes to ED Commanders itself, through EDCMDR-core (the library the
+EDCMDR client uses), instead of running a copy of the client inside it. It
+reads your journals once, from EDLD's own journal index, rather than a second
+time alongside EDLD.
+
+**Options → ED Commanders** is a page of its own, the same in the desktop
+window and the terminal dashboard (where there was no way to set it before):
+what to share and each delay, Verify with Frontier, Open my page, Push now,
+Status, your Codex portrait, a verified leader's squadron settings, and Forget
+on EDCMDR (pressed twice). Sharing saved there applies to every commander EDLD
+has a profile for and is shared with the EDCMDR client; a change made in the
+client shows up here. Your existing choices carry over.
+
+### Added: Frontier sign-in reminders
+
+A lasting notice a few days before Frontier's sign-in runs out, and once it has
+ended, until you connect CAPI again; Clear hides it until the next hourly check.
+EDLD now remembers across a restart that the sign-in ended. **Sign-in
+reminders** under Frontier CAPI in Options → Services turns it off for good.
+
+### Fixed: Objectives
+
+The TONS column of mining, delivery, collection and smuggling missions lines
+up: every row, Totals included, is padded to the same width, so the slashes
+sit in one column (`  0 /  36` under `  0 / 159`) instead of each row
+zero-padding to its own width. **Mining ore held** gains a **NEEDED** column:
+what your mining missions still need of each commodity, delivered tons taken
+off, beside what you hold.
+
+### Removed
+
+`vendor/edcmdr-client`, `scripts/sync_edcmdr.py` and `scripts/vendor_edcmdr.sh`.
+`scripts/pre_release.sh` now stops a release whose pinned EDCMDR-core tag is
+not on GitHub yet. Source runs need `edcmdr-core` (in `requirements.txt`;
+`install.sh` installs it).
+
+## Released in 20261126
+
+### Added: carriers on ED Commanders
+
+ED Commanders settings gain a **Carriers** section: your fleet carrier and the
+squadron carrier you can manage, with location, docking, services, space and
+packs, kept current from your journal. With net worth shared, their bank
+balances go too; your page adds your fleet carrier's bank to Frontier's net
+worth, and a squadron carrier's bank shows only from the squadron's leader.
+Squadrons that never renamed their ranks now show titles (Leader, Senior
+Officer, Officer, Agent, Rookie) instead of the game's placeholder.
+
+### Fixed: the committed EDCMDR client was behind
+
+`vendor/edcmdr-client` is the client as of this release. Runs from source had
+an older copy, so the squadron refresh through EDLD's Frontier sign-in never
+ran there. Its `protocol.lock` is now committed too. Release builds vendor the newest
+client tag when they build and were not affected. A test now fails if the
+vendored engine lacks what EDLD hooks into, and `scripts/pre_release.sh` vendors
+the newest client release before each release so the copy cannot fall behind.
+
+## Released in 20261125
+
+### Changed: a renamed squadron follows on ED Commanders by itself
+
+When ED Commanders asks for a squadron to be confirmed again after a rename in
+game, EDLD does it with its own Frontier sign-in (CAPI), so the squadron's new
+name and tag appear without anyone pressing Verify.
+
+### Fixed: rows jumped on every refresh with values aligned by hand
+
+With Values set to manual alignment (`ValueFromLeft` or `ValueFromRight`),
+each refresh drew a window's new rows with their values at the right edge and
+moved them into place a moment later, so the text twitched across the window
+several times a second. New rows now take their group's placement before they
+are first drawn.
+
+### Changed: uploads catch up on play EDLD did not see
+
+EDDN, EDSM, EDAstro and Inara now get what you played while EDLD was closed.
+At startup, before the current journal, EDLD reads the journals since each
+upload last sent anything, for the same commander and at most 30 days back,
+and each upload sends what it has not sent. Before, only the current journal
+was looked at, so a session played without EDLD never reached them.
+
+The first time Inara is switched on, the startup replay sends your commander
+as they are now: ranks, credits, statistics, reputation, engineers, ships and
+fittings, storage, inventory, suits and location. Older travel, missions and
+combat are left out, since another app may have sent them already; from then
+on everything goes.
+
+### Fixed: uploads skipped events that shared a second
+
+In the startup replay, an event written in the same second as the one before
+it was taken as already sent. The game writes several events in one second
+all the time (a session's file header, commander and LoadGame together, a
+jump and its scans), so each restart lost some of them for EDDN, EDSM, EDAstro
+and Inara. The replay now skips only what the last run had sent.
+
+### Fixed: Inara uploads
+
+EDLD now sends Inara only the events and properties in Inara's API
+documentation. A sold ship, or one CAPI no longer lists, is removed from your
+Inara fleet with Inara's own event (it was sent under a name Inara does not
+know, so sold ships stayed). Stored ships now carry where they are stored, so
+Inara shows their locations. The Odyssey ship locker is sent as Inara's
+inventory, and a death names who killed you. Multicrew sessions and community
+goal joins and rewards, which Inara has no events for, are no longer sent;
+community goal progress still is, from the game's community goal updates.
+
+### Added: publishing to ED Commanders
+
+EDLD can publish your commander to [ED Commanders](https://edcmdr.com), the
+public commander showcase, as the EDCMDR client does: your dossier, your
+squadron's roster and the leaderboards, only the sections you switch on, each
+on its own delay. Turn it on in **Options → Services → ED Commanders**; **ED
+Commanders settings…** holds the sharing switches and delays, **Verify with
+Frontier**, your Codex portrait and **Forget on EDCMDR**. EDLD and the EDCMDR
+client share keys and settings, so either can publish a commander and
+verification carries over; only one publishes at a time. It is off until you
+turn it on, and suppressed on a secondary instance. See
+[docs/EDCMDR.md](docs/EDCMDR.md); the privacy policy lists what is sent. A verified squadron leader
+gets the Squadron tab in **ED Commanders settings…**: it names the squadron each
+commander leads and saves only to that squadron, and it goes away when the journal
+shows the commander no longer leads it. "In game" on ED Commanders follows EDLD's own
+test: the game running and a session loaded. Release builds now carry the EDCMDR client's latest
+release automatically, named in the release notes.
+
+### Changed: simpler download names
+
+Release files drop the processor name: `EDLD-<version>-linux.tar.gz`,
+`EDLD-<version>-windows.zip` and `EDLD-<version>-macos.zip`, and
+`EDLD-server-<version>-linux.tar.gz` and `EDLD-server-<version>-windows.zip`
+for EDLD-server. What is inside each archive is unchanged.
+
+### Added: engineering modifiers in the Modules tab
+
+Under each engineered module, the Modules tab now lists what the engineering
+changed, one line per stat with its original and current value and the
+change, green where it helps the module and amber where it costs it:
+"Optimal mass 1,050 → 1,628 +55.0% ▲". The journal's Loadout carries these
+for every module, but EDLD had kept only the blueprint, grade and
+experimental effect, so the figures were dropped before any window could
+show them. The same lines reach EDAM.
+
+### Added: the Ship window's Stats tab
+
+The Ship window has a third tab, Stats, with the figures the game gives for
+the ship and what follows from them exactly: the jump range now, with a full
+tank and unladen (the game's own MaxJumpRange), the jumps the fuel in the
+tank makes, the main tank and the reservoir, the most one jump burns, the
+ship's mass unladen and as it flies, hull, shields, the pips and the rebuy.
+The jump range is the drive's formula with the drive's own figures, checked
+against the game's MaxJumpRange; the reservoir and pips come from
+Status.json. Shield strength, speed and the like are not given by the game,
+and are not shown. The same tab reaches EDAM.
+
+### Added: the fleet, a line per ship that opens
+
+The Commander window's Ships tab, EDCARS's Fleet section, lists each ship on
+one line, `SPECULATOR [M-SPEC] (Mandalay)` with where it is, the current ship
+first. A **+** before the name opens it, **−** closes it, in both interfaces:
+the current ship's Stats, and for a stored ship the figures from its last
+Loadout — unladen maximum jump, unladen mass, fuel and cargo capacity, hull
+and rebuy — then its value and its fitting, each engineered module with its
+blueprint under it. A ship not flown since the journals EDLD reads begin has
+no fitting to show, and says so. On a paired EDAM device the fleet is a
+section of its own, Fleet, beside Commander.
+
+### Fixed: ships stored where you are had no location
+
+StoredShips lists the ships at the station you are docked at without their
+system, since it is the station's; EDLD read a system from each ship and so
+showed those ships with none. They now show the station and its system, and
+a ship being transferred shows as in transit.
+
+## Released in 20261120
+
+### Fixed: a suit listed in the dossier's fleet
+
+Resuming the game on foot, the journal's LoadGame names the commander's suit
+as the ship, with the suit loadout's ID as the ShipID. The dossier took it as
+a ship: it went into the fleet as "Explorationsuit Class3", became the
+current ship beside the one actually flown, and was credited with the time
+spent on foot. It went unnoticed because the next visit to a shipyard marked
+it sold, and sold ships are not listed, so it only showed between an on-foot
+login and the next shipyard; an earlier Artemis suit had come and gone that
+way. LoadGame now passes over a suit as it does a surface vehicle, and a
+suit kept as a ship in a saved dossier is removed when it is read.
+
+### Added: where ships, suits and weapons were bought
+
+Each ship's service record gives where it was bought or redeemed, and the On
+foot page gives the date and place each suit and weapon was bought. The
+journal's purchase lines carry no place, so it is where the commander was
+docked at the time; a carrier is named, never placed. A dossier kept from
+before reads the journals still on disk once to fill in earlier purchases.
+
+## Released in 20261119
+
+### Added: the desktop windows' text face and size, row shading, and manual value alignment
+
+The desktop windows set their text in the system's face at a fixed ten
+points, and every row put its label at the window's left edge and its value at
+the right, so on a wide screen a figure sat a whole window's width from its
+name, with nothing between to lead the eye across. Options → Appearance now
+sets the face (`[UI] FontFamily`), a fixed-width face for figures
+(`FigureFamily`), and the size from 8 to 20 points (`FontSize`), which
+headings, tabs and menus follow. Alternate row shading (`RowStripes`, on by
+default) shades every other row, counting afresh under each heading, and
+every other row of the tables, which were always shaded and now follow the
+setting. Values (`ValuePlacement`) puts them at the right edge as before, or
+aligns them by hand: from the labels' left (`ValueFromLeft`) the values start
+there, left-aligned, or past the longest label if that is further; from the
+right edge (`ValueFromRight`) they end there, right-aligned; with both they
+run between the two. Each is pixels, "320", or a share of the window's width,
+"25%", each window measured on its own. The right edge is firm: offsets a
+window is too narrow for, or below 0, are corrected rather than push the
+values past it or scroll it sideways. Options says so as the offsets are
+typed, with the range that is safe in every window on screen, and Alerts
+says so for as long as a window on screen is being corrected. EDAM and the terminal
+dashboard keep their own layout. All of it applies
+to the Dashboard and EDCARS alike, and to their dialogs, as soon as Options
+closes or config.toml is saved. A console's own lettering, the band, rail and
+frame headings, keeps its face and size, since its shapes are drawn to fit
+it; the terminal dashboard keeps the terminal's font, and the overlay its own
+type settings.
+
+### Fixed: figures in a window's rows did not line up
+
+A row whose value held two figures, a count and its rate ("6  313 ly"), an
+amount and its share ("1,234 cr  12.5%"), was one string set against the
+window's right edge, as was every lone figure with or without a unit. So the
+last character lined up and nothing else did: a count sat further left or
+right depending on how long the rate beside it was, "cr" and "ly" pushed their
+numbers off the column, and a lone duration sat under the rates. The values
+had always been built that way, and only looked ragged once they sat near
+their labels, where the eye reads them as a table. A window's figures are now
+padded into columns before they are drawn: each number ends where the others
+in its column end, each unit starts where the others start, and a row with
+fewer figures keeps its first in the first column. Anything that is not a
+figure, and the rows of a table, which are padded to their headings already,
+are left alone. The desktop window and the terminal dashboard draw it the
+same, and the fleet carrier route plotter's waypoints, which ran distance,
+fuel used, tank and marks together with no columns at all, now line up too.
+EDAM, whose narrower screen never had the problem, is sent its values as
+before.
+
+### Changed: Options is regrouped
+
+Two pages were named for the same thing and held different ones: Appearance
+held the theme and also which interface opens, EDCARS's alert and console
+choices and the Dashboard's Helm panel, while Display held only the
+Dashboard's window layout. General mixed the journal folder with how kill
+messages are worded and when inactivity alerts fire, and Data held the online
+services. Interface now holds everything about which interface opens and how
+each is arranged, the window layout included; Appearance holds how it looks;
+General holds the journals, with journal backups, which had a page of their
+own; a new Combat page holds the kill messages and inactivity alerts; and
+Data is renamed Services, with the EDSM flight log's gap filling, also once
+a page of its own, at its foot. The column runs in one order in both front
+ends, setting up first, then what EDLD tells you, the activities, and the
+outside world, where it had been EDLD's pages and then the components'
+alphabetically. The settings themselves, their keys and their config.toml
+sections are unchanged.
+
+### Fixed: component pages' notes in the terminal's Options were drawn as dashboard text
+
+The notes under a component page's headings and settings, on Routes,
+Callouts, Automation, Backups and the rest, were given the dashboard's "dim"
+style, which in the terminal is the ordinary text color with no padding, so
+they read as loud, unindented lines among Options' own quiet ones. Nothing
+was wrong with what they said, so nothing flagged it. They now wear the note
+style EDLD's own pages use.
+
+### Fixed: the Objectives window pointed to a page Options never had
+
+With no community goals from CAPI or Inara, the Objectives window said to
+connect either under Preferences › Data, but the window is called Options and
+the page is now Services. It says Options › Services.
+
+### Fixed: new releases were never announced on Discord
+
+The Discord announcement ran in a workflow of its own, started by GitHub's
+release-published event, but GitHub raises no such event for a release
+published with the workflow's own token, and the token that would have raised
+it was never set. With nothing to start it, the announcement workflow never
+ran, and nothing anywhere said so. Had it run, the post would have failed for
+most releases all the same: it sent the whole release notes as the embed's
+text, past Discord's limit of 4096 characters, and the step reported success
+whatever Discord replied. The release job now posts the announcement itself
+when it first creates a full release, with the changelog section, or its
+headings when the section is too long for Discord, and a link to the release.
+A re-run of a tag posts nothing, no `DISCORD_WEBHOOK_URL` secret skips it, and
+a post Discord refuses fails the run with Discord's reply.
+
+---
+
+## Released in 20261118
+
+### Added: the mining dashboard shows ring hotspots
+
+The sheet's Dashboard showed surface sites only. A Site Type dropdown beside
+the filters now switches the table between Surface and Ring. Ring lists System,
+Body, Ring, Type, Commodity, Reserve and Overlap, sorts Reserve by rank, and
+highlights Pristine and Major reserves the way High amounts are. A ring holding
+two hotspots of one commodity shows "Platinum ×2", and an overlap with another
+hotspot names it, "Hotspot: Painite". The System and Commodity lists are drawn
+from both tabs, so a filter holds across the switch, and a sort the other table
+has no column for falls back to System. Sheet layout v5: ED Dashboard > Upgrade
+adds the dropdown to an existing sheet.
+
+---
+
+## Released in 20261117
+
+### Fixed: the Windows binary crashed on every launch from its shortcut
+
+Started from a shortcut or by double-click, the Windows binary has no console,
+so Python gives it no standard output at all. Just before the desktop window
+opens, EDLD flushed standard output and error to make sure the launch line was
+written, and flushing a stream that does not exist raised: every windowed
+launch with no console behind it crashed there, before any window appeared.
+Until the startup dialog below, the process simply exited without a word,
+which is the "does nothing" the binary was reported for. Those flushes now pass over a missing stream, as do the ones
+before a restart, the pairing prompt's check for a terminal, and the overlay
+renderer's read of its commands, and a test fails the build if any code
+outside the console module calls a standard stream bare. A startup crash also
+showed two dialogs, EDLD's own with the traceback and then the bootloader's
+with only the last line; it now shows the first alone.
+
+### Fixed: a Windows path typed into config.toml stopped EDLD
+
+`JournalFolder = "C:\Users\me\Downloads\EDLOGS"` is how most people write a
+Windows path, and TOML reads a backslash inside double quotes as the start of
+an escape, so `\U` stopped EDLD with "Invalid hex value" before it opened a
+window. A path that happened to contain only valid escapes, such as `\t` or
+`\n`, was worse: it parsed, into a folder name holding a tab or a line break,
+and EDLD reported a missing journal folder that was spelled correctly in the
+file. A double-quoted Windows path is now rewritten into single quotes, where
+TOML takes it as typed, before the config is read, and the decode error
+explains the quoting when anything else goes wrong.
+
+The same hand-written file had a second fault behind the first. A setting
+typed above every table belongs to no section, so `JournalFolder` on a line of
+its own was ignored, the journal folder was searched for in the default place,
+and a page of "not found" warnings scrolled past. A setting written there is
+now moved under the section it belongs to, when only one section has it.
+Neither change is written unless the result parses, and each is reported at
+startup.
+
+### Fixed: the Windows binary said nothing when run from a command prompt
+
+`EDLD.exe --version`, `--trace` or anything else typed at a command prompt
+printed nothing at all. The Windows binary is windowed and borrows the console
+of the process that started it, but a one-file build runs as a child of its own
+bootloader, and the bootloader is windowed too: the console it asked for did
+not exist, so every line went nowhere. The release workflow never saw it, since
+it captures output through a pipe or a file, which hands the program a handle
+outright and never asks for a console. When the parent is the bootloader, the
+console now comes from the bootloader's parent, the prompt the command was
+typed at.
+
+### Fixed: a Windows binary that could not start left no trace
+
+Started from its shortcut or by double-click, the binary has no console, so a
+reason for stopping printed before the diagnostic log opened went nowhere: no
+journal folder, no journal files in it, a config that did not parse, an
+exception during startup, or a desktop window that failed to open. The process
+exited and nothing else happened — no window, no log, no commander folder —
+which on a machine without the game is every launch. Each of these now shows
+its message in a dialog when there is no console to print it to, and the
+journal folder message names the config file to set `JournalFolder` in. The
+terminal shortcuts open a console of their own, which closed the moment EDLD
+exited and took the message with it; it now waits for Enter first.
+
+### Fixed: a moved Saved Games folder was not found on Windows
+
+A blank `JournalFolder` is filled in from `Saved Games` under the user's
+profile, but Windows lets that folder be moved to another drive, and a moved
+one was not looked for, so EDLD stopped with the journal folder error. The
+folder is now asked of Windows itself, wherever it lives, before the usual
+place is tried.
+
+### Fixed: "Discord webhook missing or invalid" read as the reason EDLD stopped
+
+With no Discord webhook set, which is how EDLD ships, the terminal log printed
+"Discord webhook missing or invalid — operating with terminal output only" and
+then said nothing while it read the journal history, so the notice looked like
+the error that had halted it. Discord is optional: an unset webhook now says
+Discord is not set up and its posts are off, a webhook that is set but is not a
+Discord webhook URL says so as a warning, and the terminal log says it is
+reading the journal history before it does. A pasted URL with spaces or a
+line break around it was also refused as invalid; it is trimmed first.
+
+### Fixed: --test sent the startup embed to Discord
+
+`--test` routes Discord posts to the terminal, but the startup embed was posted
+to the webhook regardless, the one message a test run is meant to keep out of
+the channel. It now prints in the terminal with the rest.
+
+### Fixed: a new release was not marked Latest
+
+The release workflow published 20261116 with the Latest flag, yet GitHub kept
+20261115 as the Latest release, and the workflow reported success all the
+same, so it took a look at the Releases page to find it. The flag is now set
+again once the release is published, and the workflow reads back which
+release GitHub calls Latest and fails if it is not the one just published.
+Rebuilding an older tag no longer claims Latest either: a release is marked
+Latest only when no published release has a later date. A tag push and the
+release event it raises no longer run their publish steps at the same time.
 
 ---
 

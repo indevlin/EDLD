@@ -50,7 +50,6 @@ DATA_FILES = [
     (str(ROOT / "INSTALL.md"), "."),
     (str(ROOT / "sheets"), "sheets"),
     (str(ROOT / "example.config.toml"), "."),
-    (str(ROOT / "example.layout.json"), "."),
     # The component sources ship as data as well as compiled code.
     # core/plugin_loader.py discovers components by globbing this directory and
     # loads each by file path so it gets its own namespace and a sandboxed
@@ -259,6 +258,16 @@ def _component_imports() -> list[str]:
     ]
 
 
+def _edcmdr_imports() -> list[str]:
+    """edcmdr_core, imported by components/edcmdr.py (loaded by path at runtime). Its spec and ship
+    table come with it through the package's own PyInstaller hook (pyinstaller40 entry point)."""
+    try:
+        from PyInstaller.utils.hooks import collect_submodules
+        return collect_submodules("edcmdr_core")
+    except Exception:
+        return []
+
+
 def _block_imports() -> list[str]:
     """TUI and GUI blocks, both resolved dynamically by name."""
     out: list[str] = []
@@ -287,6 +296,9 @@ def _textual_submodules() -> list[str]:
 
 HIDDEN_IMPORTS = (
     _component_imports()
+    + _edcmdr_imports()
+    # EDLD's EDCMDR build key, present only during a release build (see the release workflow).
+    + (["core._edcmdr_build"] if (ROOT / "core" / "_edcmdr_build.py").exists() else [])
     + _block_imports()
     + _textual_submodules()
     + [
@@ -329,6 +341,7 @@ HIDDEN_IMPORTS = (
         "core.server.portmap",
         "core.server.protocol",
         "core.server.service",
+        "core.modifiers",
         "cryptography",
         "segno",
     ]

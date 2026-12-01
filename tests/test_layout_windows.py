@@ -13,114 +13,21 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from core.layout_model import (  # noqa: E402
-    ASSIGNMENT_VERSION,
-    BLOCK_CLASS,
-    BLOCK_DISPLAY,
-    CLASS_LABEL,
-    CLASS_WEIGHT,
-    DEFAULT_SLOTS,
-    SIZE_CLASSES,
-    default_assignment,
-    load_assignment,
-    normalize_assignment,
-    slot_class,
-    slot_ids,
-    summary,
-    tui_columns,
-)
-
-
-# ── The registry agrees with itself ───────────────────────────────────────────
-
-def test_every_window_has_a_class_and_a_display_name():
-    assert set(BLOCK_CLASS) == set(BLOCK_DISPLAY), (
-        f"class/display mismatch: {set(BLOCK_CLASS) ^ set(BLOCK_DISPLAY)}")
-
-
-@pytest.mark.parametrize("window,cls", sorted(BLOCK_CLASS.items()))
-def test_window_class_is_a_real_class(window, cls):
-    assert cls in SIZE_CLASSES
-    assert cls in CLASS_WEIGHT
-    assert cls in CLASS_LABEL
-
-
-def test_every_class_has_at_least_one_slot_and_one_window():
-    slot_classes = {slot_class(sid) for sid in slot_ids()}
-    for cls in SIZE_CLASSES:
-        assert cls in slot_classes, f"{cls} has no slot"
-        assert any(c == cls for c in BLOCK_CLASS.values()), f"{cls} has no window"
-
-
-# ── The grid is drawable ──────────────────────────────────────────────────────
-
-def test_every_column_sums_to_a_full_height():
-    """Rows have to line up across columns, so each must total 100%."""
-    for col, entries in tui_columns(default_assignment()).items():
-        total = sum(pct for _blk, pct in entries)
-        assert 99 <= total <= 101, f"column {col} sums to {total}"
-
-
-def test_default_assignment_fills_every_slot():
-    assignment = default_assignment()
-    for sid in slot_ids():
-        assert assignment.get(sid), f"slot {sid} is empty by default"
-
-
-def test_default_assignment_places_each_window_once():
-    placed = [b for b in default_assignment().values() if b]
-    assert len(placed) == len(set(placed)), "a window is placed twice"
-
-
-def test_default_slots_match_their_windows_classes():
-    for col, entries in DEFAULT_SLOTS.items():
-        for cls, window in entries:
-            if window is None:
-                continue
-            assert BLOCK_CLASS[window] == cls, (
-                f"{window} is {BLOCK_CLASS[window]} but sits in a {cls} slot "
-                f"in column {col}")
-
-
-def test_every_window_fits_somewhere():
-    """A window with no slot of its class can never be displayed."""
-    slot_classes = {slot_class(sid) for sid in slot_ids()}
-    for window, cls in BLOCK_CLASS.items():
-        assert cls in slot_classes, f"{window} ({cls}) has nowhere to go"
-
-
-# ── Preferences > Display offers only what fits ───────────────────────────────
-
-@pytest.mark.parametrize("row", summary(default_assignment()), ids=lambda r: r["slot"])
-def test_display_offers_only_windows_of_the_slots_class(row):
-    for window in row["eligible"]:
-        assert BLOCK_CLASS[window] == row["class"], (
-            f"{row['slot']} is {row['class']} but offers {window} "
-            f"({BLOCK_CLASS[window]})")
-
-
-def test_display_offers_the_currently_assigned_window():
-    """Otherwise the selector cannot show what is already there."""
-    for row in summary(default_assignment()):
-        assert row["block"] in row["eligible"]
+from core.window_names import BLOCK_DISPLAY  # noqa: E402
 
 
 # ── Both front ends know every window ─────────────────────────────────────────
 
-#: Windows that are not slots of the layout: the Helm panel runs along the
-#: Dashboard's foot (gui/blocks/helm.py, tui/blocks/helm.py).
-OUTSIDE_THE_LAYOUT = {"helm"}
+#: Windows drawn as a section's part without a window name of their own.
+def _tui_ids():
+    import tui.app as tui_app
+    from tui.theme import BLOCK_DOM_ID
+    return set(BLOCK_DOM_ID.values()) | set(tui_app._EXTRA_IDS)
 
 
 def test_tui_knows_every_window():
     from tui.theme import BLOCK_DOM_ID
-    import tui.app as tui_app
-
-    assert set(BLOCK_DOM_ID) - OUTSIDE_THE_LAYOUT == set(BLOCK_CLASS), (
-        f"TUI dom ids differ: {set(BLOCK_DOM_ID) ^ set(BLOCK_CLASS)}")
-    assert set(tui_app._BLOCK_CLASSES) == set(BLOCK_CLASS), (
-        f"TUI block classes differ: "
-        f"{set(tui_app._BLOCK_CLASSES) ^ set(BLOCK_CLASS)}")
+    assert set(BLOCK_DISPLAY) <= set(BLOCK_DOM_ID), set(BLOCK_DISPLAY) - set(BLOCK_DOM_ID)
 
 
 def test_gui_knows_every_window():
@@ -131,11 +38,8 @@ def test_gui_knows_every_window():
     QApplication.instance() or QApplication([])
 
     import gui.app as gui_app
-    assert set(gui_app.BLOCK_ID) - OUTSIDE_THE_LAYOUT == set(BLOCK_CLASS), (
-        f"GUI ids differ: {set(gui_app.BLOCK_ID) ^ set(BLOCK_CLASS)}")
-    assert set(gui_app._BLOCK_CLASSES) - OUTSIDE_THE_LAYOUT == set(BLOCK_CLASS), (
-        f"GUI block classes differ: "
-        f"{set(gui_app._BLOCK_CLASSES) ^ set(BLOCK_CLASS)}")
+    assert set(BLOCK_DISPLAY) <= set(gui_app.BLOCK_ID), set(BLOCK_DISPLAY) - set(gui_app.BLOCK_ID)
+    assert set(BLOCK_DISPLAY) <= set(gui_app._BLOCK_CLASSES)
 
 
 def test_front_ends_agree_on_dom_ids():
@@ -147,7 +51,7 @@ def test_front_ends_agree_on_dom_ids():
 
     from tui.theme import BLOCK_DOM_ID
     import gui.app as gui_app
-    for window in BLOCK_CLASS:
+    for window in BLOCK_DISPLAY:
         assert BLOCK_DOM_ID[window] == gui_app.BLOCK_ID[window], (
             f"{window}: TUI says {BLOCK_DOM_ID[window]}, "
             f"GUI says {gui_app.BLOCK_ID[window]}")
@@ -155,64 +59,12 @@ def test_front_ends_agree_on_dom_ids():
 
 def test_repaint_targets_all_exist():
     """A dispatch entry naming a dead id silently never repaints anything."""
-    from tui.theme import BLOCK_DOM_ID
     import tui.app as tui_app
 
-    known = set(BLOCK_DOM_ID.values())
+    known = _tui_ids()
     for event, targets in tui_app._MSG_DISPATCH.items():
         for target in targets:
             assert target in known, f"{event} repaints unknown {target}"
-
-
-# ── One-time migration ────────────────────────────────────────────────────────
-
-#: A real pre-v2 file, naming windows that have since been merged away.
-LEGACY = {
-    "version": 1,
-    "slots": {
-        "A1": "exploration", "A2": "exobiology", "A3": "navigation",
-        "B1": "commander", "B2": "crew_slf", "B3": "alerts", "B4": "session",
-        "C1": "ship_health", "C2": "cargo", "C3": "engineering",
-    },
-}
-
-
-def test_legacy_assignment_is_replaced_wholesale(tmp_path):
-    """Salvaging a pre-v2 file would leave a half-populated grid."""
-    path = tmp_path / "windows.json"
-    path.write_text(json.dumps(LEGACY), encoding="utf-8")
-    assert load_assignment(path) == default_assignment()
-
-
-def test_migration_rewrites_the_file_once(tmp_path):
-    path = tmp_path / "windows.json"
-    path.write_text(json.dumps(LEGACY), encoding="utf-8")
-    load_assignment(path)
-
-    written = json.loads(path.read_text(encoding="utf-8"))
-    assert written["version"] == ASSIGNMENT_VERSION
-    # Second load goes down the normal path and changes nothing.
-    assert load_assignment(path) == default_assignment()
-    assert json.loads(path.read_text(encoding="utf-8")) == written
-
-
-def test_a_current_assignment_is_left_alone(tmp_path):
-    path = tmp_path / "windows.json"
-    custom = dict(default_assignment())
-    custom["A1"], custom["A2"] = custom["A2"], custom["A1"]
-    path.write_text(json.dumps(
-        {"version": ASSIGNMENT_VERSION, "slots": custom}), encoding="utf-8")
-    assert load_assignment(path) == normalize_assignment(custom)
-
-
-def test_a_missing_file_falls_back_to_defaults(tmp_path):
-    assert load_assignment(tmp_path / "nope.json") == default_assignment()
-
-
-def test_unreadable_file_does_not_stop_the_dashboard_drawing(tmp_path):
-    path = tmp_path / "windows.json"
-    path.write_text("{ not json", encoding="utf-8")
-    assert load_assignment(path) == default_assignment()
 
 
 # ── Module naming ─────────────────────────────────────────────────────────────
@@ -1070,7 +922,7 @@ import core as core_mod
 
 
 @pytest.mark.parametrize("module,cls_name", [
-    ("tui.blocks.ship_info",  "ShipInfoBlock"),
+    ("tui.blocks.ship_info",  "ShipCargoBlock"),
     ("tui.blocks.navigation", "NavigationBlock"),
 ])
 def test_no_footer_control_is_laid_out_off_screen(module, cls_name):
@@ -1090,11 +942,11 @@ def test_no_footer_control_is_laid_out_off_screen(module, cls_name):
 
 def test_the_cargo_footer_draws_both_of_its_controls():
     """The specific regression: Set Target rendered, Gal."""
-    from tui.blocks.ship_info import ShipInfoBlock
+    from tui.blocks.ship_info import ShipCargoBlock
 
     lines, _ = _render_block(
-        ShipInfoBlock,
-        before_render=lambda app: app.query_one(ShipInfoBlock)._refresh_cargo())
+        ShipCargoBlock,
+        before_render=lambda app: app.query_one(ShipCargoBlock)._refresh_cargo())
     footer = [ln for ln in lines if ">> Set Target" in ln]
     assert footer, "the Cargo footer did not render at all"
     assert "Gal. Avg" in footer[0], (
@@ -1120,9 +972,8 @@ def test_every_plugin_refresh_sender_is_mapped():
 
 def test_plugin_map_targets_are_live_ids():
     import tui.app as tui_app
-    from tui.theme import BLOCK_DOM_ID
 
-    known = set(BLOCK_DOM_ID.values())
+    known = _tui_ids()
     dead = {k: v for k, v in tui_app._PLUGIN_TO_BLOCK.items()
             if not set(v if isinstance(v, tuple) else (v,)) <= known}
     assert not dead, f"plugin map points at dead ids: {dead}"
@@ -1134,7 +985,7 @@ def test_all_block_ids_is_derived_and_complete():
     from tui.theme import BLOCK_DOM_ID
 
     ids = tui_app.EdldTui._all_block_ids(None)
-    assert set(ids) == set(BLOCK_DOM_ID.values())
+    assert set(ids) == set(BLOCK_DOM_ID.values()) | set(tui_app._EXTRA_IDS)
     assert len(ids) == len(set(ids)), "duplicate ids would refresh twice"
 
 
@@ -1293,101 +1144,6 @@ def test_saved_session_start_is_the_clock_the_display_reads(tmp_path):
         core_state.save_session_state(tmp_path / "J.log", Session(), started)
         saved = json.loads((tmp_path / "session_state.json").read_text())
     assert saved["session_start_time"] == started.isoformat()
-
-
-# ── Both front ends open at the same proportions ──────────────────────────────
-
-def test_column_widths_are_defined_once():
-    from core.layout_model import COLUMN_WIDTH_PCT, COLUMNS
-
-    assert set(COLUMN_WIDTH_PCT) == set(COLUMNS)
-    assert sum(COLUMN_WIDTH_PCT.values()) == 100
-
-
-def test_tui_css_uses_the_shared_column_widths():
-    """They were hard-coded in the stylesheet, so the desktop window drifted."""
-    from core.layout_model import COLUMN_WIDTH_PCT
-    from tui.theme import build_css
-
-    css = build_css("default")
-    assert "__COL_" not in css, "a column width was left unsubstituted"
-    for dom, col in (("col-left", "A"), ("col-centre", "B"), ("col-right", "C")):
-        assert f"#{dom}" in css
-        line = next(l for l in css.splitlines() if f"#{dom}" in l)
-        assert f"{COLUMN_WIDTH_PCT[col]}%" in line, line
-
-
-def test_gui_columns_match_the_model_proportions():
-    """The desktop window used to let Qt size the columns from widget hints,
-    so it opened nothing like the terminal."""
-    pytest.importorskip("PySide6")
-    import os
-    import queue
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    from core.layout_model import COLUMN_WIDTH_PCT, load_assignment, tui_columns
-
-    class State:
-        in_preload = False
-
-        def __getattr__(self, name):
-            if name.startswith("_"):
-                raise AttributeError(name)
-            return None
-
-    class Cfg:
-        config: dict = {}
-
-        def save(self):
-            pass
-
-    class Core:
-        state = State()
-        cfg = Cfg()
-        gui_queue = queue.Queue()
-        journal_dir = "/tmp"
-        _plugins: dict = {}
-        session_providers: list = []
-        app_settings: dict = {}
-
-        def plugin_call(self, *a, **k):
-            return None
-
-        def register_session_provider(self, provider):
-            pass
-
-    QApplication.instance() or QApplication([])
-    from gui.app import BLOCK_ID, EdldWindow
-
-    window = EdldWindow(Core(), "EDLD", "test", "owner", "owner/repo")
-    window.resize(1920, 1013)
-    window.show()
-    QApplication.processEvents()
-    QApplication.processEvents()
-
-    cols = tui_columns(load_assignment())
-    widths = {}
-    for col in COLUMN_WIDTH_PCT:
-        first = cols[col][0][0]
-        widths[col] = window._blocks[BLOCK_ID[first]].parentWidget().width()
-
-    total = sum(widths.values())
-    for col, expected in COLUMN_WIDTH_PCT.items():
-        actual = widths[col] / total * 100
-        assert abs(actual - expected) <= 1, (
-            f"column {col}: {actual:.1f}% vs model {expected}%")
-
-
-def test_gui_layout_is_not_draggable():
-    """Splitters let a stray drag leave the dashboard permanently lopsided.
-    """
-    source = (ROOT / "gui" / "app.py").read_text(encoding="utf-8")
-    body = source[source.index("def _build_dashboard"):
-                  source.index("# ── Menus")]
-    assert "QSplitter" not in body.replace(
-        "This replaced a pair of nested QSplitters.", "")
 
 
 # ── SRV mining must not credit the ship twice ─────────────────────────────────

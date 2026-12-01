@@ -112,6 +112,7 @@ class PanelContext(NamedTuple):
     latitude:     Optional[float] = None
     longitude:    Optional[float] = None
     heading:      Optional[float] = None
+    altitude:     Optional[float] = None
     body_radius:  Optional[float] = None
     body_name:    str = ""
     system_name:  str = ""
@@ -128,6 +129,9 @@ class Panel:
     title:  str = ""
     rows:   list[tuple[str, str]] = field(default_factory=list)
     accent: str = ""          # optional color override for the title
+    #: A map under the rows (core/map_scene.py), drawn ``scene_px`` square.
+    scene:  Optional[dict] = None
+    scene_px: int = 0
 
     #: Set by the layout so height matches the configured body size.
     line_h: int = LINE_HEIGHT
@@ -135,10 +139,10 @@ class Panel:
     @property
     def height(self) -> int:
         lines = len(self.rows) + (1 if self.title else 0)
-        return lines * self.line_h
+        return lines * self.line_h + (self.scene_px + 4 if self.scene else 0)
 
     def is_empty(self) -> bool:
-        return not self.rows and not self.title
+        return not self.rows and not self.title and not self.scene
 
 
 @dataclass
@@ -341,6 +345,12 @@ def layout(placements: Iterable[PanelPlacement],
                     ]
                 _finish(el)
                 y += lh
+            if panel.scene and panel.scene_px:
+                size = int(panel.scene_px)
+                mx = {"left": x, "right": x - size}.get(align, x - size // 2)
+                _finish({"type": "map", "id": f"{panel.id}.map", "x": int(mx), "y": int(y),
+                         "size": size, "scene": panel.scene})
+                y += size + 4
             y += PANEL_GAP
 
     return elements, heights
@@ -384,6 +394,7 @@ def context_from(position, state=None) -> PanelContext:
         latitude    = position.latitude,
         longitude   = position.longitude,
         heading     = position.heading,
+        altitude    = getattr(position, "altitude", None),
         body_radius = position.radius_m,
         body_name   = position.body_name,
         on_foot     = bool(getattr(state, "on_foot", False)) if state else False,

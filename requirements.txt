@@ -29,6 +29,10 @@ miniaudio>=1.71
 cryptography>=42.0
 segno>=1.5
 #
+# ED Commanders (edcmdr.com): the shared EDCMDR publishing core, by release tag.
+# MIT.  Needs cryptography (above).  install.sh installs it from this line.
+edcmdr-core @ git+https://github.com/indevlin/EDCMDR-core@20261128
+#
 # ── UI frontends ─────────────────────────────────────────────────────────────
 #
 # Both are optional and independent: install whichever interfaces you want.
@@ -41,7 +45,7 @@ textual>=0.47.0
 # is declared rather than assumed.  13.3.3 is the floor Textual 0.47 requires.
 rich>=13.3.3
 #
-# PySide6 desktop window (EDCARS, the default, and --dashg).  Qt for Python, LGPL v3 — see
+# PySide6 desktop window (EDCARS).  Qt for Python, LGPL v3 — see
 # docs/LICENSING.md.  Comment this out if you only ever use the terminal
 # interfaces; it is by far the largest dependency.
 PySide6>=6.6.0

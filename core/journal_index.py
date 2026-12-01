@@ -187,14 +187,20 @@ class JournalIndex:
 
         Returns the number of events added.
         """
+        from core import startup
         with self._lock:
+            began = startup.elapsed()
             try:
-                return self._refresh()
+                added = self._refresh()
             except sqlite3.DatabaseError:
                 # Damaged under us (another program, a full disk): start over.
                 self.close()
                 self._remove_db()
-                return self._refresh()
+                added = self._refresh()
+            took = startup.elapsed() - began
+            if added and startup.counting():
+                startup.note_read("journal index: indexing new lines", took, added)
+            return added
 
     def _refresh(self) -> int:
         db = self._open()
@@ -389,13 +395,21 @@ class JournalIndex:
         ``names`` None is every event. ``newest_first`` walks backwards from
         the newest. ``files`` limits it to those journals.
         """
-        for name, raw in self.lines(names, newest_first=newest_first, files=files):
-            try:
-                ev = loads(raw)
-            except ValueError:
-                continue
-            if isinstance(ev, dict):
-                yield name, ev
+        from core import startup
+        who = startup.caller(__name__) if startup.counting() else ""
+        began, n = startup.elapsed(), 0
+        try:
+            for name, raw in self.lines(names, newest_first=newest_first, files=files):
+                try:
+                    ev = loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(ev, dict):
+                    n += 1
+                    yield name, ev
+        finally:
+            if who:
+                startup.note_read(who, startup.elapsed() - began, n)
 
     def last(self, names: Iterable[str], files: Iterable[str] | None = None
              ) -> tuple[str, dict] | None:

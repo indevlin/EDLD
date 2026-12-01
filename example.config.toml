@@ -147,6 +147,7 @@ CarrierJumpComplete  = 2   # Carrier arrived at its destination
 #
 [CAPI]
 Enabled = false
+SignInReminders = true   # a lasting notice before and after Frontier's sign-in runs out
 
 # ── Colonisation ─────────────────────────────────────────────────────────────
 # Local tracking of construction site requirements and delivery progress needs
@@ -157,22 +158,22 @@ Enabled = false
 ApiKey = ""
 
 # ── UI ───────────────────────────────────────────────────────────────────────
-# The EDLD dashboard.  Four interfaces over the same windows and data:
+# The EDLD interface.  Three over the same windows and data:
 #   edcars    desktop window, EDCARS layout (default; needs PySide6)
-#   gui       desktop window, Dashboard layout (needs PySide6)
-#   textual   terminal dashboard
+#   textual   terminal window, the same EDCARS layout
 #   terminal  plain scrolling output
-# (and headless, for running as a service).
+# (and headless, for running as a service).  "gui", the Dashboard layout
+# that was, now opens EDCARS.
 #
 [UI]
 Interface    = "edcars"        # what EDLD opens when started without a flag:
-                               # edcars | gui | textual | terminal | headless
+                               # edcars | textual | terminal | headless
                                # Starting an interface by its flag or shortcut
                                # sets this too, so a plain launch opens the one
                                # you used last (headless and -s alone excepted).
-                               # CLI: --edcars | --dashg or --gui |
-                               #      --dasht or --tui | --term or --text
-                               # (or --mode edcars|gui|textual|terminal|headless)
+                               # CLI: --edcars | --dasht or --tui |
+                               #      --term or --text
+                               # (or --mode edcars|textual|terminal|headless)
                                # Replaces the old Mode and Style keys.
 Theme        = "default"       # built-in: "elite-orange", "default",
                                #           "default-dark", "default-light",
@@ -192,10 +193,26 @@ Console      = "edcars"        # EDCARS, the console it is drawn as: "edcars",
                                # consoles) or "rogue" (a freighter's
                                # cockpit).  Each of the last three has a theme
                                # of the same name.  Used from the next start
-HelmPanel    = true            # the Dashboard layouts: the Helm panel (the
-                               # game's controls and EDLD's automation) along
-                               # the foot while [Automation] is on.  EDCARS
-                               # always has it, as a section.
+# The desktop window only (Options → Appearance); the terminal window
+# draws in the terminal's own font, and the overlay has its own [Overlay] type.
+FontFamily   = ""              # the text's face; "" for the system's
+FigureFamily = ""              # a fixed-width face for figures; "" for
+                               # DejaVu Sans Mono, Consolas, Menlo or Courier New
+FontSize     = 10              # points, 8-20; headings and tabs follow it.  A
+                               # console's own lettering (EDCARS's band, rail
+                               # and headings) keeps its size
+RowStripes   = true            # shade every other row, in the windows and the
+                               # tables
+ValuePlacement = "edge"        # where a row's value sits: "edge" (the window's
+                               # right edge) or "manual" (by the two below).
+                               # The terminal dashboard and EDAM ignore it
+ValueFromLeft  = ""            # manual: the values start this far from the
+                               # labels' left, left-aligned, or past the longest
+                               # label.  Pixels ("320") or a share of the
+                               # width ("25%", the % needed); "" for unset
+ValueFromRight = ""            # manual: the values end this far from the right
+                               # edge, right-aligned.  With both set they run
+                               # between the two
 # ==============================================================================
 # Data contributions (opt-in)
 # ==============================================================================
@@ -243,6 +260,16 @@ UploadCarrierEvents = false   # set true to include CarrierStatus / CarrierJumpR
 Enabled       = false
 ApiKey        = ""                 # from Inara Settings → API Key
 # Commander name is sourced from your journal — no CommanderName setting.
+
+# ── ED Commanders ────────────────────────────────────────────────────────────
+# Publishes the sections of your commander you choose to edcmdr.com, each on
+# its own delay.  Turn it on, choose what to share, verify with Frontier and
+# send your portrait in Options → ED Commanders, which writes the rest of this
+# section.  Keys and sharing are shared with the EDCMDR client; only one of the
+# two publishes at a time.  See docs/EDCMDR.md.
+
+[EDCMDR]
+Enabled       = false
 
 # ==============================================================================
 # Session Management  [SessionMgmt]      ⚠  SOLO MODE ONLY
@@ -300,6 +327,8 @@ BatchSize       = 200     # deposits per request; Sheets allows ~60 writes/minut
 AutoConfirm     = true    # driving onto a known deposit refreshes its date
 ConfirmMetres   = 25.0    # how close that has to be
 
+GroupRadius     = 1250.0  # one-stop groups: deposits within this of one point, 500-2500
+
 # ── Streamer Stats Overlay ────────────────────────────────────────────────────
 # Small always-on-top windows drawn over the game — the subset of the dashboard
 # worth putting on camera.  Off by default.
@@ -354,6 +383,8 @@ HideOnFoot     = false
 
 # Survey compass, when that panel is shown.
 MaxTargets     = 4              # nearest deposits listed in it, 1-9
+# Survey map, when that panel is shown.
+MapSize        = 240            # pixels square, 120-640
 
 # ── Overlay panels ────────────────────────────────────────────────────────────
 # Which panels appear, where, and what they show.  Easier to set in
@@ -578,7 +609,7 @@ Folder  = ""                   # blank: journal-backups in EDLD's data folder
 # ==============================================================================
 # [EDSMGaps] — filling gaps in the EDSM flight log
 # ==============================================================================
-# Options → EDSM Log → Find and fill gaps compares your journals' jumps with
+# Options → Services → Find and fill gaps compares your journals' jumps with
 # EDSM's flight log over this many days and sends EDSM the ones it lacks.
 [EDSMGaps]
 Days = 30

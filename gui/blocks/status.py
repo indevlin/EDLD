@@ -28,25 +28,7 @@ _MAX_ROWS = 5
 class StatusBlock(GuiBlock):
     BLOCK_TITLE = "CREW / ALERTS"
 
-    def __init__(self, core, theme: str = "default", parent=None,
-                 crew_only: bool = False) -> None:
-        #: EDCARS gives alerts a section and the radio a strip of their own, so
-        #: there this block is the crew readout alone: no tabs, no alert rows,
-        #: no radio. Otherwise it is unchanged.
-        self._crew_only = bool(crew_only)
-        super().__init__(core, theme=theme, parent=parent)
-
     def _build_body(self, outer) -> None:
-        if self._crew_only:
-            self._rows = []
-            self._alert_watch = None
-            crew_page = QWidget()
-            layout = QVBoxLayout(crew_page)
-            layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(0)
-            self._build_crew(layout)
-            outer.addWidget(crew_page, 1)
-            return
         self._tabs = QTabWidget()
         self._tabs.setDocumentMode(True)
 
@@ -94,8 +76,6 @@ class StatusBlock(GuiBlock):
         for w in (self._kv_slf, self._kv_hired, self._kv_active, self._kv_paid):
             layout.addWidget(w)
         layout.addStretch(1)
-        if getattr(self, "_crew_only", False):
-            return
 
         # The two halves share a window, so they need a visible seam.
         # Without one, an alert reads as another crew row.
@@ -111,8 +91,7 @@ class StatusBlock(GuiBlock):
 
     def refresh_data(self) -> None:
         self._refresh_crew()
-        if not self._crew_only:
-            self._refresh_alerts()
+        self._refresh_alerts()
 
     def _refresh_crew(self) -> None:
         # The pane's lines are core/windows/crew.py, filled the same way in

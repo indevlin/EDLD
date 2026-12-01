@@ -9,8 +9,7 @@ git clone https://github.com/indevlin/EDLD.git
 cd EDLD
 pip install -r requirements.txt
 python edld.py            # EDCARS, the desktop window (default)
-python edld.py --dashg    # desktop window, Dashboard layout (or --gui)
-python edld.py --dasht    # terminal dashboard (or --tui)
+python edld.py --dasht    # EDCARS in a terminal (or --tui)
 python edld.py --term     # scrolling event log (or --text)
 ```
 
@@ -19,10 +18,9 @@ per-commander data, so you can switch freely between them.
 
 ### Optional dependencies
 
-- **PySide6** is needed only for the desktop window — EDCARS, the default, and
-  `--dashg`. Without it the terminal modes work normally, a plain launch opens
-  the terminal dashboard and says why, and `--edcars` or `--dashg` exits with an
-  explanatory message.
+- **PySide6** is needed only for the desktop window, the default. Without it
+  the terminal modes work normally, a plain launch opens the terminal window
+  and says why, and `--edcars` exits with an explanatory message.
 - **Textual** is needed only for `--dasht`. Without it `--term` still works.
 - **cryptography** and **segno** are needed only for server mode (`-s`, the
   EDAM mobile app; see [SERVER.md](SERVER.md)). Without cryptography the
@@ -175,6 +173,15 @@ rebuilt for this version, then builds and smoke-tests
 EDLD for Linux, Windows and macOS and EDLD-server for Linux and Windows, signs
 the checksum manifest, and publishes a release with notes taken from
 `CHANGELOG.md`.
+
+ED Commanders accepts pushes only from builds signed with a key it lists.
+The workflow writes the repository secret `EDCMDR_BUILD_KEY` to
+`core/_edcmdr_build.py` (git-ignored) for the build and deletes it afterwards; without the secret the build succeeds with a warning,
+and its ED Commanders pushes are refused. EDLD's key is its own, not the EDCMDR
+client's: generate it with `php bin/keygen.php build edld-YYYYMM` in the EDCMDR
+server repository, put the private line in the secret, and add the public line
+to `build_keys` in the server's `config.php`. For a local build or a source run,
+EDLD reads `$EDCMDR_BUILD_KEY` or `~/.config/edcmdr/build.key`.
 
 A version with a suffix — `20261101-rc1` — is published as a prerelease. To
 build everything without publishing, run the workflow manually from the Actions

@@ -66,8 +66,8 @@ class AboutDialog(QDialog):
             "EDLD reads the journal files the game writes to your local "
             "filesystem and presents commander, ship, exploration, "
             "exobiology, trade, mission, colonization and PowerPlay state as "
-            "it happens. It runs as a terminal dashboard, a scrolling "
-            "terminal log, or this desktop window."
+            "it happens. It runs as this desktop window, the same layout in a "
+            "terminal, or a scrolling terminal log."
         )
         blurb.setWordWrap(True)
         lay.addWidget(blurb)

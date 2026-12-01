@@ -4,6 +4,8 @@
     cargo              Set Target · Gal. Avg
     commander.info     Set Home System (row: Home System)
     colonisation.colonisation  clear:<market id> (row: Stop tracking)
+    surface.surface    the surface survey's own (surface_actions, surface_action)
+    role.view          what the Role slot shows, and the ship's role (components/roles.py)
 
 Set Target and Set Home take a search: the first press sends the text and
 gets back what matched, the second sends the one chosen.
@@ -35,6 +37,11 @@ def actions(core, panel_id: str) -> list[dict]:
             and plugins.get("commander") is not None:
         return [{"id": "home", "label": "Set Home System", "input": "System or station name…",
                  "row": True}]
+    if panel_id == "surface.surface" and plugins.get("surface_mining") is not None:
+        fn = getattr(plugins["surface_mining"], "surface_actions", None)
+        return list(fn()) if fn is not None else []
+    if panel_id == "role.view" and plugins.get("roles") is not None:
+        return list(plugins["roles"].role_actions())
     if panel_id == "colonisation.colonisation" and plugins.get("colonisation") is not None:
         return [{"id": f"clear:{site.get('market_id')}",
                  "label": f"Clear {site.get('station') or site.get('system') or 'site'}",
@@ -52,6 +59,10 @@ def footer(core, panel_id: str) -> str:
     if panel_id == "cargo":
         tgt = getattr(s, "cargo_target_market_name", "") or ""
         return f"→ {tgt}" if tgt else "No target set"
+    if panel_id == "surface.surface":
+        plugin = (getattr(core, "_plugins", None) or {}).get("surface_mining")
+        fn = getattr(plugin, "surface_footer", None)
+        return fn() if fn is not None else ""
     return ""
 
 
@@ -62,6 +73,12 @@ def run(core, panel_id: str, action_id: str, *, device: str = "",
     if not any(a["id"] == action_id for a in actions(core, panel_id)):
         return {"ok": False, "message": "Not available."}
     plugins = core._plugins
+    if panel_id == "surface.surface":
+        msg = plugins["surface_mining"].surface_action(action_id)
+        return {"ok": not str(msg).startswith(("no ", "could not")), "message": msg}
+    if panel_id == "role.view":
+        msg = plugins["roles"].role_action(action_id)
+        return {"ok": not str(msg).startswith("no "), "message": msg}
     if panel_id == "colonisation.colonisation" and action_id.startswith("clear:"):
         ok = plugins["colonisation"].clear_site(int(action_id.split(":", 1)[1]))
         return {"ok": ok, "message": "Site cleared." if ok else "Not tracked."}

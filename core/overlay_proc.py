@@ -276,7 +276,9 @@ def _build(app, cfg: dict, window: str = "top"):
                 return
             scale = float(cfg.get("Scale", 1.0) or 1.0)
             pad = int(cfg.get("PadY", 8))
-            needed = int(max(float(e.get("y", 0)) for e in elements) * scale)
+            needed = int(max(float(e.get("y", 0)) + (float(e.get("size", 0))
+                                                      if e.get("type") == "map" else 0)
+                             for e in elements) * scale)
             # One line of headroom below the last baseline, plus the padding
             # that was applied above the first.
             needed += int(LINE_HEIGHT_HINT * scale) + pad
@@ -308,6 +310,8 @@ def _build(app, cfg: dict, window: str = "top"):
                         self._text(p, el, scale)
                     elif kind == "tape":
                         self._tape(p, el, scale)
+                    elif kind == "map":
+                        self._map(p, el, scale)
                 except Exception as exc:
                     # One malformed element must not take the frame with it.
                     _emit({"event": "error",
@@ -429,6 +433,22 @@ def _build(app, cfg: dict, window: str = "top"):
                 p.setBrush(fill)
                 p.drawRoundedRect(rect, 4.0 * scale, 4.0 * scale)
             p.setBrush(Qt.NoBrush)
+
+        def _map(self, p, el: dict, scale: float) -> None:
+            from gui.map_paint import paint_scene
+            size = float(el.get("size", 200)) * scale
+            ink = dict(el.get("ink") or {})
+            ink.setdefault("bg", "#05070a")
+            ink.setdefault("cover", "#24425f")
+            ink.setdefault("gridline", "#2a3340")
+            ink.setdefault("fg", "#e6ecf6")
+            ink.setdefault("dim", "#9aa4b2")
+            ink.setdefault("accent", str(cfg.get("TitleColour", "#7aa2d2")))
+            ink.setdefault("good", "#7ee787")
+            ink.setdefault("warn", "#e3b341")
+            ink.setdefault("crit", "#f85149")
+            paint_scene(p, QRectF(float(el["x"]) * scale, float(el["y"]) * scale, size, size),
+                        el.get("scene") or {}, ink, alpha=self._alpha)
 
         def _tape(self, p, el: dict, scale: float) -> None:
             from core.overlay import tape_positions
@@ -555,7 +575,10 @@ def _reader(widget, app, bridge) -> None:
     # internal read-ahead buffer: on a pipe it will not yield a line until
     # several kilobytes have accumulated or the writer closes.
     while True:
-        line = sys.stdin.readline()
+        try:
+            line = sys.stdin.readline()
+        except (AttributeError, OSError, ValueError):   # no stdin to read
+            break
         if not line:
             break
         line = line.strip()

@@ -127,12 +127,11 @@ section "Installing pip packages"
 # on "already satisfied" — which some pip versions treat as success
 # but external-package guards can still block.
 #
-# Textual drives the terminal dashboard (--dasht). PySide6 drives the desktop
-# window — EDCARS, the default interface, and the Dashboard layout (--dashg) — and
-# is by far the largest download here, so it is offered rather than assumed: a
+# Textual drives the terminal window (--dasht). PySide6 drives the desktop
+# window — EDCARS, the default interface — and is by far the largest download here, so it is offered rather than assumed: a
 # headless box or a remote-SSH setup has no use for it, and the terminal
 # interfaces work perfectly without it. Without it a plain ./edld.py opens the
-# terminal dashboard instead of EDCARS, and says so.
+# terminal window instead of the desktop one, and says so.
 PIP_PACKAGES=(
     "textual>=0.47.0:textual"
     "miniaudio>=1.71:miniaudio"
@@ -140,16 +139,16 @@ PIP_PACKAGES=(
 
 INSTALL_GUI="no"
 if $PYTHON -c "import PySide6" &>/dev/null 2>&1; then
-    ok "PySide6 already installed — desktop window (EDCARS, --dashg) available"
+    ok "PySide6 already installed — desktop window (EDCARS) available"
 elif [ "${EDLD_INSTALL_GUI:-}" = "yes" ]; then
     INSTALL_GUI="yes"
 elif [ "${EDLD_INSTALL_GUI:-}" = "no" ]; then
     info "Skipping PySide6 (EDLD_INSTALL_GUI=no) — terminal interfaces only"
 elif [ -t 0 ]; then
     echo
-    echo -e "  ${WHT}Desktop window (EDCARS, the default, and --dashg)${NC}"
-    echo    "  Adds the PySide6 desktop window alongside the terminal dashboard."
-    echo    "  Without it, EDLD opens the terminal dashboard by default instead."
+    echo -e "  ${WHT}Desktop window (EDCARS, the default)${NC}"
+    echo    "  Adds the PySide6 desktop window alongside the terminal window."
+    echo    "  Without it, EDLD opens the terminal window by default instead."
     echo    "  This is a large download (~100 MB) and is not needed if you only"
     echo    "  ever use the terminal interfaces."
     read -r -p "  Install PySide6 for the desktop interface? [y/N] " _reply
@@ -182,6 +181,25 @@ for PKG in "${PIP_PACKAGES[@]}"; do
         warn "Run manually: pip install ${PKG_NAME} --break-system-packages"
     fi
 done
+
+# EDCMDR-core, for ED Commanders: a git URL, so not in PIP_PACKAGES (whose
+# entries split on the first colon). The pin is requirements.txt's.
+EDCMDR_CORE_SPEC="$(grep -E '^edcmdr-core' "$REPO_DIR/requirements.txt" | head -1)"
+if [ -n "$EDCMDR_CORE_SPEC" ]; then
+    if $PYTHON -c "import edcmdr_core" &>/dev/null 2>&1; then
+        ok "edcmdr-core already installed"
+    else
+        info "Installing edcmdr-core..."
+        if $PYTHON -m pip install "$EDCMDR_CORE_SPEC" --quiet 2>/dev/null; then
+            ok "edcmdr-core installed"
+        elif $PYTHON -m pip install "$EDCMDR_CORE_SPEC" --break-system-packages --quiet 2>/dev/null; then
+            ok "edcmdr-core installed (--break-system-packages)"
+        else
+            warn "Could not install edcmdr-core automatically (ED Commanders stays off without it)."
+            warn "Run manually: pip install '${EDCMDR_CORE_SPEC}' --break-system-packages"
+        fi
+    fi
+fi
 
 # ── Config setup ──────────────────────────────────────────────────────────────
 section "Configuration"
@@ -239,10 +257,7 @@ echo
 echo -e "  ${WHT}EDCARS, the desktop window (default):${NC}"
 echo -e "    ./edld.py            ${CYN}# or --edcars${NC}"
 echo
-echo -e "  ${WHT}Desktop window, Dashboard layout:${NC}"
-echo -e "    ./edld.py --dashg    ${CYN}# or --gui${NC}"
-echo
-echo -e "  ${WHT}Terminal dashboard:${NC}"
+echo -e "  ${WHT}EDCARS in a terminal:${NC}"
 echo -e "    ./edld.py --dasht    ${CYN}# or --tui${NC}"
 echo
 echo -e "  ${WHT}Plain terminal output:${NC}"

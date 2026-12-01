@@ -55,7 +55,10 @@ apart in Options:
 | `income` | Credits, and the session's earnings with its rate |
 | `powerplay` | Your power and your rank — nothing at all if you are unpledged |
 | `cargo` | How full the hold is; both holds when you are in an SRV |
-| `survey_compass` | Distance and bearing to the nearest deposits recorded on this body, leaving out any marked depleted |
+| `survey_compass` | On foot with the SRV parked, the way back to it first; then the guide target, if one is set, with its distance and which way to turn; then distance and bearing to the nearest deposits recorded on this body, leaving out any marked depleted. Shown from orbital cruise down, in the ship, the SRV and on foot |
+| `survey_map` | The Surface map, as the Surface panel's mode draws it. In the SRV, on foot while the SRV is parked, and in the ship below 2 km over ground already mapped. `MapSize` sets its size |
+| `sample_guide` | While sampling a species: samples taken, and how far you are from the nearest one taken against its genus's clonal distance |
+| `rig_guide` | In the SRV: the lap being driven round a deposit, the next planned rig with its distance and turn, and how far you are from the nearest rig already down |
 | `combat`, `exploration`, `exobiology`, `mining`, `trade`, `missions_session`, `odyssey` | That activity's figures |
 
 ### HUD
@@ -86,7 +89,7 @@ a single stacked column. Every zone takes positions 1–9.
 
 **On** draws the panel whenever it has anything to draw. **Off** never draws it.
 **Auto** lets the panel's own component decide — the survey compass appears
-only when you are in an SRV near a recorded deposit, PowerPlay only when you are
+only when you are over a body with a recorded deposit or a guide target, PowerPlay only when you are
 pledged, cargo only when there is a hold.
 
 `On` still needs content: it means *always show this*, not *invent something*.
@@ -188,7 +191,7 @@ off by default:
 
 ## Settings
 
-All of these but `MaxTargets` are on the **Overlay** tab in Options, in both
+All of these but `MaxTargets` and `MapSize` are on the **Overlay** tab in Options, in both
 interfaces, and all take effect without a restart, whether changed there or in `config.toml`.
 
 <div align="center">
@@ -197,8 +200,8 @@ interfaces, and all take effect without a restart, whether changed there or in `
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-overlay.png" alt="Options → Overlay, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-overlay.png" alt="Options → Overlay, terminal window" width="760"/></p>
 </details>
 
 ### `[Overlay]` — the windows and how they draw
@@ -222,6 +225,7 @@ interfaces, and all take effect without a restart, whether changed there or in `
 | `Outline`, `BackingPanel`, `SolidText`, `ContrastFloor`, `EmphasiseValues` | `false` | The [visibility tweaks](#visibility-tweaks) |
 | `HideInCombat`, `HideDocked`, `HideOnFoot` | `false` | [Auto-hide](#auto-hide) |
 | `MaxTargets` | `4` | How many of the nearest deposits the `survey_compass` panel lists, 1–9. Not in Options |
+| `MapSize` | `240` | The `survey_map` panel's size in pixels, square, 120–640. Not in Options |
 
 ### `[OverlayPanels]` — what goes where
 

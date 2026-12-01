@@ -126,9 +126,11 @@ def test_a_depletion_date_touches_nothing_but_the_log(db):
     assert row["depleted_on"].startswith("2026-09-14")
 
 
-def test_refill_is_unknown_until_it_is_measured():
-    assert mining_db.REPLENISH_DAYS is None
-    assert replenishes_on("2026-09-14") == ""
+def test_a_site_is_taken_as_refilled_forty_days_on():
+    assert mining_db.REPLENISH_DAYS == 40
+    assert replenishes_on("2026-09-14") == "2026-10-24"
+    assert mining_db.is_depleted("2026-09-14", today="2026-10-23") is True
+    assert mining_db.is_depleted("2026-09-14", today="2026-10-24") is False
 
 
 def test_a_known_refill_period_turns_every_date_into_a_refresh(monkeypatch):

@@ -4,7 +4,7 @@
   Center : Commander  |  Crew/SLF  |  Alerts  |  Exploration
   Right  : Navigation  |  Colonization  |  Exobiology
 
-(the defaults — any of it reassignable from Preferences → Display.)
+(the defaults — any of it reassignable from Options → Interface.)
 
 Hotkeys match the TUI where the platform allows it:
 
@@ -26,7 +26,6 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
-    QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -34,13 +33,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.layout_model import (
-    COLUMN_WIDTH_PCT, COLUMNS, load_assignment, tui_columns,
-)
 from core.palette import rgb
 from gui.about import AboutDialog
 from gui.preferences import PreferencesDialog
 from gui.sell_dialog import SellDialog
+from gui import theme as _typography
 from gui.theme import stylesheet
 
 from gui.blocks.career       import CareerBlock
@@ -50,6 +47,8 @@ from gui.blocks.navigation   import NavigationBlock
 from gui.blocks.ship_info    import ShipInfoBlock
 from gui.blocks.objectives   import ObjectivesBlock
 from gui.blocks.mining       import MiningBlock
+from gui.blocks.surface      import SurfaceBlock
+from gui.blocks.trade        import TradeBlock
 from gui.blocks.engineering  import EngineeringBlock
 from gui.blocks.status       import StatusBlock
 from gui.blocks.helm         import HelmBlock
@@ -65,21 +64,21 @@ if TYPE_CHECKING:
 _MSG_DISPATCH: dict[str, list[str]] = {
     "career_update":      ["block-career"],
     # Session counter / reset events repaint the Session window.
-    "stats_update":       ["block-career"],
+    "stats_update":       ["block-career", "block-trade"],
     # Generic state changes — keep Career's wealth rows and the Session
     # window live, plus Navigation's Carrier tab readout.
     "state_update":       ["block-career", "block-career", "block-nav"],
     # Colonization now renders in the Cargo window's second tab.
-    "colonisation_update": ["block-objectives"],
-    "crew_update":        ["block-status"],
-    "slf_update":         ["block-status"],
+    "colonisation_update": ["block-objectives", "block-trade"],
+    "crew_update":        ["block-status", "block-commander"],
+    "slf_update":         ["block-status", "block-commander"],
     "vessel_update":      ["block-commander", "block-ship", "block-nav",
                            "block-engineering", "block-helm"],
     "ship_health_update": ["block-ship", "block-engineering"],
     "location_update":    ["block-commander", "block-nav"],
     # Missions render in the Session window's Missions tab.
     "mission_update":     ["block-objectives"],
-    "cargo_update":       ["block-ship", "block-nav"],
+    "cargo_update":       ["block-ship", "block-nav", "block-trade"],
     # Assets folded into the Commander window's tabs.
     "assets_update":      ["block-commander", "block-engineering"],
     "exploration_update": ["block-exploration", "block-career"],
@@ -92,11 +91,13 @@ _MSG_DISPATCH: dict[str, list[str]] = {
     "pp_update":          ["block-career", "block-career", "block-commander"],
     "cmdr_update":        ["block-commander", "block-nav"],
     "capi_updated":       ["block-commander", "block-status",
-                           "block-ship", "block-nav"],
+                           "block-ship", "block-nav", "block-trade"],
     # A Helm button pressed, or its outcome back (components/automation.py).
     "helm_update":        ["block-helm"],
     # update_notice has no block target — handled directly in _poll_queue
 }
+
+from core.edcars import ROLE_SECTION as _ROLE_SECTION  # noqa: E402
 
 _PLUGIN_TO_BLOCK: dict[str, str] = {
     "career":        "block-career",
@@ -106,6 +107,9 @@ _PLUGIN_TO_BLOCK: dict[str, str] = {
     "ship_info":     "block-ship",
     "objectives":    "block-objectives",
     "surface_mining": "block-mining",
+    "surface_live":  "block-surface",
+    "trade":         "block-trade",
+    "roles":         "block-role",
     "ring_hotspots": "block-mining",
     "status":        "block-status",
     "automation":    "block-helm",
@@ -120,6 +124,8 @@ _BLOCK_CLASSES = {
     "ship_info":    ShipInfoBlock,
     "objectives":   ObjectivesBlock,
     "mining":       MiningBlock,
+    "surface":      SurfaceBlock,
+    "trade":        TradeBlock,
     "engineering":  EngineeringBlock,
     "status":       StatusBlock,
     "exploration":  ExplorationBlock,
@@ -135,6 +141,8 @@ BLOCK_ID = {
     "ship_info":     "block-ship",
     "objectives":    "block-objectives",
     "mining":        "block-mining",
+    "surface":       "block-surface",
+    "trade":         "block-trade",
     "engineering":   "block-engineering",
     "status":        "block-status",
     "exploration":  "block-exploration",
@@ -147,7 +155,7 @@ _POLL_MS = 250
 
 
 class EdldWindow(QMainWindow):
-    """The EDLD desktop dashboard."""
+    """The EDLD desktop window."""
 
     def __init__(self, core: "CoreAPI", program: str, version: str,
                  author: str, github_repo: str,
@@ -166,6 +174,10 @@ class EdldWindow(QMainWindow):
 
         self._base_title = f"{program}  v{version}"
         self.setWindowTitle(self._base_title)
+        # The text and row settings, before anything is built with them.
+        _typography.configure(self._ui_cfg())
+        _typography.apply_app_font()
+        self._type_sig = _typography.signature(self._ui_cfg())
         self.setStyleSheet(stylesheet(theme))
         self.resize(1600, 950)
 
@@ -182,25 +194,19 @@ class EdldWindow(QMainWindow):
         self._notice.setOpenExternalLinks(True)
         outer.addWidget(self._notice)
 
-        # Style: the Dashboard's three columns, or EDCARS's rail and sections
-        # (gui/edcars.py). Both register the same block ids, so everything
-        # below — dispatch, refresh, actions — is the same for either.
+        # EDCARS's rail and sections (gui/edcars.py).
         from core import edcars as _edcars
-        self._style = _edcars.style_for_mode(getattr(core, "ui_mode", ""))
-        self._edcars = None
-        if self._style == _edcars.EDCARS_ID:
-            from gui.edcars import EdcarsShell
-            ui_cfg = getattr(getattr(core, "cfg", None), "ui_cfg", None) or {}
-            self._edcars = EdcarsShell(core, theme, _BLOCK_CLASSES, BLOCK_ID,
-                                       on_clear_alerts=self.action_clear_alerts,
-                                       console=_edcars.console_of(ui_cfg),
-                                       on_options=self.action_options)
-            # Dialogs opened from here — message boxes too — wear the console.
-            self.setStyleSheet(self._sheet(theme))
-            self._blocks = self._edcars.blocks
-            self._content = self._edcars
-        else:
-            self._content = self._build_dashboard()
+        from gui.edcars import EdcarsShell
+        self._style = _edcars.EDCARS_ID
+        ui_cfg = getattr(getattr(core, "cfg", None), "ui_cfg", None) or {}
+        self._edcars = EdcarsShell(core, theme, _BLOCK_CLASSES, BLOCK_ID,
+                                   on_clear_alerts=self.action_clear_alerts,
+                                   console=_edcars.console_of(ui_cfg),
+                                   on_options=self.action_options)
+        # Dialogs opened from here — message boxes too — wear the console.
+        self.setStyleSheet(self._sheet(theme))
+        self._blocks = self._edcars.blocks
+        self._content = self._edcars
         outer.addWidget(self._content, 1)
 
         self.setCentralWidget(central)
@@ -251,46 +257,6 @@ class EdldWindow(QMainWindow):
         self._content.setGraphicsEffect(None)
         self._restoring_effect = None
         self.statusBar().showMessage("Monitoring journal…")
-
-    # ── Layout ────────────────────────────────────────────────────────────────
-
-    def _build_dashboard(self) -> QWidget:
-        """Build the three columns from the shared layout model."""
-        cols = tui_columns(load_assignment())
-
-        outer = QWidget()
-        outer_layout = QHBoxLayout(outer)
-        outer_layout.setContentsMargins(0, 0, 0, 0)
-        outer_layout.setSpacing(3)
-
-        for col in COLUMNS:
-            column = QWidget()
-            column_layout = QVBoxLayout(column)
-            column_layout.setContentsMargins(0, 0, 0, 0)
-            column_layout.setSpacing(3)
-
-            for block_name, pct in cols[col]:
-                cls = _BLOCK_CLASSES.get(block_name)
-                if cls is None:
-                    continue
-                block = cls(self._core, theme=self._theme)
-                self._blocks[BLOCK_ID[block_name]] = block
-                column_layout.addWidget(block, max(1, int(pct)) * 100)
-
-            outer_layout.addWidget(column, COLUMN_WIDTH_PCT.get(col, 33) * 100)
-
-        # The Helm panel along the foot, the whole width: one low strip of
-        # buttons, shown while automation is on (gui/blocks/helm.py).
-        page = QWidget()
-        page_layout = QVBoxLayout(page)
-        page_layout.setContentsMargins(0, 0, 0, 0)
-        page_layout.setSpacing(3)
-        page_layout.addWidget(outer, 1)
-        helm = HelmBlock(self._core, theme=self._theme, compact=True)
-        helm.setVisible(helm.shown())
-        self._blocks[BLOCK_ID["helm"]] = helm
-        page_layout.addWidget(helm, 0)
-        return page
 
     # ── Menus ─────────────────────────────────────────────────────────────────
 
@@ -350,6 +316,16 @@ class EdldWindow(QMainWindow):
         self._ksw_toggle.setEnabled(has_ksw)
         self._ksw_kill.setEnabled(has_ksw)
 
+        # Squad Goals: only for a commander signed in to Frontier and in a
+        # squadron (core/windows/squad.access); checked as the window polls.
+        self._squad_menu = bar.addMenu("S&quad Goals")
+        squad_act = QAction("&Squad Goals (beta)…", self)
+        squad_act.setShortcut(QKeySequence("Ctrl+U"))
+        squad_act.triggered.connect(self.action_squad_goals)
+        self._squad_menu.addAction(squad_act)
+        self._squad_menu.menuAction().setVisible(False)
+        self._squad_checked = 0.0
+
         view_menu = bar.addMenu("&View")
         full = QAction("&Full Screen", self)
         full.setShortcut(QKeySequence("F11"))
@@ -381,6 +357,11 @@ class EdldWindow(QMainWindow):
     # ── Queue polling ─────────────────────────────────────────────────────────
 
     def _poll_queue(self) -> None:
+        # config.toml edited by hand: its text and row settings, now.
+        if _typography.signature(self._ui_cfg()) != self._type_sig:
+            self.apply_text_and_rows()
+        self._check_fit()
+        self._check_squad()
         dirty: set[str] = set()
         try:
             while True:
@@ -395,6 +376,8 @@ class EdldWindow(QMainWindow):
                             dirty.update(self._blocks)
                     elif msg_type == "update_notice":
                         self._on_update_notice(payload)
+                    elif msg_type == "panel_switch":
+                        self._on_panel_switch(payload)
                     elif msg_type == "ksw_status":
                         self._on_ksw_status(payload)
                     else:
@@ -411,8 +394,23 @@ class EdldWindow(QMainWindow):
             self._refresh_block(bid)
         if self._edcars is not None and dirty:
             self._edcars.refresh_header()
+            self._edcars.refresh_role()
             if "block-status" in dirty:
                 self._edcars.note_alerts()
+
+    def _on_panel_switch(self, payload) -> None:
+        """("srv-out", "role"): an SRV deployed or the commander stepped out
+        with Surface asked for — show the Role slot, which shows Surface then.
+        ("srv-in", panel): back aboard the ship — hand back to ``panel``, but
+        only from the Role slot: anywhere else was the commander's own
+        choice."""
+        if self._edcars is None or not isinstance(payload, tuple) or len(payload) != 2:
+            return
+        kind, sid = payload
+        if kind == "srv-out":
+            self._edcars.show_section(sid)
+        elif kind == "srv-in" and self._edcars.current_section() == _ROLE_SECTION:
+            self._edcars.show_section(sid)
 
     def _on_update_notice(self, payload) -> None:
         """Show a version-available notice in the bar below the menu."""
@@ -535,6 +533,75 @@ class EdldWindow(QMainWindow):
         dlg.exec()
         # Automation turned on or off, or the Helm panel: shown or hidden now.
         self._refresh_block("block-helm")
+        self.apply_text_and_rows()
+
+    #: The alert's key, and how many polls in a row must agree before it
+    #: is raised or dropped: a window mid-layout is not out of bounds.
+    FIT_NOTICE = "value-fit"
+    FIT_POLLS = 4
+
+    def _check_fit(self) -> None:
+        """Say in Alerts when the value offsets are being corrected in a
+        window on screen, and stop saying so when they no longer are."""
+        from gui.block_base import fit_report
+        report = fit_report()
+        out = bool(report and report["corrected"])
+        if out == getattr(self, "_fit_out", False):
+            self._fit_seen = 0
+            return
+        self._fit_seen = getattr(self, "_fit_seen", 0) + 1
+        if self._fit_seen < self.FIT_POLLS:
+            return
+        self._fit_out, self._fit_seen = out, 0
+        if out:
+            self._core.plugin_call(
+                "alerts", "push_notice", self.FIT_NOTICE, "⚠",
+                "Value offsets out of bounds; corrected. Safe values: "
+                "Options › Appearance")
+        else:
+            self._core.plugin_call("alerts", "drop_notice", self.FIT_NOTICE)
+
+    def _ui_cfg(self) -> dict:
+        return getattr(getattr(self._core, "cfg", None), "ui_cfg", None) or {}
+
+    def apply_text_and_rows(self) -> None:
+        """The [UI] face, size and row settings, as now saved, on every window
+        open."""
+        from gui.block_base import rearrange
+        self._type_sig = _typography.signature(self._ui_cfg())
+        _typography.configure(self._ui_cfg())
+        _typography.apply_app_font()
+        self.setStyleSheet(self._sheet(self._theme))
+        sell = getattr(self, "_sell_dialog", None)
+        if sell is not None:
+            from gui.edcars import dialog_qss
+            sell.setStyleSheet(stylesheet(self._theme) + dialog_qss(self._theme))
+        for top in QApplication.topLevelWidgets():
+            rearrange(top)
+
+    def _check_squad(self) -> None:
+        """Show the Squad Goals menu only while it applies; at most every two seconds."""
+        import time as _t
+        if _t.monotonic() - self._squad_checked < 2:
+            return
+        self._squad_checked = _t.monotonic()
+        from core.windows import squad
+        show = bool(squad.access(self._core).get("show"))
+        self._squad_menu.menuAction().setVisible(show)
+        edcars = getattr(self, "_edcars", None)
+        if edcars is not None:
+            from core import edcars as H
+            edcars.set_shown(H.SQUAD_SECTION, show)
+
+    def action_squad_goals(self) -> None:
+        """The Squad Goals section, while it applies."""
+        from core.windows import squad
+        if not squad.access(self._core).get("show"):
+            return
+        from core import edcars as H
+        self._squad_checked = 0.0
+        self._check_squad()
+        self._edcars.show_section(H.SQUAD_SECTION)
 
     def action_sell_table(self) -> None:
         """Open the sell table, or close it if it is already open."""
@@ -584,6 +651,9 @@ def run_gui(core: "CoreAPI", program: str, version: str, author: str,
     app.setApplicationVersion(version)
     app.setOrganizationName(author)
 
+    from gui.emoji_font import steer
+    steer()
+
     icon = _load_app_icon()
     if icon is not None:
         app.setWindowIcon(icon)
@@ -593,6 +663,9 @@ def run_gui(core: "CoreAPI", program: str, version: str, author: str,
     if icon is not None:
         window.setWindowIcon(icon)
     window.show()
+    from core import startup
+    startup.mark("window shown")
+    startup.report_later()
     return app.exec()
 
 

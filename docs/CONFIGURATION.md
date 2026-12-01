@@ -24,14 +24,19 @@
 | `WarnCooldown` | `15` | ✅ | Minutes between repeated inactivity / kill-rate alerts |
 | `TruncateNames` | `30` | ✅ | Maximum character length for pilot/faction names in output |
 
+In Options, the journal folder and UTC are on the General page; the
+kill-message keys (`TruncateNames`, `PirateNames`, `BountyValue`,
+`BountyFaction`, `ExtendedStats`) and the inactivity alerts (`WarnNoKills`,
+`WarnKillRate`, `WarnCooldown`) on the Combat page.
+
 <div align="center">
 <img src="../images/options/gui-general.png" alt="Options → General, desktop window" width="640"/>
 <br><em>Options → General, desktop window</em>
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-general.png" alt="Options → General, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-general.png" alt="Options → General, terminal window" width="760"/></p>
 </details>
 
 ---
@@ -54,8 +59,8 @@
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-discord.png" alt="Options → Discord, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-discord.png" alt="Options → Discord, terminal window" width="760"/></p>
 </details>
 
 ---
@@ -64,74 +69,38 @@
 
 | Key | Default | Hot | Description |
 |-----|---------|:---:|-------------|
-| `Interface` | `"edcars"` | ❌ | What EDLD opens when started without an interface flag: `edcars` (the desktop window as a console, default — see [EDCARS.md](EDCARS.md)), `gui` (the desktop window, every window at once), `textual` (terminal dashboard), `terminal` (plain scrolling output) or `headless`. Set by Options → Appearance → Interface, and by starting an interface by name — its flag, `--mode`, or its launcher shortcut — so a plain launch opens whichever was chosen last. `--headless` is never recorded: a service would otherwise leave the next desktop launch with no window. `-s` names no interface, so on its own it opens this one and records nothing. Edited where it is read from: the active profile's `UI.Interface` if the profile sets one, otherwise `[UI]`. Headless can only be set by hand. Replaces the older `Mode` and `Style` keys, which are converted on first start: `Mode = "textual"`, the old default, becomes EDCARS; `gui` keeps the layout `Style` gave it; `terminal` and `headless` are kept |
+| `Interface` | `"edcars"` | ❌ | What EDLD opens when started without an interface flag: `edcars` (the desktop window, default — see [EDCARS.md](EDCARS.md)), `textual` (EDCARS in a terminal), `terminal` (plain scrolling output) or `headless`. `gui`, the Dashboard layout that was, opens EDCARS. Set by Options → Interface, and by starting an interface by name — its flag, `--mode`, or its launcher shortcut — so a plain launch opens whichever was chosen last. `--headless` is never recorded: a service would otherwise leave the next desktop launch with no window. `-s` names no interface, so on its own it opens this one and records nothing. Edited where it is read from: the active profile's `UI.Interface` if the profile sets one, otherwise `[UI]`. Headless can only be set by hand. Replaces the older `Mode` and `Style` keys, which are converted on first start: `Mode = "textual"`, the old default, and `gui` become EDCARS; `terminal` and `headless` are kept |
 | `Theme` | `"default"` | ❌ | Theme name (`elite-orange`, `default`, `default-dark`, `default-green`, `default-blue`, `default-purple`, `default-red`, `default-yellow`, `default-light`, `order`, `rebel`, `rogue`, or a custom theme) — changing this in Options triggers an automatic restart |
 | `EdcarsAlerts` | `"pulse"` | ✅ | EDCARS only, on a new urgent alert: `pulse` the Alerts pill, or `switch` to the Alerts section as well. Sent to EDAM, which does the same |
-| `Console` | `"edcars"` | ❌ | EDCARS only: the console it is drawn as — `edcars`, `order` (an Imperial fleet console), `rebel` (a Rebel ops board) or `rogue` (an independent freighter's cockpit). The layout is the same in all four; the band, the pills, the frames and the faces differ. Each of the last three has a theme of its own name. Set by Options → Appearance; used from the next start. Sent to EDAM in the header's `console` |
-| `HelmPanel` | `true` | ✅ | The Dashboard layouts, desktop and terminal: show the Helm panel along the foot while `[Automation] Enabled` is on ([AUTOMATION.md](AUTOMATION.md#the-helm-panel)). EDCARS always has it, as a section |
+| `Console` | `"edcars"` | ❌ | EDCARS only: the console it is drawn as — `edcars`, `order` (an Imperial fleet console), `rebel` (a Rebel ops board) or `rogue` (an independent freighter's cockpit). The layout is the same in all four; the band, the pills, the frames and the faces differ. Each of the last three has a theme of its own name. Set by Options → Interface; used from the next start. Sent to EDAM in the header's `console` |
+| `FontFamily` | `""` | ✅ | The desktop windows only: the face their text is set in; blank is the system's. A console's own lettering — EDCARS's band, rail and headings — keeps its face. The terminal window uses the terminal's font, and the overlay has its own (`[Overlay] FontFamily`). Set by Options → Appearance; used on Apply |
+| `FigureFamily` | `""` | ✅ | The desktop windows only: a fixed-width face for figures, which are padded into columns; blank is DejaVu Sans Mono, Consolas, Menlo or Courier New, the first installed |
+| `FontSize` | `10` | ✅ | The desktop windows only: the text's size in points, 8–20. Headings, tabs and menus follow it; a console's own lettering does not |
+| `RowStripes` | `true` | ✅ | The desktop windows only: shade every other row, counting afresh under each heading, and every other row of the tables |
+| `ValuePlacement` | `"edge"` | ✅ | The desktop windows only: where a row's value sits — `edge`, at the window's right edge, or `manual`, placed by the two keys below, which keeps values near their labels in a wide window. The terminal window and EDAM keep their own layout |
+| `ValueFromLeft` | `""` | ✅ | `manual` only: the values start this far from the labels' left, left-aligned — further if a label is longer. Pixels (`"320"`, or `"320px"`) or a share of the window's width (`"25%"`; without the `%` it is pixels). Blank leaves it unset |
+| `ValueFromRight` | `""` | ✅ | `manual` only: the values end this far from the right edge, right-aligned. Set with `ValueFromLeft`, the value column runs between the two, values right-aligned in it. Same units. Each window is measured on its own. The right edge is firm: offsets a window is too narrow for, or below 0, are corrected, and Options and Alerts say so with the safe range |
 
 All the interfaces render the same windows from the same components and share
-one config, one set of per-commander data, and one window layout, so you can
-switch between them freely. `edcars` and `gui` require PySide6; see
+one config, one set of per-commander data, and EDCARS's one layout, so you can
+switch between them freely. `edcars` requires PySide6; see
 [INSTALL.md](../INSTALL.md).
 
 ### Window layout
 
-Which window sits where is not part of `config.toml`. It lives in
-`windows.json` in the commander's data directory, and the usual way to change
-it is Options → Display, which writes the file for you. `example.layout.json`
-in the repository root shows the format and the shipped default.
-
-Slots are addressed `<column><position>` — `A`/`B`/`C` left to right, numbered
-top to bottom. Each window has a size class and may only occupy a slot of the
-same class:
-
-| Class | Slots | Windows |
-|-------|-------|---------|
-| Large | `A1`, `A2`, `C1`, `C2` | Exploration / Exobiology, Navigation, Ship, Career / Session, Mining |
-| Center | `B1`, `B2`, `B3` | Commander, Crew / Alerts, Objectives |
-
-There are eight windows and seven slots. Mining has no slot by default; choose
-it for a large slot to show it in place of the window that was there. Its
-tables are wider than a large slot and scroll sideways. EDCARS gives it a
-section of its own.
-
-Left and right columns mirror each other — two large windows apiece — and the
-center column is three equal windows. Any window may occupy any slot of its
-own class.
-
-Anything invalid — an unknown window, a class mismatch, the same window twice —
-is dropped on load and the slot falls back to its default, so a hand-edited
-file cannot leave the dashboard unable to draw.
-
-Several windows no longer exist in their own right, having been folded into the
-window they belonged with:
-
-| Was | Now |
-|-----|-----|
-| Assets | Wallet / Ships / Modules / Carrier / S. Carrier tabs on **Commander** |
-| Exobiology | nested under each body in **Exploration** |
-| Massacre Mission Stack | the Missions tab in **Objectives** |
-| Colonization | the Colonization tab in **Objectives** |
-| Cargo | the Cargo tab in **Ship** |
-| Engineering | its own window again, **Engineering**: Fitting, and the Materials tab that was **Ship**'s Engineering tab |
-| Ship Health | renamed **Ship**; hull, shields and fuel moved to Commander's Info tab |
-| Alerts, Crew / SLF | merged into **Crew / Alerts** |
-| Session | the Session tab in **Career / Session** |
-
-A `windows.json` written before version 2 describes a window set that no longer
-exists, and the slot grid changed shape with it. Rather than leave a
-half-populated grid, such a file is replaced with the current defaults and
-rewritten once, on the next launch.
+Which window sits where is EDCARS's, fixed, the same on the desktop, in the
+terminal and on EDAM ([EDCARS.md](EDCARS.md#sections)). The Dashboard
+layout's `windows.json`, and its page in Options → Interface, are gone; a
+`windows.json` left in the data directory is no longer read.
 
 <div align="center">
-<img src="../images/options/gui-display.png" alt="Options → Display, desktop window" width="640"/>
-<br><em>Options → Display, desktop window</em>
+<img src="../images/options/gui-display.png" alt="Options → Interface, desktop window" width="640"/>
+<br><em>Options → Interface, desktop window</em>
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-display.png" alt="Options → Display, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-display.png" alt="Options → Interface, terminal window" width="760"/></p>
 </details>
 
 ---
@@ -193,8 +162,8 @@ All entries are hot-reloadable. Controls terminal, Discord, and dashboard output
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-notifications.png" alt="Options → Notifications, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-notifications.png" alt="Options → Notifications, terminal window" width="760"/></p>
 </details>
 
 ---
@@ -203,7 +172,7 @@ All entries are hot-reloadable. Controls terminal, Discord, and dashboard output
 
 ```
 python edld.py [-p PROFILE] [-t] [-d | --debug]
-               [--edcars | --dashg | --gui | --dasht | --tui | --term | --text | --headless]
+               [--edcars | --dasht | --tui | --term | --text | --headless]
                [--mode MODE] [-s] [--pair] [--paired] [--unpair ID]
                [--shortcuts] [--remove-shortcuts] [--version] [--selftest]
                [--overlay-probe] [--overlay-doctor] [--overlay-selftest]
@@ -217,11 +186,10 @@ python edld.py [-p PROFILE] [-t] [-d | --debug]
 | `-d`, `--trace` | Write the diagnostic log with trace detail as well, and echo routine lines to the terminal |
 | *(none)* | What `[UI] Interface` says — EDCARS unless you have changed it |
 | `--edcars` | EDCARS: the desktop window as a console — requires PySide6 |
-| `--dashg`, `--gui` | The desktop window, Dashboard layout — requires PySide6 |
-| `--dasht`, `--tui` | Terminal dashboard |
+| `--dasht`, `--tui` | EDCARS in a terminal (`--dashg` and `--gui`, the retired Dashboard layout's, open EDCARS) |
 | `--term`, `--text` | Plain scrolling event output (`--terminal`, its old name, still works) |
 | `--headless` | No interface and no terminal output, for running as a service; with `--debug` or `--trace`, diagnostics go to the log file |
-| `--mode MODE` | The same by id: `edcars`, `gui`, `textual`, `terminal` or `headless` |
+| `--mode MODE` | The same by id: `edcars`, `textual`, `terminal` or `headless` |
 | `-s`, `--server` | Also serve paired EDAM devices, for this run — see [SERVER.md](SERVER.md). `[Server] Enabled` (Options → Server) does it for every run, whichever interface opens |
 | `--shortcuts` | Add, or refresh, a launcher shortcut for each interface — Windows Start menu or Linux application menu — then exit |
 | `--remove-shortcuts` | Remove them, then exit. On Windows this also stops the binary adding them again until `--shortcuts` is run |
@@ -284,13 +252,13 @@ looks for certificates where the build machine kept them. `SSL_CERT_FILE` is
 respected if you set it — point it at your own root if you are behind a
 TLS-inspecting proxy. The startup log records which store is in use.
 
-EDLD asks GitHub for the latest release at startup and every six hours while it runs, or 15 minutes after a check that failed. A newer release is shown in the Alerts panel, where it stays until cleared, and in EDAM's; in a bar below the menu (desktop window) or below the header (terminal dashboard); in the scrolling log (terminal); and, once, on Discord. A failed check is written to the diagnostic log under `--debug`. Updating is manual — take the new source or binary from the [releases page](https://github.com/indevlin/EDLD/releases), and re-run `install.sh` if you run from source.
+EDLD asks GitHub for the latest release at startup and every six hours while it runs, or 15 minutes after a check that failed. A newer release is shown in the Alerts panel, where it stays until cleared, and in EDAM's; in a bar below the menu (desktop window) or below the header (terminal window); in the scrolling log (terminal); and, once, on Discord. A failed check is written to the diagnostic log under `--debug`. Updating is manual — take the new source or binary from the [releases page](https://github.com/indevlin/EDLD/releases), and re-run `install.sh` if you run from source.
 
 ---
 
 ## `[Radio]`
 
-Stations for the Radio tab in the Crew / Alerts window, in both the terminal dashboard and the desktop window. **[HOT]** — the station list follows the file within a second of saving, with no restart.
+Stations for the Radio tab in the Crew / Alerts window, in both the terminal window and the desktop window. **[HOT]** — the station list follows the file within a second of saving, with no restart.
 
 Each station is two keys joined by an Id of your choosing:
 
@@ -323,8 +291,8 @@ The **+**, **✎** and **−** beside the station list do this for you, in both 
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/tui-radio.png" alt="The Radio tab, playing, terminal dashboard" width="620"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/tui-radio.png" alt="The Radio tab, playing, terminal window" width="620"/></p>
 </details>
 
 **+** opens a form for the station's name and stream address, and where to keep it:
@@ -514,8 +482,8 @@ or dark preference.
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/tui-sell-table.png" alt="The sell table, with example prices, terminal dashboard" width="560"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/tui-sell-table.png" alt="The sell table, with example prices, terminal window" width="560"/></p>
 </details>
 
 Which market gets quoted is resolved the same way the Cargo panel prices your
@@ -594,16 +562,16 @@ file that is missing makes the next load's balance look like income too.
 
 ## Data Contributions (opt-in)
 
-All data contribution features are **opt-in** and disabled by default.  They are configured in their own `[SECTION]` blocks and all require a restart when changed (❌).  Settings can be managed in the **Data** tab of Options.
+All data contribution features are **opt-in** and disabled by default.  They are configured in their own `[SECTION]` blocks and all require a restart when changed (❌).  Settings can be managed on the **Services** page of Options.
 
 <div align="center">
-<img src="../images/options/gui-data.png" alt="Options → Data, desktop window" width="640"/>
-<br><em>Options → Data, desktop window</em>
+<img src="../images/options/gui-data.png" alt="Options → Services, desktop window" width="640"/>
+<br><em>Options → Services, desktop window</em>
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-data.png" alt="Options → Data, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-data.png" alt="Options → Services, terminal window" width="760"/></p>
 </details>
 
 If you run EDLD on multiple machines reading the same journal share (e.g. a remote monitor over NFS), set `PrimaryInstance = false` in `[Settings]` on the secondary machine to prevent duplicate uploads.  See `[Settings]` above.
@@ -611,6 +579,8 @@ If you run EDLD on multiple machines reading the same journal share (e.g. a remo
 The commander name sent to EDSM and Inara is the one in your journal; there is no setting for it.
 
 **Restarting EDLD does not upload anything twice.** At startup EDLD reads the current journal from its first line, to know what has happened this game session. Each uploader remembers the time of the last journal event it handled — `<uploader>.sent.json` in the commander's data folder — and does not send anything from that read-through up to that time again. Started after the game, EDLD still sends what happened before it started.
+
+**Play while EDLD was closed is caught up.** Before the current journal, EDLD reads the commander's earlier journals from each uploader's last send onward, at most 30 days back, and each uploader sends what it had not sent. The first time Inara is switched on, the startup replay sends the commander's current state (ranks, credits, statistics, reputation, engineers, ships, fittings, storage, inventory, suits and location) and leaves out older travel, missions and combat, which another app may already have sent.
 
 **When uploads are sent.** EDSM, EDAstro and Inara collect events and send them together; EDDN sends each message as it is made. The collected events go out at every dock and undock — stations, fleet carriers and surface ports alike — when the FSD starts a hyperspace jump and on arrival, on a carrier jump, at a ship purchase or swap, when an SRV (Scarab, Nomad or Rhino) or fighter launches, docks or is destroyed, at death, and whenever the loadout changes (a module bought, sold, stored, retrieved or swapped). Each service's own rate limit still applies; Inara's is the slowest.
 
@@ -729,7 +699,7 @@ Syncs colonization construction supply needs and commander contributions to [Rav
 |-----|---------|-------------|
 | `ApiKey` | `""` | Your Raven Colonial API key — obtain from ravencolonial.com → Account Settings. Leave blank to disable API sync; local tracking is always active |
 
-The API key can be set at runtime via **Options → Data → Raven Colonial API Key** without restarting EDLD.
+The API key can be set at runtime via **Options → Services → Raven Colonial API Key** without restarting EDLD.
 
 ---
 
@@ -817,8 +787,8 @@ On the **Routes** tab in Options.
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-routes.png" alt="Options → Routes, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-routes.png" alt="Options → Routes, terminal window" width="760"/></p>
 </details>
 
 ## Callouts — `[Callouts]`
@@ -848,8 +818,8 @@ How loud each is, and whether it reaches Discord, is its level under `[LogLevels
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-callouts.png" alt="Options → Callouts, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-callouts.png" alt="Options → Callouts, terminal window" width="760"/></p>
 </details>
 
 ## Journal backups — `[Backups]`
@@ -859,16 +829,16 @@ How loud each is, and whether it reaches Discord, is its level under `[LogLevels
 | `Enabled` | `true` | Copy every new or grown journal, compressed, at startup, hourly, and when the game shuts down |
 | `Folder` | `""` | Where; blank is `journal-backups` in EDLD's data folder |
 
-Copies are never deleted. **Back up now** on the Backups tab runs one at once.
+Copies are never deleted. Set under Options → General, where **Back up now** runs one at once.
 
 <div align="center">
-<img src="../images/options/gui-backups.png" alt="Options → Backups, desktop window" width="640"/>
-<br><em>Options → Backups, desktop window</em>
+<img src="../images/options/gui-backups.png" alt="Options → General, journal backups, desktop window" width="640"/>
+<br><em>Options → General, journal backups, desktop window</em>
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-backups.png" alt="Options → Backups, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-backups.png" alt="Options → General, journal backups, terminal window" width="760"/></p>
 </details>
 
 ## EDSM flight log — `[EDSMGaps]`
@@ -877,17 +847,18 @@ Copies are never deleted. **Back up now** on the Backups tab runs one at once.
 |-----|---------|-------------|
 | `Days` | `30` | How far back **Find and fill gaps** looks |
 
-The button compares the jumps in your journals with EDSM's flight log and
-sends EDSM the ones it lacks, through the EDSM uploads (which must be on).
+Set under Options → Services. The button compares the jumps in your journals
+with EDSM's flight log and sends EDSM the ones it lacks, through the EDSM
+uploads (which must be on).
 
 <div align="center">
-<img src="../images/options/gui-edsm-log.png" alt="Options → EDSM Log, desktop window" width="640"/>
-<br><em>Options → EDSM Log, desktop window</em>
+<img src="../images/options/gui-edsm-log.png" alt="Options → Services, EDSM flight log, desktop window" width="640"/>
+<br><em>Options → Services, EDSM flight log, desktop window</em>
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-edsm-log.png" alt="Options → EDSM Log, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-edsm-log.png" alt="Options → Services, EDSM flight log, terminal window" width="760"/></p>
 </details>
 
 ## Automation — `[Automation]`
@@ -912,8 +883,8 @@ Off until you turn it on. See [AUTOMATION.md](AUTOMATION.md).
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-automation.png" alt="Options → Automation, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-automation.png" alt="Options → Automation, terminal window" width="760"/></p>
 </details>
 
 ## Commander dossier — `[Dossier]`

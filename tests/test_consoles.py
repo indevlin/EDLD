@@ -137,6 +137,8 @@ def test_the_window_builds_in_every_console(qt, cid, monkeypatch):
     assert all(isinstance(p, RailPill) and p.ink is not None for p in shell.rail.pills.values())
     assert len(shell.findChildren(EdcarsFrame)) >= len(H.SECTIONS)
     for s in H.SECTIONS:
+        if s.when:
+            shell.set_shown(s.id, True)
         shell.show_section(s.id)
         assert shell.current_section() == s.id
     # Pulsing paints in every console, painted pills included.
@@ -147,18 +149,6 @@ def test_the_window_builds_in_every_console(qt, cid, monkeypatch):
     QApplication.processEvents()
     # Dialogs opened from the window wear the console.
     assert "QDialog QDialogButtonBox QPushButton" in w.styleSheet()
-    w.close()
-
-
-def test_the_dashboard_dresses_no_dialogs(qt):
-    from test_edcars import _window as edcars_window
-    from gui import consoles as C
-    from gui.edcars import dialog_qss
-    C.set_active(None)
-    w, _ = edcars_window(style="dashboard")
-    assert w._edcars is None and C.active() is None
-    assert dialog_qss("default") == ""
-    assert "QDialog QDialogButtonBox" not in w.styleSheet()
     w.close()
 
 

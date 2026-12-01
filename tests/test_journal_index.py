@@ -283,6 +283,23 @@ def test_a_resumed_scan_is_the_full_scan(tmp_path):
     assert resumed == full and resumed != first
 
 
+def test_a_powerplay_login_does_not_spoil_the_checkpoint(tmp_path):
+    """A Powerplay event (merits at login) in the newest journal: the saved
+    checkpoint is still one that loads."""
+    from components.journal_history import _Checkpoint
+    d = tmp_path / "j"
+    d.mkdir()
+    for day in range(1, 4):
+        events = _session(day, 10) + [_ev("Powerplay", f"2026-10-{day:02d}T10:05:00Z",
+                                          Power="Nakato Kaine", Merits=1000 * day, Rank=10)]
+        _write(d / f"Journal.2026-10-{day:02d}T100000.01.log", events)
+    ck = _Checkpoint(d, path=tmp_path / "ck.pickle")
+    _history(d, ck)
+    from core.journal_index import index_for
+    state, names = ck.load(index_for(d).files(), index_for(d).file_stats())
+    assert state is not None and len(names) == 2
+
+
 def test_a_checkpoint_for_other_journals_is_not_used(tmp_path):
     from components.journal_history import _Checkpoint
     d = tmp_path / "j"

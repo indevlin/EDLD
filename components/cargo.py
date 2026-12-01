@@ -14,7 +14,8 @@ State written to MonitorState:
                                   "commodities":  {
                                     key: {
                                       name_local, category, category_local,
-                                      sell_price, mean_price
+                                      sell_price, mean_price,
+                                      buy_price, stock, demand
                                     }
                                   }
                                 }
@@ -907,6 +908,9 @@ def _read_market_json(journal_dir) -> dict | None:
             "category_local": cat_local,
             "sell_price":   int(item.get("SellPrice", 0)),
             "mean_price":   int(item.get("MeanPrice", 0)),
+            "buy_price":    int(item.get("BuyPrice", 0)),
+            "stock":        int(item.get("Stock", 0)),
+            "demand":       int(item.get("Demand", 0)),
         }
 
     return {
@@ -927,6 +931,9 @@ def _build_market_info_from_capi(capi_mkt: dict) -> dict:
             "category_local": cat.replace("_", " ").title() if cat else "",
             "sell_price":     int(c.get("sell_price", 0)),
             "mean_price":     int(c.get("mean_price", 0)),
+            "buy_price":      int(c.get("buy_price", 0)),
+            "stock":          int(c.get("stock", 0)),
+            "demand":         int(c.get("demand", 0)),
         }
     return {
         "station_name": capi_mkt.get("station_name", ""),

@@ -1,5 +1,6 @@
 """core/windows/commander.py — the Commander window: who the commander is (Info,
-Ranks, Wallet) and what they own (Ships, Modules, Carrier, S. Carrier).
+with their crew under it; Ranks, Wallet) and what they own (Ships, Modules,
+Carrier, S. Carrier).
 
 EDCARS splits the window: the identity tabs stay in Command, the fleet tabs go
 to Fleet.
@@ -7,7 +8,6 @@ to Fleet.
 from __future__ import annotations
 
 from core.windows import R, Tab, cr as _credits, health_cls
-from core.windows.ship import fmt_health
 
 
 def headers(core) -> tuple[str, str]:
@@ -38,46 +38,6 @@ def headers(core) -> tuple[str, str]:
 
 
 from core.ui_helpers import pp_rank_progress  # noqa: E402
-
-
-def _shields(s) -> tuple[str, str]:
-    up = getattr(s, "ship_shields", None)
-    if up is None:
-        return "—", "val dim"
-    if up:
-        return "Up", "val health-good"
-    if getattr(s, "ship_shields_recharging", False):
-        return "Recharging", "val health-warn"
-    return "Down", "val health-crit"
-
-
-def _hull(s) -> tuple[str, str]:
-    exact = getattr(s, "ship_hull_exact", None)
-    if exact is not None:
-        return fmt_health(exact), f"val {health_cls(int(exact * 100))}"
-    pct = getattr(s, "ship_hull", None)
-    if pct is None:
-        return "—", "val dim"
-    return f"{pct}%", f"val {health_cls(pct)}"
-
-
-def _fuel(s) -> tuple[str, str]:
-    from core.state import FUEL_CRIT_THRESHOLD, FUEL_WARN_THRESHOLD
-    current = getattr(s, "fuel_current", None)
-    tank = getattr(s, "fuel_tank_size", None)
-    if current is None or not tank or tank <= 0:
-        return "—", "val dim"
-    text = f"{current / tank * 100:.0f}%"
-    burn = getattr(s, "fuel_burn_rate", None)
-    if burn and burn > 0:
-        secs = (current / burn) * 3600
-        hours, mins = int(secs // 3600), int((secs % 3600) // 60)
-        text += f"  (~{hours}h {mins}m)" if hours else f"  (~{mins}m)"
-    if current < tank * FUEL_CRIT_THRESHOLD:
-        return text, "val health-crit"
-    if current < tank * FUEL_WARN_THRESHOLD:
-        return text, "val health-warn"
-    return text, "val health-good"
 
 
 def home_line(core) -> tuple[str, str]:
@@ -133,11 +93,9 @@ def info(core) -> Tab:
             R.kv("Location", body),
             R.rule(),
             R.kv("Power", getattr(s, "pp_power", None) or "—"),
-            R.kv("PP Rank", pprank),
-            R.rule(),
-            R.kv("Shields", *_shields(s)),
-            R.kv("Hull", *_hull(s)),
-            R.kv("Fuel", *_fuel(s))]
+            R.kv("PP Rank", pprank)]
+    from core.windows import crew
+    rows += [R.hdr("Crew / SLF")] + crew.rows(core)
     return Tab("info", "Info", rows)
 
 
@@ -191,18 +149,93 @@ def wallet(core) -> Tab:
     return Tab("wallet", "Wallet", rows)
 
 
+def ship_title(ship: dict) -> str:
+    """"SPECULATOR [M-SPEC] (Mandalay)": name and ident as the game shows
+    them, the type after."""
+    name = str(ship.get("name") or "").strip().upper()
+    ident = str(ship.get("ident") or "").strip().upper()
+    kind = str(ship.get("type_display") or ship.get("type") or "Unknown")
+    head = " ".join(p for p in (name, f"[{ident}]" if ident else "") if p)
+    return f"{head} ({kind})" if head else kind
+
+
+def ship_where(ship: dict, current: bool) -> str:
+    """Where a ship is: the current one says so rather than naming the
+    commander's own location."""
+    if current:
+        return "Current ship"
+    if ship.get("in_transit"):
+        return "In transit"
+    station = ship.get("station") or ""
+    system = ship.get("system") or ""
+    if system == "—":
+        system = ""
+    if station and system and station != system:
+        return f"{station} ({system})"
+    return system or station or "—"
+
+
+def ship_fold(core, ship: dict, current: bool) -> list:
+    """What a ship's fold holds: its figures, then its fitting."""
+    from core.windows import ship as SW
+    plugins = getattr(core, "_plugins", None) or {}
+    assets = plugins.get("assets")
+    sid = ship.get("ship_id")
+    rows = []
+    if current:
+        rows += [r for r in SW.stats(core).rows if r[0] != "text"]
+    else:
+        st = assets.ship_stats(sid) if assets is not None and sid is not None else {}
+        if st:
+            rows.append(R.hdr("Stats"))
+            if "max_jump" in st:
+                rows.append(R.kv("Unladen max jump", SW.ly(st["max_jump"])))
+            if "unladen" in st:
+                rows.append(R.kv("Unladen mass", SW.tons(st["unladen"])))
+            if "fuel" in st:
+                fuel = SW.tons(st["fuel"], 0)
+                if st.get("reserve"):
+                    fuel += f" + {SW.tons(st['reserve'], 2)}"
+                rows.append(R.kv("Fuel capacity", fuel))
+            if "cargo" in st:
+                rows.append(R.kv("Cargo capacity", f"{int(st['cargo']):,} t"))
+            if "hull" in st:
+                pct = round(float(st["hull"]) * 100)
+                rows.append(R.kv("Hull", f"{pct}%",
+                                 f"val {health_cls(pct)}" if pct < 100 else "val"))
+            if "rebuy" in st:
+                rows.append(R.kv("Rebuy", _credits(st["rebuy"])))
+    value = ship.get("value")
+    if value:
+        rows.append(R.kv("Value", _credits(value)))
+    if ship.get("hot"):
+        rows.append(R.kv("Status", "Wanted", "val health-crit"))
+    fitted = (assets.loadout_for(sid) if assets is not None and sid is not None else []) \
+        or list(ship.get("loadout") or [])
+    if fitted:
+        rows.append(R.hdr("Fitting"))
+        for m in fitted:
+            name = str(m.get("name_display") or m.get("slot") or "—")
+            rows.append(R.kv(name, ""))
+            eng = SW.engineering_line(m.get("engineering"))
+            if eng:
+                rows.append(R.note(eng, SW.rating_prefix(name)))
+    elif not rows:
+        rows.append(R.text("Not flown since EDLD's journals begin: no fitting known.", "dim"))
+    return rows
+
+
 def ships(core) -> Tab:
+    """One fold per ship, the current one first: name, ident and type, and
+    where it is; open, its figures and its fitting."""
     rows = []
     for i, ship in enumerate(_all_ships(core.state)):
-        name = ship.get("type_display") or ship.get("type", "Unknown")
-        ident = ship.get("name", "")
-        station = ship.get("station") or ""
-        system = ship.get("system") or ""
-        tag = "[green]▶[/green] " if i == 0 else "  "
-        label = f"{tag}[bold]{name}[/bold]" + (f"  {ident}" if ident else "")
-        loc = (f"{station}  ({system})" if station and system and station != system
-               else system or "—")
-        rows.append(R.kv(label, loc))
+        current = bool(ship.get("current"))
+        key = f"ship-{ship.get('ship_id', i)}"
+        rows.append(R.fold(ship_title(ship), ship_where(ship, current), key,
+                           "val highlight" if current else "val",
+                           ident=str(ship.get("ident") or "")))
+        rows += R.within(key, ship_fold(core, ship, current))
     return Tab("ships", "Ships", rows or [R.text("No ship data", "dim")])
 
 
@@ -259,4 +292,6 @@ def identity_tabs(core) -> list[Tab]:
 
 
 def fleet_tabs(core) -> list[Tab]:
-    return [t for t in (ships(core), modules(core), carrier(core), squadron_carrier(core)) if t]
+    from core.windows.career import carrier_log
+    return [t for t in (ships(core), modules(core), carrier(core), squadron_carrier(core),
+                        carrier_log(core)) if t]

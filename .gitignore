@@ -17,6 +17,8 @@ config.toml
 *.pepk
 keystore.properties
 signing.properties
+# EDCMDR build key, written into the vendored client by the release workflow
+core/_edcmdr_build.py
 
 # ── Python ────────────────────────────────────────────────────────────────────
 __pycache__/

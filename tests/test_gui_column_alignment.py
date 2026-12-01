@@ -166,15 +166,16 @@ def test_the_real_cargo_panel_lines_its_columns_up(qapp):
             pass
     _Core.state = state
 
-    block = ShipInfoBlock(_Core(), "default")
+    owner = ShipInfoBlock(_Core(), "default")
+    block = owner.cargo_view         # framed on its own in EDCARS
     block.setStyleSheet(stylesheet("default"))
-    block.resize(650, 320)
+    block.resize(600, 320)
     block.show()
-    block.refresh_data()
+    owner.refresh_data()
     qapp.processEvents()
 
     seps = []
-    for row in block._cargo_scroll.findChildren(KVRow):
+    for row in owner._cargo_scroll.findChildren(KVRow):
         rendered = as_rendered(row._val.text())
         if "|" in rendered:
             seps.append((as_rendered(row._key.text()),
@@ -276,11 +277,12 @@ def test_the_headings_land_over_their_columns_in_pixels(qapp):
             pass
     _Core.state = state
 
-    block = ShipInfoBlock(_Core(), "default")
+    owner = ShipInfoBlock(_Core(), "default")
+    block = owner.cargo_view         # framed on its own in EDCARS
     block.setStyleSheet(stylesheet("default"))
-    block.resize(650, 320)
+    block.resize(600, 320)
     block.show()
-    block.refresh_data()
+    owner.refresh_data()
     qapp.processEvents()
 
     def right_edges(row):
@@ -299,7 +301,7 @@ def test_the_headings_land_over_their_columns_in_pixels(qapp):
             cursor += width
         return edges
 
-    rows = [r for r in block._cargo_scroll.findChildren(KVRow) if r._val.text()]
+    rows = [r for r in owner._cargo_scroll.findChildren(KVRow) if r._val.text()]
     assert len(rows) >= 3, "expected a heading, a commodity and a totals row"
 
     heading, commodity = rows[0], rows[1]

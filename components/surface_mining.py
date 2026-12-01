@@ -35,6 +35,12 @@ from core.surface_survey import (POSITIONS, canonical_commodity,
 from core.sheets_publish import CFG_DEFAULTS as SHEET_DEFAULTS, publisher_from_config
 from core.overlay_content import nearest_deposits
 from core.proximity import DEFAULT_ENTER_M, ProximityTracker, distances_to
+from core import surface_nav as nav
+from core import surface_modes as modes
+from core import rig_plan
+from core import coverage as cov
+from core import surface_map
+from core import surface_stats as stats
 
 #: A run of refines from one deposit produces hundreds of events — 608 in one
 #: real session.  Every one of them resolves to the same row, but resolving it
@@ -66,6 +72,30 @@ def _gravity_g(raw) -> float | None:
         return None
 
 
+def _ctx_position(ctx):
+    """An overlay frame's context as the position a guide reading takes."""
+    from types import SimpleNamespace
+    return SimpleNamespace(latitude=ctx.latitude, longitude=ctx.longitude,
+                           heading=ctx.heading, radius_m=ctx.body_radius,
+                           body_name=ctx.body_name or "",
+                           altitude=getattr(ctx, "altitude", None))
+
+
+def _target_row(r: dict, target) -> tuple[str, str]:
+    """The guide target as one overlay row."""
+    label = f"\u2192 {target.label}"
+    state = r.get("state")
+    if state == "guiding":
+        rel = r.get("relative")
+        turn = "" if rel is None else f"  {r['arrow']} {abs(rel):.0f}\u00b0"
+        return label, f"{nav.fmt_distance(r['distance_m'])}{turn}"
+    if state == "arrived":
+        return label, "here"
+    if state == "wrong body":
+        return label, f"on {target.body_name}"
+    return label, f"on {target.body_name}" if target.body_name else "no position"
+
+
 class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
     PLUGIN_NAME        = "surface_mining"
     ACTIVITY_TAB_TITLE = "Survey"
@@ -84,7 +114,17 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         "LeaveBody",
         "Touchdown",
         "SupercruiseExit",
+        "LaunchSRV",         # into an SRV: the Surface panel's situation
+        "DockSRV",           # back aboard the ship
+        "Disembark",         # out on foot: from the SRV, the parking pin
+        "Embark",            # back in the SRV or a ship: the pin goes
+        "Died",
+        "Resurrect",
+        "LoadGame",          # what the game resumed in
+        "ScanOrganic",       # an exobiology sample, joined to a position
     ]
+
+    RETURN_PANELS = modes.RETURN_PANELS
 
     def on_load(self, core) -> None:
         self._core = core
@@ -127,7 +167,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         self._fetched: set[tuple[int, int]] = set()
         self._fetch_status = ""
         try:
-            cfg = core.load_setting("SurfaceSurvey", SHEET_DEFAULTS, warn=False)
+            cfg = core.load_setting("SurfaceSurvey",
+                                    {**SHEET_DEFAULTS, "GroupRadius": stats.GROUP_RADIUS_M},
+                                    warn=False)
             self._publisher     = publisher_from_config(cfg, log=self._log)
             self._reporter      = str(cfg.get("ReporterName", "") or "")
             self._include_test  = bool(cfg.get("IncludeTest", False))
@@ -135,6 +177,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._fetch_enabled = bool(cfg.get("Fetch", True))
             self._reporter      = str(cfg.get("ReporterName", "") or "")
             self._batch_size    = max(1, int(cfg.get("BatchSize", 200) or 200))
+            lo, hi = stats.GROUP_RADIUS_RANGE
+            self._group_radius  = max(lo, min(hi, float(cfg.get("GroupRadius",
+                                                                stats.GROUP_RADIUS_M))))
             if self._publisher:
                 self._publish_status = "configured"
         except Exception as exc:
@@ -175,6 +220,13 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
 
         self._enrich_known_bodies()
 
+        # The Surface map's ground driven, beside the survey store.
+        try:
+            from core.state import shared_data_dir
+            self._covers = cov.CoverageStore(shared_data_dir() / "coverage.db")
+        except Exception as exc:
+            self._log(f"coverage store unavailable: {type(exc).__name__}: {exc}")
+
         try:
             counts = self._db.counts()
             self._log(f"survey store ready — {counts['deposits']} deposit(s) "
@@ -207,6 +259,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._log(f"learned {learned} commodity display name(s)")
 
     def on_unload(self) -> None:
+        self._save_cover()
         self._flush_pending(force=True)
         self.publish_now()
         self._stop_prox.set()
@@ -239,10 +292,242 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._track_body(event)
             if name == "ApproachBody" and (self._system_address, self._body_id) != was:
                 self.fetch_body()
+        elif name in ("LaunchSRV", "DockSRV", "Disembark", "Embark", "Died",
+                      "Resurrect", "LoadGame"):
+            self._on_situation_event(name, event, state)
+        elif name == "ScanOrganic":
+            self._on_sample(event, state)
         elif name == "LeaveBody":
+            self._clear_pin()
+            self._save_cover()
             self._flush_pending(force=True)
             self.publish_now()
             self._body_id, self._body_name = None, ""
+
+    # ── situation, mode, the Surface panel ───────────────────────────────────
+
+    def _post(self, msg) -> None:
+        gq = getattr(getattr(self, "_core", None), "gui_queue", None)
+        if gq:
+            gq.put(msg)
+
+    def situation(self) -> str:
+        """What the commander is in: core/surface_modes.py's SITUATIONS."""
+        sit = getattr(self, "_situation", None)
+        if sit:
+            return sit
+        st = getattr(getattr(self, "_core", None), "state", None)
+        vm = getattr(st, "vessel_mode", "") or ""
+        if vm == "srv":
+            from data.ships import SRV_TYPE_NAMES
+            shown = getattr(st, "srv_type", "") or ""
+            ids = {v: k for k, v in SRV_TYPE_NAMES.items()}
+            return modes.srv_situation(ids.get(shown, ""))
+        if vm == "on_foot":
+            return "foot"
+        return "ship"
+
+    def surface_mode(self) -> str:
+        """The mode the Surface panel shows: one picked by hand for this
+        situation, else the situation's default."""
+        sit = self.situation()
+        over = getattr(self, "_mode_override", None)
+        if over is not None and over[0] == sit:
+            return over[1]
+        return self.surface_prefs()["defaults"].get(sit, "vehicle")
+
+    def mode_chosen(self) -> bool:
+        over = getattr(self, "_mode_override", None)
+        return over is not None and over[0] == self.situation()
+
+    def set_mode(self, mode: str) -> str:
+        if mode not in modes.MODE_LABEL:
+            return "no such mode"
+        self._mode_override = (self.situation(), mode)
+        self._live_changed()
+        return f"{modes.MODE_LABEL[mode]} until you next get in or out"
+
+    def clear_mode(self) -> None:
+        """Back to the situation's own mode."""
+        self._mode_override = None
+        self._live_changed()
+
+    def next_mode(self) -> str:
+        ids = [m for m, _l in modes.MODES]
+        return self.set_mode(ids[(ids.index(self.surface_mode()) + 1) % len(ids)])
+
+    def _enter(self, situation: str, state, bring_up: bool = True) -> None:
+        """The situation changed: a mode picked by hand lapses, and deploying
+        an SRV or stepping out on foot may bring up the Surface panel (getting
+        back into the SRV does not: the commander is already out there)."""
+        was = getattr(self, "_situation", None)
+        self._situation = situation
+        self._mode_override = None
+        live = not getattr(state, "in_preload", False)
+        if situation == "ship":
+            if getattr(self, "_surfaced", False) and live:
+                self._post(("panel_switch", ("srv-in", self.surface_prefs()["return"])))
+            self._surfaced = False
+        elif bring_up and situation != was and live \
+                and modes.shows(self.surface_prefs(), situation):
+            self._surfaced = True
+            self._post(("panel_switch", ("srv-out", "role")))
+        self._live_changed()
+
+    def _on_situation_event(self, name: str, event: dict, state) -> None:
+        if name == "LaunchSRV":
+            self._clear_pin()
+            self._srv_situation = modes.srv_situation(event.get("SRVType", ""))
+            self._enter(self._srv_situation, state)
+        elif name == "DockSRV":
+            self._clear_pin()
+            self._enter("ship", state)
+        elif name == "Disembark":
+            if event.get("Taxi") or not event.get("OnPlanet", True):
+                return
+            if event.get("SRV"):
+                self._set_pin(state)
+            self._enter("foot", state)
+        elif name == "Embark":
+            self._clear_pin()
+            if event.get("SRV"):
+                self._enter(getattr(self, "_srv_situation", None) or "srv", state,
+                            bring_up=False)
+            elif not event.get("Taxi"):
+                self._enter("ship", state)
+        elif name in ("Died", "Resurrect"):
+            self._clear_pin()
+            self._situation = "ship"
+            self._mode_override = None
+            self._surfaced = False
+        elif name == "LoadGame":
+            self._clear_pin()
+            raw = str(event.get("Ship", "") or "").lower()
+            from data.ships import SRV_TYPE_NAMES
+            if raw in SRV_TYPE_NAMES:
+                self._srv_situation = modes.srv_situation(raw)
+                self._situation = self._srv_situation
+            elif "suit" in raw:
+                self._situation = "foot"
+            else:
+                self._situation = "ship"
+            self._mode_override = None
+
+    def surface_prefs(self) -> dict:
+        """core/surface_modes.py's settings, as saved for this commander."""
+        p = getattr(self, "_surface_prefs", None)
+        if p is None:
+            raw = {}
+            storage = getattr(self, "storage", None)
+            if storage is not None:
+                try:
+                    raw = storage.read_json("panels") or {}
+                except Exception:
+                    raw = {}
+            p = self._surface_prefs = modes.prefs(raw)
+        return {"defaults": dict(p["defaults"]), "show": dict(p["show"]),
+                "return": p["return"]}
+
+    def set_surface_prefs(self, defaults: dict | None = None, show: dict | None = None,
+                          ret: str | None = None) -> dict:
+        p = self.surface_prefs()
+        p["defaults"].update(defaults or {})
+        p["show"].update(show or {})
+        if ret is not None:
+            p["return"] = ret
+        p = self._surface_prefs = modes.prefs(p)
+        storage = getattr(self, "storage", None)
+        if storage is not None:
+            try:
+                storage.write_json(p, "panels")
+            except Exception as exc:
+                self._log(f"Surface settings not saved: {type(exc).__name__}: {exc}")
+        self._live_changed()
+        return self.surface_prefs()
+
+    # ── the parking pin: where the SRV was left ───────────────────────────────
+
+    def pin(self):
+        """The SRV's parking place as a nav.Target, or None."""
+        return getattr(self, "_pin", None)
+
+    def _set_pin(self, state) -> None:
+        """Stepping out of the SRV: it stays where the last fix in it was."""
+        if getattr(state, "in_preload", False):
+            return
+        fix = None
+        for p in reversed(POSITIONS.snapshot()):
+            if p.in_srv:
+                fix = p
+                break
+        if fix is None or time.time() - fix.ts > 30.0:
+            return
+        self._pin = nav.Target("point", "pin", "SRV", fix.latitude, fix.longitude,
+                               body_name=fix.body_name,
+                               system_address=self._system_address, body_id=self._body_id)
+
+    def _clear_pin(self) -> None:
+        if getattr(self, "_pin", None) is not None:
+            self._pin = None
+            self._live_changed()
+
+    # ── exobiology samples: where each was taken ─────────────────────────────
+
+    def _on_sample(self, event: dict, state) -> None:
+        """Log starts a species, Sample and Analyse add to it. Each keeps the
+        position it was taken at, for spacing the next."""
+        if getattr(state, "in_preload", False):
+            return
+        stage = {"Log": 1, "Sample": 2, "Analyse": 3}.get(event.get("ScanType", ""), 0)
+        if not stage:
+            return
+        pos = self._live_position()
+        key = (event.get("SystemAddress"), event.get("Body"), event.get("Species", ""))
+        cur = getattr(self, "_samples", None)
+        if stage == 1 or cur is None or cur["key"] != key:
+            from core.exobio_data import clonal_distance
+            cur = self._samples = {
+                "key": key,
+                "species": (event.get("Species_Localised") or event.get("Species", "")),
+                "genus": event.get("Genus_Localised") or event.get("Genus", ""),
+                # By the genus's own name: the journal's species keys spell
+                # some genera differently ("Bacterial", "Shrubs").
+                "distance": clonal_distance(event.get("Genus_Localised")
+                                            or event.get("Species_Localised")
+                                            or event.get("Species", "")),
+                "at": [], "stage": 0}
+        cur["stage"] = stage
+        if pos is not None:
+            cur["at"].append((pos.latitude, pos.longitude))
+        self._live_changed()
+
+    def samples(self) -> dict | None:
+        """The species being sampled: species, genus, distance (m), at
+        [(lat, lon)], stage 1-3."""
+        return getattr(self, "_samples", None)
+
+    def sample_view(self, pos=None) -> dict | None:
+        s = self.samples()
+        if s is None:
+            return None
+        out = dict(s)
+        out["nearest_m"] = None
+        out["clear"] = None
+        if pos is not None and s["at"]:
+            from core.geo import surface_distance
+            r = pos.radius_m or (self._db.body_radius(self._system_address, self._body_id)
+                                 if self._body_id is not None else None)
+            if r:
+                d = min(surface_distance(pos.latitude, pos.longitude, a, o, r)
+                        for a, o in s["at"])
+                out["nearest_m"] = d
+                out["clear"] = d >= s["distance"]
+        return out
+
+    def clear_samples(self) -> str:
+        self._samples = None
+        self._live_changed()
+        return "samples cleared"
 
     # ── publishing ────────────────────────────────────────────────────────────
 
@@ -516,6 +801,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                     is_test           = self._mark_as_test,
                     refined           = int(p["count"]),
                 )
+                self._db.record_refines(dep_id, int(p["count"]))
                 if created:
                     self._new_this_session += 1
                     self._log(f"new deposit {dep_id} — {p['display'] or p['commodity']} "
@@ -858,7 +1144,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
 
     # ── overlay ───────────────────────────────────────────────────────────────
 
-    OVERLAY_PANELS = ("survey_compass",)
+    OVERLAY_PANELS = ("survey_compass", "rig_guide", "survey_map", "sample_guide")
 
     def _compass_limit(self) -> int:
         """How many deposits the compass lists: ``[Overlay] MaxTargets``, 1–9."""
@@ -871,36 +1157,836 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         return max(1, min(9, n))
 
     def overlay_panel(self, panel_id: str, ctx):
-        """Bearings to deposits already found on this body."""
-        if panel_id != "survey_compass" or not ctx.in_srv:
-            return None
-        if ctx.latitude is None or ctx.longitude is None or not ctx.body_radius:
-            return None
-        if self._system_address is None or self._body_id is None:
+        """The guide target first, then bearings to deposits on this body.
+
+        Shown wherever Status.json carries a latitude — orbital cruise, low
+        flight, the SRV and on foot — so one panel serves the whole approach.
+        """
+        if panel_id == "rig_guide":
+            return self._rig_panel(ctx)
+        if panel_id == "survey_map":
+            return self._map_panel(ctx)
+        if panel_id == "sample_guide":
+            return self._sample_panel(ctx)
+        if panel_id != "survey_compass":
             return None
         from core.overlay_panels import Panel
+        target = self.guide_target()
+        rows: list[tuple[str, str]] = []
+        live = (ctx.has_latlong and ctx.latitude is not None
+                and ctx.longitude is not None and bool(ctx.body_radius))
+        pin = self.pin()
+        if pin is not None and live:
+            rows.append(_target_row(nav.reading(_ctx_position(ctx), pin), pin))
+        if target is not None:
+            r = nav.reading(_ctx_position(ctx) if live else None, target)
+            rows.append(_target_row(r, target))
+        if not live or self._system_address is None or self._body_id is None:
+            return Panel(id="survey_compass", title="GUIDE", rows=rows) if rows else None
         try:
             deposits = self._db.deposits_on(self._system_address, self._body_id)
         except Exception as exc:
             self._log(f"overlay panel could not read deposits: "
                       f"{type(exc).__name__}: {exc}")
-            return None
+            deposits = []
         # A worked-out site is not somewhere to drive to. It comes back on
         # its own once the refill time is known and has passed.
         deposits = [d for d in deposits
-                    if not mining_db.is_depleted(d.get("depleted_on") or "")]
+                    if not mining_db.is_depleted(d.get("depleted_on") or "")
+                    and (target is None or d.get("deposit_id") != target.key)]
         near = nearest_deposits(ctx.latitude, ctx.longitude,
                                 float(ctx.body_radius), deposits,
                                 limit=self._compass_limit())
-        if not near:
-            return None
-        rows = []
         for dep in near:
             name = dep.get("commodity_display") or dep.get("commodity", "")
             d = dep["distance_m"]
             dist = f"{d:.0f}m" if d < 1000 else f"{d / 1000:.1f}km"
-            rows.append((name, f"{dist}  {dep['bearing']:.0f}\u00b0"))
-        return Panel(id="survey_compass", title="DEPOSITS", rows=rows)
+            cue = nav.arrow(nav.relative(dep["bearing"], ctx.heading))
+            rows.append((name, f"{dist}  {dep['bearing']:.0f}\u00b0"
+                               + (f" {cue}" if cue else "")))
+        if not rows:
+            return None
+        return Panel(id="survey_compass",
+                     title="GUIDE" if target is not None else "DEPOSITS", rows=rows)
+
+    #: Below this the ship is low enough that the map is worth showing.
+    _MAP_SHIP_ALTITUDE_M = 2000.0
+
+    def _map_panel(self, ctx):
+        """The map, in the SRV, and in the ship low over ground already mapped."""
+        if not ctx.has_latlong or ctx.latitude is None:
+            return None
+        pos = self._live_position()
+        if pos is None:
+            return None
+        on_foot = self.situation() == "foot"
+        if on_foot and self.pin() is None:
+            return None
+        if not pos.in_srv and not on_foot:
+            alt = getattr(pos, "altitude", None)
+            if alt is None or alt > self._MAP_SHIP_ALTITUDE_M or \
+                    self._cover_for(pos, create=False) is None:
+                return None
+        sc = self.map_scene(pos)
+        if sc is None:
+            return None
+        from core.overlay_panels import Panel
+        try:
+            from core.overlay import CFG_DEFAULTS as _OV
+            size = int(self._core.load_setting(
+                "Overlay", {"MapSize": _OV.get("MapSize", 240)}, warn=False)["MapSize"])
+        except Exception:
+            size = 240
+        return Panel(id="survey_map", title="MAP", scene=sc,
+                     scene_px=max(120, min(640, size)))
+
+    def _sample_panel(self, ctx):
+        """The species being sampled and the spacing to the samples taken."""
+        sv = self.sample_view(self._live_position())
+        if sv is None or not ctx.has_latlong:
+            return None
+        from core.overlay_panels import Panel
+        rows = [("SAMPLES", f"{len(sv['at'])} of 3  {sv['species']}")]
+        if sv["stage"] < 3 and sv["nearest_m"] is not None:
+            rows.append(("SPACING", f"{sv['nearest_m']:.0f} m of {sv['distance']}  "
+                                    + ("clear" if sv["clear"] else "too close")))
+        return Panel(id="sample_guide", title="EXOBIOLOGY", rows=rows)
+
+    def _rig_panel(self, ctx):
+        """The rig being placed and the spacing to those down, in the SRV."""
+        if not ctx.in_srv:
+            return None
+        from core.overlay_panels import Panel
+        pos = _ctx_position(ctx) if ctx.latitude is not None else None
+        if pos is not None:
+            pos.in_srv = True
+        v = self.rig_view(pos)
+        rows: list[tuple[str, str]] = []
+        if v["state"] == "tracing":
+            rows.append(("LAP", f"{v['perimeter_m']:.0f} m  {v['gap_m']:.0f} m to start"))
+        _, run = self._rig_state()
+        t = self.guide_target()
+        if run is not None and run.current() is not None and t is not None \
+                and t.key.startswith("rig:") and pos is not None:
+            r = nav.reading(pos, t)
+            rows.append(_target_row(r, t))
+        if v["nearest_m"] is not None:
+            rows.append(("SPACING", f"{v['nearest_m']:.0f} m  {v['spacing']}"))
+        if v["state"] == "done":
+            rows.append(("RIGS", f"{v['placed']} placed"))
+        return Panel(id="rig_guide", title="RIGS", rows=rows) if rows else None
+
+    # ── guide ─────────────────────────────────────────────────────────────────
+
+    def guide_target(self):
+        """The place being guided to, or None."""
+        return getattr(self, "_target", None)
+
+    def set_target(self, dep_id: str) -> str:
+        """Guide to deposit ``dep_id``, wherever it is."""
+        try:
+            rec = self._db.deposit(dep_id)
+        except Exception as exc:
+            return f"could not read the store: {type(exc).__name__}: {exc}"
+        if rec is None:
+            return f"{dep_id} is not in the store"
+        name = rec.get("commodity_display") or rec.get("commodity", "")
+        body = rec.get("body_name") or ""
+        self._target = nav.Target(
+            "deposit", dep_id, name, float(rec["latitude"]), float(rec["longitude"]),
+            body_name=body, system_address=rec.get("system_address"),
+            body_id=rec.get("body_id"))
+        self._live_changed()
+        return f"guiding to {name}" + (f" on {body}" if body else "")
+
+    def set_point_target(self, key: str, label: str, latitude: float,
+                         longitude: float) -> None:
+        """Guide to a point on the current body (a planned rig, say)."""
+        self._target = nav.Target("point", key, label, float(latitude), float(longitude),
+                                  body_name=self._body_name or "",
+                                  system_address=self._system_address,
+                                  body_id=self._body_id)
+        self._live_changed()
+
+    def clear_target(self) -> str:
+        if self.guide_target() is None:
+            return "no target set"
+        self._target = None
+        self._live_changed()
+        return "guide cleared"
+
+    def _guide_candidates(self) -> list[dict]:
+        """Deposits on the current body still worth driving to, nearest first
+        when there is a position, by commodity otherwise."""
+        if self._system_address is None or self._body_id is None:
+            return []
+        try:
+            deps = self._db.deposits_on(self._system_address, self._body_id)
+        except Exception:
+            return []
+        deps = [d for d in deps if not mining_db.is_depleted(d.get("depleted_on") or "")]
+        pos = self._live_position()
+        if pos is not None:
+            radius = pos.radius_m or self._db.body_radius(self._system_address,
+                                                          self._body_id)
+            near = nearest_deposits(pos.latitude, pos.longitude, float(radius), deps,
+                                    limit=len(deps) or 1, max_range_m=float("inf"))
+            return near
+        return deps
+
+    def guide_nearest(self) -> str:
+        cands = self._guide_candidates()
+        if not cands:
+            return "no deposits on this body to guide to"
+        return self.set_target(cands[0]["deposit_id"])
+
+    def next_target(self) -> str:
+        """The next deposit on this body after the current target."""
+        cands = self._guide_candidates()
+        if not cands:
+            return "no deposits on this body to guide to"
+        ids = [d["deposit_id"] for d in cands]
+        cur = self.guide_target()
+        i = ids.index(cur.key) + 1 if cur is not None and cur.key in ids else 0
+        return self.set_target(ids[i % len(ids)])
+
+    def surface_actions(self) -> list[dict]:
+        """The Surface panel's buttons for its mode, and the actions its rows
+        carry. The mode itself is the Role slot's switch (components/roles.py)."""
+        mode = self.surface_mode()
+        acts: list[dict] = []
+        if mode in ("mining", "vehicle"):
+            acts += [{"id": "guide-nearest", "label": "Guide nearest"},
+                     {"id": "guide-next", "label": "Next target"}]
+        if self.guide_target() is not None and mode != "foot":
+            acts.append({"id": "guide-clear", "label": "Clear guide"})
+        if mode == "mining":
+            trace, run = self._rig_state()
+            if trace is not None and not trace.closed:
+                acts += [{"id": "rig-finish", "label": "Finish lap"},
+                         {"id": "rig-cancel", "label": "Cancel lap"}]
+            else:
+                acts.append({"id": "rig-trace", "label": "Trace border"})
+            if run is not None and run.current() is not None:
+                acts.append({"id": "rig-skip", "label": "Next rig"})
+            acts.append({"id": "rig-mark", "label": "Rig placed"})
+            if run is not None or trace is not None:
+                acts.append({"id": "rig-clear", "label": "Clear rigs"})
+        if mode == "exobiology" and self.samples() is not None:
+            acts.append({"id": "samples-clear", "label": "Clear samples"})
+        if self.pin() is not None:
+            acts.append({"id": "pin-clear", "label": "Clear SRV pin"})
+        acts += [{"id": "map-zoom-in", "label": "Zoom in"},
+                 {"id": "map-zoom-out", "label": "Zoom out"}]
+        if mode in ("mining", "vehicle"):
+            cmap = getattr(self, "_cover", None)
+            acts.append({"id": "map-centre", "label": "Set centre"})
+            if cmap is not None and cmap.centre is not None:
+                acts += [{"id": "map-border", "label": "Set border"},
+                         {"id": "map-clear", "label": "Clear centre"}]
+        if mode == "mining":
+            view = self.live_view()
+            for d in view["deposits"]:
+                acts.append({"id": f"guide:{d['deposit_id']}",
+                             "label": d.get("commodity_display") or d.get("commodity", ""),
+                             "row": True})
+            for i, _g in enumerate(view.get("groups") or []):
+                acts.append({"id": f"group:{i}", "label": f"Group {i + 1}", "row": True})
+        return acts
+
+    def surface_action(self, action_id: str) -> str:
+        """Press one of :meth:`surface_actions`; returns what happened."""
+        if action_id.startswith("mode:"):
+            return self.set_mode(action_id.split(":", 1)[1])
+        if action_id.startswith("guide:"):
+            return self.set_target(action_id.split(":", 1)[1])
+        if action_id.startswith("group:"):
+            try:
+                return self.guide_to_group(int(action_id.split(":", 1)[1]))
+            except ValueError:
+                return "no such group on this body"
+        simple = {"mode-next": self.next_mode, "guide-nearest": self.guide_nearest,
+                  "guide-next": self.next_target, "guide-clear": self.clear_target,
+                  "samples-clear": self.clear_samples, "pin-clear": self.clear_pin,
+                  "map-zoom": self.map_zoom, "map-zoom-in": self.map_zoom_in,
+                  "map-zoom-out": self.map_zoom_out, "map-centre": self.set_map_centre,
+                  "map-border": self.set_map_border, "map-clear": self.clear_map_centre,
+                  "rig-trace": self.start_trace, "rig-finish": self.finish_trace,
+                  "rig-cancel": self.cancel_trace, "rig-skip": self.skip_rig,
+                  "rig-mark": self.mark_rig, "rig-clear": self.clear_rigs}.get(action_id)
+        if simple is not None:
+            return simple()
+        return "no such action"
+
+    def clear_pin(self) -> str:
+        if self.pin() is None:
+            return "no SRV pin set"
+        self._clear_pin()
+        return "SRV pin cleared"
+
+    def surface_footer(self) -> str:
+        """The line beside the Surface panel's buttons."""
+        mode = self.surface_mode()
+        pos = self._live_position()
+        if mode == "foot" or (self.pin() is not None and mode != "mining"):
+            if self.pin() is None:
+                return "No SRV parked"
+            return nav.describe(nav.reading(pos, self.pin()), self.pin())
+        if mode == "exobiology":
+            sv = self.sample_view(pos)
+            if sv is None:
+                return "No species being sampled"
+            n = len(sv["at"])
+            if sv["nearest_m"] is None:
+                return f"{sv['species']}: {n} of 3 taken"
+            state = "clear" if sv["clear"] else "too close"
+            return (f"{sv['species']}: {n} of 3 · {sv['nearest_m']:.0f} m of "
+                    f"{sv['distance']} m — {state}")
+        t = self.guide_target()
+        if t is None:
+            return "No guide target"
+        return nav.describe(self.live_view()["reading"], t)
+
+    def _live_position(self):
+        """The latest position, or None when it is stale."""
+        pos = POSITIONS.latest()
+        if pos is None or (time.time() - pos.ts) > _POSITION_STALE_S:
+            return None
+        return pos
+
+    def live_view(self) -> dict:
+        """What the Mining window's Surface tab draws, read once."""
+        pos = self._live_position()
+        target = self.guide_target()
+        radius = None
+        if self._system_address is not None and self._body_id is not None:
+            try:
+                radius = self._db.body_radius(self._system_address, self._body_id)
+            except Exception:
+                radius = None
+        pin = self.pin()
+        view = {"position": pos, "target": target,
+                "reading": nav.reading(pos, target, radius),
+                "body_name": self._body_name or (pos.body_name if pos else ""),
+                "system_name": self._system_name, "deposits": [],
+                "rigs": self.rig_view(pos),
+                "mode": self.surface_mode(), "situation": self.situation(),
+                "chosen": self.mode_chosen(), "pin": pin,
+                "pin_reading": nav.reading(pos, pin, radius) if pin is not None else None,
+                "samples": self.sample_view(pos)}
+        if self._system_address is None or self._body_id is None:
+            return view
+        try:
+            deps = self._db.deposits_on(self._system_address, self._body_id)
+        except Exception:
+            deps = []
+        if pos is not None and (pos.radius_m or radius) \
+                and nav.same_body(pos.body_name, nav.Target("point", "", "", 0, 0,
+                                                            body_name=self._body_name)):
+            deps = nearest_deposits(pos.latitude, pos.longitude,
+                                    float(pos.radius_m or radius), deps,
+                                    limit=len(deps) or 1, max_range_m=float("inf"))
+            for d in deps:
+                d["relative"] = nav.relative(d["bearing"], pos.heading)
+        measured = self.measured() if deps else {}
+        for d in deps:
+            mined = self.cycle_tons(d)
+            d["mined"] = mined
+            d["left"] = stats.tons_left(d.get("rigs"),
+                                        d.get("density_observed") or d.get("density_claimed")
+                                        or "", mined, measured)
+            d["refill"] = stats.refill_state(d.get("depleted_on") or "")
+        view["deposits"] = deps
+        view["groups"] = self.body_groups()
+        view["group_radius"] = self.group_radius()
+        view["ground"] = self.body_ground()
+        if view["ground"]:
+            view["odds"] = self.ground_odds().get(view["ground"])
+        if pos is not None and view["groups"]:
+            r = pos.radius_m or radius
+            from core.geo import bearing, surface_distance
+            for g in view["groups"]:
+                g["distance_m"] = surface_distance(pos.latitude, pos.longitude, *g["centre"], r)
+                g["relative"] = nav.relative(bearing(pos.latitude, pos.longitude,
+                                                     *g["centre"]), pos.heading)
+        return view
+
+    # ── what the records say: groups, tons, grounds ───────────────────────────
+
+    def group_radius(self) -> float:
+        return float(getattr(self, "_group_radius", stats.GROUP_RADIUS_M))
+
+    def body_groups(self) -> list[dict]:
+        """One-stop groups on the current body (core/surface_stats.py)."""
+        if self._system_address is None or self._body_id is None:
+            return []
+        try:
+            deps = self._db.deposits_on(self._system_address, self._body_id)
+            radius = self._db.body_radius(self._system_address, self._body_id)
+        except Exception:
+            return []
+        for d in deps:
+            d["depleted"] = mining_db.is_depleted(d.get("depleted_on") or "")
+        return stats.groups(deps, radius, self.group_radius())
+
+    def guide_to_group(self, index: int) -> str:
+        gs = self.body_groups()
+        if not 0 <= index < len(gs):
+            return "no such group on this body"
+        g = gs[index]
+        self.set_point_target(f"group:{index}", f"Group {index + 1} ({g['rigs']} rigs)",
+                              *g["centre"])
+        return f"guiding to group {index + 1}: {g['rigs']} rigs in {len(g['members'])} deposits"
+
+    def measured(self) -> dict:
+        """Own tons per rig by density, from completed cycles."""
+        try:
+            return stats.measured_per_rig(self._db.cycles())
+        except Exception:
+            return {}
+
+    def cycle_tons(self, dep: dict) -> int:
+        """Tons refined at ``dep`` since its last depletion date."""
+        try:
+            return self._db.tons_since(dep["deposit_id"], dep.get("depleted_on") or "")
+        except Exception:
+            return 0
+
+    def body_ground(self) -> str:
+        if self._system_address is None or self._body_id is None:
+            return ""
+        try:
+            b = self._db.body(self._system_address, self._body_id) or {}
+        except Exception:
+            return ""
+        return stats.ground(b.get("planet_class", ""), b.get("volcanism", ""))
+
+    def ground_odds(self) -> dict:
+        return stats.ground_odds(self.deposit_records())
+
+    def _live_signature(self) -> tuple:
+        """What the Surface tab shows, coarsely: a change is worth a redraw."""
+        view = self.live_view()
+        r = view["reading"]
+        rv = view["rigs"]
+        rigs = (rv["state"], rv["placed"], rv["index"], rv["fixes"] // 5,
+                None if rv["nearest_m"] is None else int(rv["nearest_m"]), rv["message"])
+        pr = view["pin_reading"] or {}
+        sv = view["samples"] or {}
+        rigs += (view["mode"], view["situation"], view["chosen"], pr.get("state"),
+                 None if pr.get("distance_m") is None else int(pr["distance_m"] // 5),
+                 None if pr.get("relative") is None else int(pr["relative"] // 10),
+                 len(sv.get("at") or []), len(view["deposits"]),
+                 None if sv.get("nearest_m") is None else int(sv["nearest_m"] // 5))
+        d = r.get("distance_m")
+        rel = r.get("relative")
+        t = self.guide_target()
+        pos = self._live_position()
+        return (t.key if t else None, r.get("state"),
+                None if d is None else int(d // (10 if d < 2000 else 100)),
+                None if rel is None else int(rel // 10),
+                (round(pos.latitude, 4), round(pos.longitude, 4)) if pos else None,
+                self._body_id, rigs, self._map_zoom(), getattr(self, "_cover_version", 0),
+                None if pos is None or pos.heading is None else int(pos.heading) // 5)
+
+    def _live_changed(self) -> None:
+        """Ask the windows to redraw the Surface panel."""
+        gq = getattr(getattr(self, "_core", None), "gui_queue", None)
+        if gq:
+            gq.put(("plugin_refresh", "surface_live"))
+
+    # ── rigs: trace the edge, plan, place ────────────────────────────────────
+
+    def _rig_state(self):
+        return getattr(self, "_trace", None), getattr(self, "_run", None)
+
+    def _rig_say(self, text: str) -> str:
+        self._rig_msg = text
+        self._live_changed()
+        return text
+
+    def _srv_fix(self):
+        """(position, radius) while in the SRV on a known body, else None."""
+        pos = self._live_position()
+        if pos is None or not pos.in_srv:
+            return None
+        radius = pos.radius_m
+        if not radius and self._system_address is not None and self._body_id is not None:
+            radius = self._db.body_radius(self._system_address, self._body_id)
+        return (pos, float(radius)) if radius else None
+
+    def start_trace(self) -> str:
+        fix = self._srv_fix()
+        if fix is None:
+            return "no live position in the SRV — board it at the edge of the deposit"
+        pos, radius = fix
+        self._trace = rig_plan.Trace(pos.body_name, radius)
+        self._trace.add(pos.latitude, pos.longitude, pos.body_name)
+        self._run = None
+        self._zoom = surface_map.RIG_HALF
+        return self._rig_say("tracing — drive once round the edge, back to here")
+
+    def finish_trace(self) -> str:
+        trace, _ = self._rig_state()
+        if trace is None:
+            return "no lap being driven"
+        if len(trace.fixes) < 3:
+            return "not enough of the edge driven yet"
+        trace.finish()
+        # Off the interface's thread: a large outline takes a second or two.
+        threading.Thread(target=self._plan_trace, daemon=True, name="edld-rigplan").start()
+        return self._rig_say("lap closed — planning rigs")
+
+    def cancel_trace(self) -> str:
+        self._trace = None
+        return self._rig_say("lap cancelled")
+
+    def clear_rigs(self) -> str:
+        trace, run = self._rig_state()
+        self._trace = None
+        self._run = None
+        t = self.guide_target()
+        if t is not None and t.key.startswith("rig:"):
+            self._target = None
+        return self._rig_say("rigs cleared")
+
+    def skip_rig(self) -> str:
+        _, run = self._rig_state()
+        if run is None or run.current() is None:
+            return "no planned rig to skip"
+        run.skip()
+        return self._rig_say(self._guide_rig())
+
+    def mark_rig(self) -> str:
+        """A rig put down where the SRV is, by hand."""
+        fix = self._srv_fix()
+        if fix is None:
+            return "no live position in the SRV"
+        pos, radius = fix
+        _, run = self._rig_state()
+        if run is None or (run.body and pos.body_name and run.body != pos.body_name):
+            run = self._run = rig_plan.RigRun(pos.body_name, radius)
+        near = run.nearest_placed(pos.latitude, pos.longitude)
+        run.mark(pos.latitude, pos.longitude)
+        note = "" if near is None else f", {near:.0f} m from the nearest"
+        return self._rig_say(f"rig {len(run.placed)} placed{note}. " + self._guide_rig())
+
+    def _plan_trace(self) -> None:
+        """Plan rigs inside the closed lap, guide to the first, and fill the
+        deposit's rig count if it has none."""
+        trace, _ = self._rig_state()
+        if trace is None:
+            return
+        spots = trace.plan()
+        self._run = rig_plan.RigRun(trace.body, trace.radius, spots)
+        area = trace.area()
+        filled = self._fill_rigs(trace, len(spots))
+        self._rig_say(f"lap closed: {area:,.0f} m², room for about {len(spots)} "
+                      f"rig{'s' if len(spots) != 1 else ''}{filled}. "
+                      + self._guide_rig())
+
+    def _fill_rigs(self, trace, count: int) -> str:
+        """Write ``count`` as the rig count of the deposit the lap went round,
+        when it has none. Returns a note for the message."""
+        centre = trace.centre()
+        if centre is None or not count or self._system_address is None \
+                or self._body_id is None:
+            return ""
+        try:
+            near = self._db.nearest_deposit(self._system_address, self._body_id,
+                                            centre[0], centre[1], trace.radius)
+            if near is None or near.get("rigs") not in (None, ""):
+                return ""
+            self._db.annotate_deposit(near["deposit_id"], rigs=count)
+        except Exception as exc:
+            self._log(f"rig count not saved: {type(exc).__name__}: {exc}")
+            return ""
+        name = near.get("commodity_display") or near.get("commodity", "")
+        return f"; {name} recorded as {count} rig{'s' if count != 1 else ''}"
+
+    def _guide_rig(self) -> str:
+        """Point the guide at the next planned rig. Returns a sentence."""
+        _, run = self._rig_state()
+        if run is None or not run.planned:
+            return ""
+        cur = run.current()
+        if cur is None:
+            t = self.guide_target()
+            if t is not None and t.key.startswith("rig:"):
+                self._target = None
+            return f"all {len(run.planned)} planned rigs done."
+        n = len(run.planned)
+        self.set_point_target(f"rig:{run.index}", f"Rig {run.index + 1} of {n}", *cur)
+        return f"guiding to rig {run.index + 1} of {n}."
+
+    def _rig_tick(self) -> None:
+        trace, run = self._rig_state()
+        if trace is None and run is None:
+            return
+        fix = self._srv_fix()
+        if fix is None:
+            return
+        pos, _radius = fix
+        if trace is not None and not trace.closed:
+            trace.add(pos.latitude, pos.longitude, pos.body_name)
+            if trace.closed:
+                self._plan_trace()
+            return
+        if run is not None and run.update(pos.latitude, pos.longitude, time.time(),
+                                          pos.body_name):
+            self._rig_say(f"rig {len(run.placed)} placed. " + self._guide_rig())
+
+    def rig_view(self, pos=None) -> dict:
+        """The trace and the run, for the Surface tab and the overlay."""
+        trace, run = self._rig_state()
+        out = {"state": "", "fixes": 0, "perimeter_m": 0.0, "gap_m": 0.0, "area_m2": 0.0,
+               "planned": 0, "index": 0, "placed": 0, "nearest_m": None, "spacing": "",
+               "message": getattr(self, "_rig_msg", "")}
+        if trace is not None:
+            out.update({k: v for k, v in trace.summary().items() if k != "closed"})
+            out["state"] = "planned" if trace.closed else "tracing"
+        if run is not None:
+            out["planned"], out["index"], out["placed"] = (len(run.planned), run.index,
+                                                           len(run.placed))
+            if out["state"] != "tracing":
+                out["state"] = "placing"
+            if run.done:
+                out["state"] = "done"
+            if pos is not None and pos.in_srv:
+                d = run.nearest_placed(pos.latitude, pos.longitude)
+                out["nearest_m"] = d
+                out["spacing"] = rig_plan.spacing_state(d)
+        return out
+
+    # ── the map: ground covered, centre, sweep circles ────────────────────────
+
+    #: Save a map this often while it is being added to, and when the SRV is
+    #: left or the body is.
+    _COVER_SAVE_S = 30.0
+
+    def _map_zoom(self):
+        """surface_map.SITE, or one of surface_map.HALVES."""
+        return getattr(self, "_zoom", surface_map.SITE)
+
+    def _site(self, pos=None):
+        """(x, y, half) of the site view round ``pos``, or None without one."""
+        pos = pos if pos is not None else self._live_position()
+        if pos is None:
+            return None
+        cmap = self._cover_for(pos, create=False)
+        deps, trace, run = self._map_inputs()
+        sv = self.samples()
+        key = (getattr(self, "_cover_version", 0), id(cmap),
+               cmap.centre if cmap else None, cmap.border_m if cmap else None,
+               len(deps), self._live_signature_core(), self.surface_mode(),
+               self.pin(), len(sv["at"]) if sv else -1,
+               round(pos.latitude, 3), round(pos.longitude, 3))
+        cached = getattr(self, "_site_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        show = self.surface_mode()
+        pts = [(self.pin().latitude, self.pin().longitude)] if self.pin() is not None else []
+        sv = self.samples()
+        if show == "exobiology" and sv is not None:
+            pts += list(sv["at"])
+        site = surface_map.site_view(
+            pos, cover=cmap, driven=show != "foot",
+            deposits=deps if show in ("mining", "vehicle") else (),
+            run=run if show == "mining" else None,
+            trace=trace if show == "mining" else None, points=pts)
+        self._site_cache = (key, site)
+        return site
+
+    def _set_zoom(self, step) -> str:
+        site = self._site()
+        site_half = site[2] if site else surface_map.SITE_EMPTY_HALF
+        self._zoom = step(self._map_zoom(), site_half)
+        self._live_changed()
+        half = site_half if self._zoom is surface_map.SITE else self._zoom
+        where = "the whole site" if self._zoom is surface_map.SITE else "round you"
+        return f"map {surface_map.M.across(half)} across, {where}"
+
+    def map_zoom_in(self) -> str:
+        return self._set_zoom(surface_map.zoom_in)
+
+    def map_zoom_out(self) -> str:
+        return self._set_zoom(surface_map.zoom_out)
+
+    def map_zoom(self) -> str:
+        """One button's worth: in a step, and from the closest back out to the site."""
+        return self._set_zoom(surface_map.zoom_cycle)
+
+    def _map_inputs(self):
+        """(deposits, trace, run) the map draws on the current body."""
+        deps = []
+        if self._system_address is not None and self._body_id is not None:
+            try:
+                deps = self._db.deposits_on(self._system_address, self._body_id)
+            except Exception:
+                deps = []
+        trace, run = self._rig_state()
+        return deps, trace, run
+
+    def _cover_for(self, pos, create: bool):
+        """The coverage map under ``pos`` on the current body, loading or
+        starting one as needed."""
+        if self._system_address is None or self._body_id is None or pos is None:
+            return None
+        cmap = getattr(self, "_cover", None)
+        if cmap is not None and (cmap.system_address, cmap.body_id) == \
+                (self._system_address, self._body_id) and cmap.reaches(pos.latitude,
+                                                                      pos.longitude):
+            return cmap
+        if cmap is not None and cmap.dirty:
+            self._save_cover()
+        now = time.time()
+        key = (self._system_address, self._body_id)
+        miss = getattr(self, "_cover_miss", None)
+        if not create and miss is not None and miss[0] == key and now - miss[1] < 10.0:
+            return None
+        try:
+            store = self._cover_store()
+            cmap = store.near(self._system_address, self._body_id,
+                              pos.latitude, pos.longitude)
+        except Exception as exc:
+            self._log(f"coverage store unavailable: {type(exc).__name__}: {exc}")
+            return None
+        if cmap is None and create:
+            radius = pos.radius_m or self._db.body_radius(self._system_address, self._body_id)
+            cmap = cov.CoverageMap(self._system_address, self._body_id,
+                                   self._body_name or pos.body_name, float(radius),
+                                   (pos.latitude, pos.longitude))
+        if cmap is None:
+            self._cover_miss = (key, now)
+            return None
+        self._cover = cmap
+        return cmap
+
+    def _cover_store(self):
+        store = getattr(self, "_covers", None)
+        if store is None:
+            store = self._covers = cov.get_store()
+        return store
+
+    def _save_cover(self) -> None:
+        cmap = getattr(self, "_cover", None)
+        if cmap is None or not cmap.dirty:
+            return
+        try:
+            self._cover_store().save(cmap)
+            self._cover_saved = time.time()
+        except Exception as exc:
+            self._log(f"coverage not saved: {type(exc).__name__}: {exc}")
+
+    def _cover_tick(self) -> None:
+        pos = self._live_position()
+        if pos is None or not pos.in_srv:
+            if getattr(self, "_was_in_srv", False):
+                self._save_cover()
+            self._was_in_srv = False
+            return
+        self._was_in_srv = True
+        cmap = self._cover_for(pos, create=True)
+        if cmap is None:
+            return
+        if cmap.stamp(pos.latitude, pos.longitude):
+            self._cover_version = getattr(self, "_cover_version", 0) + 1
+        if cmap.dirty and time.time() - getattr(self, "_cover_saved", 0.0) > self._COVER_SAVE_S:
+            self._save_cover()
+
+    def set_map_centre(self) -> str:
+        pos = self._live_position()
+        cmap = self._cover_for(pos, create=True)
+        if cmap is None:
+            return "no live position on a known body"
+        cmap.centre = (pos.latitude, pos.longitude)
+        cmap.border_m = None
+        cmap.dirty = True
+        self._save_cover()
+        radii = ", ".join(f"{r / 1000:g}" for r in cov.sweep_radii())
+        self._live_changed()
+        return f"centre set — drive circles of {radii} km round it, or set a border"
+
+    def set_map_border(self) -> str:
+        pos = self._live_position()
+        cmap = self._cover_for(pos, create=False)
+        if cmap is None or cmap.centre is None:
+            return "no centre set on this map"
+        from core.geo import surface_distance
+        cmap.border_m = surface_distance(pos.latitude, pos.longitude, *cmap.centre,
+                                         cmap.radius)
+        cmap.dirty = True
+        self._save_cover()
+        radii = ", ".join(f"{r / 1000:g}" for r in cov.sweep_radii(cmap.border_m))
+        self._live_changed()
+        return f"border {cmap.border_m / 1000:.1f} km out — circles at {radii} km"
+
+    def clear_map_centre(self) -> str:
+        cmap = getattr(self, "_cover", None)
+        if cmap is None or cmap.centre is None:
+            return "no centre set"
+        cmap.centre, cmap.border_m = None, None
+        cmap.dirty = True
+        self._save_cover()
+        self._live_changed()
+        return "centre cleared"
+
+    def map_scene(self, pos=None) -> dict | None:
+        """The Surface map around the commander, or None without a position."""
+        pos = pos if pos is not None else self._live_position()
+        if pos is None or not (pos.radius_m or self._body_id is not None):
+            return None
+        on_foot = self.situation() == "foot" or \
+            bool(getattr(getattr(self._core, "state", None), "on_foot", False))
+        mode = "srv" if pos.in_srv else ("foot" if on_foot else "ship")
+        cmap = self._cover_for(pos, create=False)
+        key = (round(pos.latitude, 5), round(pos.longitude, 5),
+               None if pos.heading is None else int(pos.heading) // 5, mode,
+               self._map_zoom(), getattr(self, "_cover_version", 0),
+               id(cmap), cmap.centre if cmap else None, cmap.border_m if cmap else None,
+               self._live_signature_core(), self.surface_mode(), self.pin(),
+               len((self.samples() or {}).get("at") or []))
+        cached = getattr(self, "_scene_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        deps, trace, run = self._map_inputs()
+        for d in deps:
+            d["depleted"] = mining_db.is_depleted(d.get("depleted_on") or "")
+        radius = self._db.body_radius(self._system_address, self._body_id) \
+            if self._body_id is not None else 0
+        gs = stats.groups(deps, pos.radius_m or radius, self.group_radius()) if deps else []
+        zoom = self._map_zoom()
+        site = self._site(pos) if zoom is surface_map.SITE else None
+        sc = surface_map.build(pos, zoom=zoom, cover=cmap, deposits=deps,
+                               target=self.guide_target(), run=run, trace=trace,
+                               mode=mode, body_label=self._body_name or pos.body_name,
+                               groups=gs, group_radius=self.group_radius(), site=site,
+                               show=self.surface_mode(), pin=self.pin(),
+                               samples=self.samples())
+        self._scene_cache = (key, sc)
+        return sc
+
+    def _live_signature_core(self) -> tuple:
+        """The parts of the rigs and target a map draws."""
+        trace, run = self._rig_state()
+        t = self.guide_target()
+        return (t.key if t else None,
+                len(trace.fixes) if trace else -1, bool(trace and trace.closed),
+                (run.index, len(run.placed), len(run.planned)) if run else None)
+
+    def _live_tick(self) -> None:
+        try:
+            self._cover_tick()
+        except Exception as exc:
+            self._log(f"coverage tick failed: {type(exc).__name__}: {exc}")
+        try:
+            self._rig_tick()
+        except Exception as exc:
+            self._log(f"rig tick failed: {type(exc).__name__}: {exc}")
+        sig = self._live_signature()
+        if sig != getattr(self, "_live_sig", None):
+            self._live_sig = sig
+            self._live_changed()
 
     # ── display ───────────────────────────────────────────────────────────────
 
@@ -1006,6 +2092,10 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         self._flush_pending()
         if self._prox is not None and self._prox_enabled:
             self.check_proximity()
+        try:
+            self._live_tick()
+        except Exception as exc:
+            self._log(f"surface view tick failed: {type(exc).__name__}: {exc}")
 
     def _prox_loop(self) -> None:
         while not self._stop_prox.wait(_PROX_TICK_S):

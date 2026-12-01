@@ -59,7 +59,43 @@ _SCANNED = (
     "SearchAndRescue", "SellDrones", "SellExplorationData",
     "SellMicroResources", "SellOrganicData", "ShipTargeted", "ShipyardBuy",
     "ShipyardSell", "ShipyardTransfer", "Statistics", "USSDrop",
+    # core/squadron.py: which squadron a squadron carrier's figures belong to.
+    "SquadronStartup", "JoinedSquadron", "SquadronCreated", "SquadronPromotion",
+    "SquadronDemotion", "LeftSquadron", "KickedFromSquadron", "DisbandedSquadron",
 )
+
+
+from core.squadron import NAMING as _SQ_NAMING, ENDING as _SQ_ENDING
+
+
+def _carrier_kind(ev: dict) -> str:
+    """'squadron' for a squadron carrier's event, 'fleet' otherwise (events
+    from before CarrierType was written are the commander's own)."""
+    return "squadron" if "squadron" in str(ev.get("CarrierType", "")).lower() else "fleet"
+
+
+def _carrier_result(kind, stats, finance, deposits, withdrawals) -> dict:
+    """One carrier's figures: its latest CarrierStats, the latest
+    CarrierFinance balances and lifetime CarrierBankTransfer flow."""
+    st = stats.get(kind) or {}
+    fin = finance.get(kind) or {}
+    # CarrierStats carries the balances too: the newer of the two holds.
+    if (st.get("Finance") and str(st.get("timestamp", "")) > str(fin.get("timestamp", ""))):
+        fin = st["Finance"]
+    return {
+        "stats":          st,
+        "callsign":       st.get("Callsign", ""),
+        "name":           st.get("Name", ""),
+        "type":           st.get("CarrierType", ""),
+        "fuel_level":     st.get("FuelLevel", 0),
+        "jump_range":     st.get("JumpRangeCurr", 0),
+        "total_capacity": (st.get("SpaceUsage", {}) or {}).get("TotalCapacity", 0),
+        "bank_balance":   fin.get("CarrierBalance", 0),
+        "bank_reserve":   fin.get("ReserveBalance", 0),
+        "bank_available": fin.get("AvailableBalance", 0),
+        "bank_deposits":    deposits.get(kind, 0),
+        "bank_withdrawals": withdrawals.get(kind, 0),
+    }
 
 
 def _history_events() -> tuple[str, ...]:
@@ -92,13 +128,13 @@ _ACC = (
     "market_sell_count", "market_sell_revenue", "market_sell_profit",
     "latest_credits", "latest_credits_ts", "latest_statistics",
     "latest_statistics_ts", "current_system", "rc_fid", "rc_balance",
-    "rc_flow",
+    "rc_flow", "squadron_id", "squadron_carrier_sqid",
 )
 
 #: Bump when what the scan accumulates changes meaning, to discard saved
 #: checkpoints. Any change to this file or to core/credit_flows.py, or a new
 #: EDLD version, discards them anyway.
-CHECKPOINT_VERSION = 1
+CHECKPOINT_VERSION = 2
 
 
 class _Checkpoint:
@@ -285,11 +321,11 @@ class JournalHistoryPlugin(BasePlugin):
         # Sliding window of recent activity classifications (most recent last).
         pp_recent_activity: list[str] = []
 
-        # Fleet carrier — most recent CarrierStats snapshot.  Authoritative
-        # for capacity / current jump range / fuel, and lets the Navigation
-        # block auto-fill the carrier route form.
+        # Most recent CarrierStats per kind ("fleet", "squadron"; see
+        # _carrier_kind).  Authoritative for capacity / current jump range /
+        # fuel, and lets the Navigation block auto-fill the carrier route form.
         latest_carrier_stats: dict = {}
-        latest_carrier_ts    = ""
+        latest_carrier_ts: dict    = {}
 
         # Combat / income
         bounties_earned   = 0
@@ -327,10 +363,11 @@ class JournalHistoryPlugin(BasePlugin):
         # user needs them visible to understand where their "missing"
         # credits went.  Plus the latest CarrierFinance snapshot gives the
         # current carrier balance / reserve / available.
-        cbank_deposits    = 0
-        cbank_withdrawals = 0
+        # Each keyed by carrier kind, as latest_carrier_stats.
+        cbank_deposits: dict    = {}
+        cbank_withdrawals: dict = {}
         latest_cfinance: dict = {}
-        latest_cfinance_ts   = ""
+        latest_cfinance_ts: dict = {}
 
         # Trade accuracy — Statistics.Trading.Goods_Sold is unreliable, so
         # count tons / revenue / profit from MarketSell events directly.
@@ -360,6 +397,12 @@ class JournalHistoryPlugin(BasePlugin):
         rc_balance: int | None = None
         rc_flow = 0
 
+        # The squadron the commander is in (SquadronID, None out of one), and
+        # the one they were in when the squadron carrier last reported: its
+        # figures stand only while the two are the same.
+        squadron_id = None
+        squadron_carrier_sqid = None
+
         # Carry on from the last run's checkpoint: the journals it covered
         # are not read again.
         if resume is not None:
@@ -381,7 +424,7 @@ class JournalHistoryPlugin(BasePlugin):
                 latest_cfinance_ts, market_sell_count, market_sell_revenue,
                 market_sell_profit, latest_credits, latest_credits_ts,
                 latest_statistics, latest_statistics_ts, current_system,
-                rc_fid, rc_balance, rc_flow,
+                rc_fid, rc_balance, rc_flow, squadron_id, squadron_carrier_sqid,
             ) = (resume[k] for k in _ACC)
 
         # Only the events this scan reads (HISTORY_EVENTS), from the journal
@@ -569,9 +612,9 @@ class JournalHistoryPlugin(BasePlugin):
                         except Exception:
                             pass
                 pp_active = bool(snap_power)
-                snap = ev.get("Merits", 0)
-                if snap and snap > pp_total_merits:
-                    pp_total_merits = snap   # use login snapshot as floor
+                merits = ev.get("Merits", 0)
+                if merits and merits > pp_total_merits:
+                    pp_total_merits = merits   # use login snapshot as floor
 
             elif name == "PowerplayMerits" and pp_active:
                 ev_power = ev.get("Power") or ""
@@ -744,14 +787,18 @@ class JournalHistoryPlugin(BasePlugin):
 
             # ── Carrier bank transfers — neutral but tracked ───────────
             elif name == "CarrierBankTransfer":
-                cbank_deposits    += int(ev.get("Deposit",  0) or 0)
-                cbank_withdrawals += int(ev.get("Withdraw", 0) or 0)
+                kind = _carrier_kind(ev)
+                cbank_deposits[kind] = (cbank_deposits.get(kind, 0)
+                                        + int(ev.get("Deposit",  0) or 0))
+                cbank_withdrawals[kind] = (cbank_withdrawals.get(kind, 0)
+                                           + int(ev.get("Withdraw", 0) or 0))
 
             elif name == "CarrierFinance":
+                kind = _carrier_kind(ev)
                 ts = ev.get("timestamp", "")
-                if ts > latest_cfinance_ts:
-                    latest_cfinance_ts = ts
-                    latest_cfinance    = ev
+                if ts > latest_cfinance_ts.get(kind, ""):
+                    latest_cfinance_ts[kind] = ts
+                    latest_cfinance[kind]    = ev
 
             # ── Liquid credits snapshot (LoadGame) ─────────────────────
             elif name == "LoadGame":
@@ -767,10 +814,19 @@ class JournalHistoryPlugin(BasePlugin):
                     latest_statistics = ev
 
             elif name == "CarrierStats":
+                kind = _carrier_kind(ev)
                 ts = ev.get("timestamp", "")
-                if ts > latest_carrier_ts:
-                    latest_carrier_ts    = ts
-                    latest_carrier_stats = ev
+                if ts > latest_carrier_ts.get(kind, ""):
+                    latest_carrier_ts[kind]    = ts
+                    latest_carrier_stats[kind] = ev
+                    if kind == "squadron":
+                        squadron_carrier_sqid = squadron_id
+
+            elif name in _SQ_NAMING:
+                if ev.get("SquadronID") is not None:
+                    squadron_id = ev.get("SquadronID")
+            elif name in _SQ_ENDING:
+                squadron_id = None
 
         if snap is None:          # nothing in the newest journal to read
             snap = _snapshot(locals())
@@ -861,28 +917,21 @@ class JournalHistoryPlugin(BasePlugin):
                 # the most recent LoadGame.  Distinct from carrier bank.
                 "liquid_credits": latest_credits,
             },
-            "carrier": {
-                # Most recent CarrierStats snapshot, or {} if the commander
-                # has no fleet carrier.  SpaceUsage.TotalCapacity is the
-                # figure Spansh wants for carrier route planning.
-                "stats":         latest_carrier_stats,
-                "callsign":      latest_carrier_stats.get("Callsign", ""),
-                "name":          latest_carrier_stats.get("Name", ""),
-                "type":          latest_carrier_stats.get("CarrierType", ""),
-                "fuel_level":    latest_carrier_stats.get("FuelLevel", 0),
-                "jump_range":    latest_carrier_stats.get("JumpRangeCurr", 0),
-                "total_capacity": (latest_carrier_stats.get("SpaceUsage", {})
-                                   .get("TotalCapacity", 0)),
-                # Carrier bank: latest balance snapshot + lifetime flow.
-                # Balance is from CarrierFinance (the authoritative event
-                # for current values); deposits/withdrawals are from
-                # CarrierBankTransfer over the journal lifetime.
-                "bank_balance":   latest_cfinance.get("CarrierBalance", 0),
-                "bank_reserve":   latest_cfinance.get("ReserveBalance", 0),
-                "bank_available": latest_cfinance.get("AvailableBalance", 0),
-                "bank_deposits":     cbank_deposits,
-                "bank_withdrawals":  cbank_withdrawals,
-            },
+            # The commander's own fleet carrier, and the squadron carrier
+            # when its CarrierStats reach this commander's journal ({} when
+            # there is none).  SpaceUsage.TotalCapacity is the figure Spansh
+            # wants for carrier route planning.
+            "carrier": _carrier_result("fleet", latest_carrier_stats, latest_cfinance,
+                                       cbank_deposits, cbank_withdrawals),
+            # Only while the commander is still in the squadron it reported
+            # for; "ts" is its CarrierStats' time, for the Carrier tab to
+            # tell when the figures have gone stale.
+            "squadron_carrier": (
+                {**_carrier_result("squadron", latest_carrier_stats, latest_cfinance,
+                                   cbank_deposits, cbank_withdrawals),
+                 "ts": latest_carrier_ts.get("squadron", "")}
+                if squadron_id is not None and squadron_carrier_sqid == squadron_id
+                else _carrier_result("squadron", {}, {}, {}, {})),
             "statistics": latest_statistics,
         }
 

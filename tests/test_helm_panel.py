@@ -148,12 +148,6 @@ def test_the_rows_fill_the_height_within_bounds():
     assert H.row_height(10, lines, count, 20, 10, 4, 32, 64) == 32
 
 
-def test_the_panel_setting():
-    assert H.panel_wanted({}) is True
-    assert H.panel_wanted({"HelmPanel": False}) is False
-    assert H.panel_wanted({"HelmPanel": "false"}) is False
-
-
 # ── The automation component ──────────────────────────────────────────────────
 
 def _auto(cfg, bound=("LandingGearToggle", "PrimaryFire", "Supercruise"), pad_all=False):
@@ -321,56 +315,28 @@ def _host(p, ui=None):
                            cfg=SimpleNamespace(ui_cfg=ui or {}))
 
 
-def test_the_dashboard_strip_shows_only_while_automation_is_on():
-    app = _qt()
-    from PySide6.QtWidgets import QVBoxLayout, QWidget
-    from gui.blocks.helm import HelmBlock
-    p, _ = _auto({}, pad_all=True)
-    win = QWidget()
-    lay = QVBoxLayout(win)
-    block = HelmBlock(_host(p), compact=True)
-    lay.addWidget(block)
-    win.resize(1600, 200)
-    win.show()
-    block.refresh_data()
-    app.processEvents()
-    assert not block.isVisible()
-    p.settings = lambda: {"Enabled": True}
-    block.refresh_data()
-    app.processEvents()
-    ship = [c.id for c in H.CONTROLS if H.SHIP in c.contexts]
-    assert block.isVisible() and len(block._buttons) == len(H.cells(ship))
-    assert block._buttons[("gear",)].isEnabled() and not block._buttons[("scoop",)].isEnabled()
-    assert block._status.isHidden() and block._buttons[("honk",)].auto is False
-    block.core.cfg.ui_cfg["HelmPanel"] = False
-    block.refresh_data()
-    assert not block.isVisible()
-    win.close()
-
-
-def test_a_narrow_strip_stacks_and_edcars_packs_at_the_top():
+def test_a_narrow_panel_stacks_and_a_wide_one_packs_at_the_top():
     app = _qt()
     from gui.blocks.helm import HelmBlock
     p, _ = _auto({"Enabled": True}, pad_all=True)
-    strip = HelmBlock(_host(p), compact=True)
-    strip.resize(380, 300)
-    strip.show()
-    strip.refresh_data()
+    narrow = HelmBlock(_host(p))
+    narrow.resize(380, 300)
+    narrow.show()
+    narrow.refresh_data()
     app.processEvents()
-    assert any(len(line) == 1 and line[0][0] == "views" for line in strip._layout[0])
-    big = HelmBlock(_host(p), compact=False)
+    assert any(len(line) == 1 and line[0][0] == "views" for line in narrow._layout[0])
+    big = HelmBlock(_host(p))
     big.resize(1400, 800)
     big.show()
     big.refresh_data()
     app.processEvents()
     assert [[g for g, _c in line] for line in big._layout[0]][0] == ["ship", "throttle"]
-    # EDCARS's buttons grow into the room the section has, bars as tall as
-    # their line; the strip's keep their height.
+    # The buttons grow into the room the section has, bars as tall as their
+    # line.
     gear, bar = big._buttons[("gear",)], big._buttons[("thr-0",)]
     assert HelmBlock.LARGE[1] < gear.height() <= HelmBlock.LARGE[1] * HelmBlock.GROW
     assert bar.height() >= 2 * gear.height()
-    assert strip._buttons[("gear",)].height() == HelmBlock.COMPACT[1]
-    strip.close()
+    narrow.close()
     big.close()
 
 
@@ -380,7 +346,7 @@ def test_a_click_presses_from_edlds_window():
     p, _ = _auto({"Enabled": True})
     clicked = []
     p.press_here = clicked.append
-    block = HelmBlock(_host(p), compact=False)
+    block = HelmBlock(_host(p))
     block.refresh_data()
     block._buttons[("gear",)].click()
     app.processEvents()
@@ -396,7 +362,7 @@ def test_a_pair_presses_the_half_clicked():
     p, _ = _auto({"Enabled": True}, pad_all=True)
     clicked = []
     p.press_here = clicked.append
-    block = HelmBlock(_host(p), compact=False)
+    block = HelmBlock(_host(p))
     block.resize(1400, 800)
     block.show()
     block.refresh_data()
@@ -463,14 +429,13 @@ def test_the_terminal_strip_draws_and_presses():
     assert asyncio.run(run()) == ["gear", "tgt-prev", "tgt-next"]
 
 
-def test_both_dashboards_place_it_and_refresh_it():
+def test_both_front_ends_place_it_and_refresh_it():
     tui = (ROOT / "tui" / "app.py").read_text(encoding="utf-8")
     gui = (ROOT / "gui" / "app.py").read_text(encoding="utf-8")
     for src in (tui, gui):
         assert '"helm_update":        ["block-helm"]' in src
         assert '"automation":    "block-helm"' in src
-    assert 'HelmBlock(self._core, id=BLOCK_DOM_ID["helm"])' in tui
-    assert "HelmBlock(self._core, theme=self._theme, compact=True)" in gui
+    assert 'HelmBlock(c, id=BLOCK_DOM_ID["helm"])' in tui
 
 
 def test_only_the_button_just_pressed_is_lit():
@@ -478,7 +443,7 @@ def test_only_the_button_just_pressed_is_lit():
     from gui.blocks.helm import HelmBlock
     p, _ = _auto({"Enabled": True}, pad_all=True)
     p.press_here = lambda cid: None
-    block = HelmBlock(_host(p), compact=False)
+    block = HelmBlock(_host(p))
     block.resize(1400, 800)
     block.show()
     block.refresh_data()

@@ -41,7 +41,7 @@ from core.state import (
     load_session_state,
     save_session_state,
 )
-from data.ships import is_suit, suit_display
+from data.ships import event_vehicle_type, is_srv_type, is_suit, suit_display
 from core.emit import (
     Terminal,
     Emitter,
@@ -196,6 +196,7 @@ def _poll_status_json(
 
       Flags   (int)   — bit 0x08: ShieldsUp, bit 0x2000000: InFighter
       Balance (int)   — live credit balance; updates immediately on spend
+      Fuel.FuelReservoir, Pips — the Ship window's Stats tab
 
     Status.json does NOT expose hull integrity (Health).
     """
@@ -255,6 +256,18 @@ def _poll_status_json(
                         last_fuel = fuel_main
                         state.fuel_current = float(fuel_main)
                         changed = True
+                    if not in_vehicle:
+                        res = (data.get("Fuel") or {}).get("FuelReservoir")
+                        res = round(float(res), 2) if isinstance(res, (int, float)) else None
+                        if res is not None and res != state.fuel_reservoir:
+                            state.fuel_reservoir = res
+                            changed = True
+                        pips = data.get("Pips")
+                        if (isinstance(pips, list) and len(pips) == 3
+                                and all(isinstance(x, int) for x in pips)
+                                and pips != state.ship_pips):
+                            state.ship_pips = list(pips)
+                            changed = True
 
                     # ── Credit balance (live spend tracking) ──────────
                     balance = data.get("Balance")
@@ -276,6 +289,19 @@ def _poll_status_json(
                     if on_foot != last_on_foot:
                         last_on_foot = on_foot
                         changed = True
+                    # ── Suit vitals on foot (the Surface panel's Combat mode) ─
+                    if on_foot:
+                        vitals = (data.get("Health"), data.get("Oxygen"),
+                                  data.get("Temperature"),
+                                  data.get("SelectedWeapon_Localised") or data.get("SelectedWeapon"))
+                    else:
+                        vitals = (None, None, None, None)
+                    if vitals != (state.suit_health, state.suit_oxygen,
+                                  state.suit_temperature, state.suit_weapon):
+                        (state.suit_health, state.suit_oxygen,
+                         state.suit_temperature, state.suit_weapon) = vitals
+                        if gui_queue:
+                            gui_queue.put(("plugin_refresh", "surface_live"))
                     if has_ll:
                         state.surface_latitude  = data.get("Latitude")
                         state.surface_longitude = data.get("Longitude")
@@ -324,6 +350,39 @@ def _poll_status_json(
 
 
 # ── Journal utilities ─────────────────────────────────────────────────────────
+
+def windows_saved_games() -> Path | None:
+    """The Saved Games known folder on Windows, wherever it has been moved."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD),
+                        ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+        raw = uuid.UUID("4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4").bytes_le
+        folder_id = GUID.from_buffer_copy(raw)
+        out = ctypes.c_wchar_p()
+        shell32 = ctypes.WinDLL("shell32")
+        ole32 = ctypes.WinDLL("ole32")
+        shell32.SHGetKnownFolderPath.argtypes = [
+            ctypes.POINTER(GUID), wintypes.DWORD, wintypes.HANDLE,
+            ctypes.POINTER(ctypes.c_wchar_p)]
+        shell32.SHGetKnownFolderPath.restype = ctypes.c_long
+        if shell32.SHGetKnownFolderPath(ctypes.byref(folder_id), 0, None,
+                                        ctypes.byref(out)) != 0:
+            return None
+        try:
+            return Path(out.value) if out.value else None
+        finally:
+            ole32.CoTaskMemFree(out)
+    except Exception:
+        return None
+
 
 def find_latest_journal(journal_dir: Path) -> Path | None:
     journals = sorted(journal_dir.glob("Journal*.log"), reverse=True)
@@ -386,6 +445,9 @@ def bootstrap_slf(state: MonitorState, journal_dir: Path, trace_mode: bool = Fal
     from core.journal_index import index_for
     STATE_EVENTS = {"LaunchFighter", "DockFighter", "FighterDestroyed"}
     slf_state_known = False
+    from data.ships import SRV_TYPE_NAMES
+    if state.slf_type in SRV_TYPE_NAMES.values():
+        state.slf_type = None         # an SRV restock once taken for the fighter
     slf_type_known  = state.slf_type is not None
 
     for fname, je in index_for(journal_dir).events(STATE_EVENTS | {"RestockVehicle"},
@@ -398,16 +460,6 @@ def bootstrap_slf(state: MonitorState, journal_dir: Path, trace_mode: bool = Fal
                 state.slf_docked   = False
                 lo = je.get("Loadout", "")
                 state.slf_loadout  = lo or state.slf_loadout
-                # Resolve type from LaunchFighter - Type field may be absent
-                # when only one fighter type is stocked (Frontier limitation).
-                if not slf_type_known:
-                    _ft = je.get("Type", "")
-                    if _ft:
-                        state.slf_type = resolve_fighter_name(_ft, lo or "")
-                        slf_type_known = True
-                        trace(f"SLF bootstrap: type={state.slf_type!r} from LaunchFighter", trace_mode)
-                    # else: Type absent (Frontier omits when one type stocked)
-                    # RestockVehicle scan below will resolve it
                 trace(f"SLF bootstrap: deployed from {fname}", trace_mode)
             elif ev == "DockFighter":
                 state.slf_deployed = False
@@ -420,8 +472,14 @@ def bootstrap_slf(state: MonitorState, journal_dir: Path, trace_mode: bool = Fal
                 trace(f"SLF bootstrap: destroyed from {fname}", trace_mode)
             slf_state_known = True
 
-        # LaunchFighter (NPC-controlled) is most authoritative for type.
-        if not slf_type_known and ev == "RestockVehicle":
+        # LaunchFighter (NPC-controlled) is most authoritative for type; its
+        # Type may be absent when only one fighter type is stocked.
+        if (not slf_type_known and ev == "LaunchFighter"
+                and not je.get("PlayerControlled", True) and event_vehicle_type(je)):
+            state.slf_type = resolve_fighter_name(event_vehicle_type(je), je.get("Loadout", "") or "")
+            slf_type_known = True
+            trace(f"SLF bootstrap: type={state.slf_type!r} from LaunchFighter", trace_mode)
+        elif not slf_type_known and ev == "RestockVehicle" and not is_srv_type(je.get("Type", "")):
             ft  = je.get("Type", "")
             lo  = je.get("Loadout", "")
             # Skip restocks without a Loadout — Frontier omits it
@@ -1202,7 +1260,7 @@ def handle_event(
                     timestamp=logtime, loglevel=2,
                 )
 
-            case "RestockVehicle":
+            case "RestockVehicle" if not is_srv_type(j.get("Type", "")):
                 ft   = j.get("Type", "")
                 lo   = j.get("Loadout", "")
                 lkey = (ft, lo)
@@ -1732,6 +1790,14 @@ def monitor_journal(
     print(f"{Terminal.YELL}Journal file:{Terminal.END} {jfile}")
     state.in_preload = True
 
+    # Journals before this one that EDLD never saw: the uploaders catch up on
+    # them first (core/upload_catchup.py).
+    try:
+        from core.upload_catchup import catch_up
+        catch_up(jfile, journal_dir, state, plugin_dispatch)
+    except Exception as exc:
+        trace(f"upload catch-up failed: {exc}", trace_mode)
+
     bootstrap_last_session_end(state, journal_dir, jfile, trace_mode)
 
     # A line the game has only half written is held back until the rest
@@ -1795,6 +1861,8 @@ def monitor_journal(
         # banner belongs to EDLD starting, not to the game opening a file.
         if not state.monitoring_announced:
             state.monitoring_announced = True
+            from core import startup
+            startup.mark("current journal replayed")
             _announce_monitoring(state, emitter)
 
         # ── Live tail loop ────────────────────────────────────────────────
@@ -1930,12 +1998,22 @@ def run_monitor(
     except FileNotFoundError:
         _monitor_died("Journal file not found", state, core)
         if threading.current_thread() is threading.main_thread():
+            _hold_console()
             sys.exit(1)
 
     except Exception as e:
         _monitor_died(f"Fatal error: {e}", state, core)
         if threading.current_thread() is threading.main_thread():
+            _hold_console()
             sys.exit(1)
+
+
+def _hold_console() -> None:
+    try:
+        from core.win_console import hold_own_console
+        hold_own_console()
+    except Exception:
+        pass
 
 
 def _monitor_died(summary: str, state: MonitorState, core=None) -> None:

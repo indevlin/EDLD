@@ -261,6 +261,12 @@ class MonitorState:
         self.ship_drive = None                    # core.fsd.Drive from the Loadout
         self.ship_has_scoop: bool | None = None   # a fuel scoop fitted (Loadout)
         self.ship_id = None                       # Loadout ShipID: a ship change re-plots
+        # On foot, from Status.json: Health and Oxygen 0..1, Temperature in
+        # kelvin, the weapon in hand. None off foot.
+        self.suit_health = None
+        self.suit_oxygen = None
+        self.suit_temperature = None
+        self.suit_weapon = None
         #: Limpet controllers fitted (Loadout), by kind: "prospector",
         #: "collection", "repair", ... — the undocking limpet reminder.
         self.ship_limpet_controllers: list[str] = []
@@ -268,6 +274,10 @@ class MonitorState:
         self.ship_has_refinery: bool = False
         self.docked_at: dict | None = None        # {system, station, market_id, type}
         self.fuel_current:   "float | None" = None
+        self.fuel_reservoir: "float | None" = None    # Status.json FuelReservoir, tons
+        #: Status.json Pips: [systems, engines, weapons] in half pips; None
+        #: until the ship's Status says.
+        self.ship_pips: "list[int] | None" = None
         self.fuel_burn_rate: "float | None" = None
         self.reward_type             = "credit_total"
         self.fighter_integrity       = 0

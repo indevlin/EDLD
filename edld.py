@@ -17,17 +17,21 @@ import time
 import queue
 from pathlib import Path
 
+_LAUNCH = time.perf_counter()
+
 # ── Ensure repo root is on sys.path ───────────────────────────────────────────
 _HERE = Path(__file__).parent.resolve()
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+from core import startup as _startup  # noqa: E402
+_startup.T0 = _LAUNCH
 from core.state  import PROGRAM, VERSION, AUTHOR, GITHUB_REPO, DEBUG_MODE
 
 from core.emit   import Terminal
 from core        import modes as _modes
 from core.config import (
-    resolve_config_path, load_config_file, ConfigManager,
+    resolve_config_path, load_config_file, ConfigManager, repair_config,
     migrate_config_if_needed, backfill_config_defaults, migrate_ui_interface,
     remember_interface,
 )
@@ -47,14 +51,14 @@ parser.add_argument("-d", "--trace", action="store_true", default=None,
                     help="Write the diagnostic log with trace detail")
 parser.add_argument("--debug", action="store_true", default=None,
                     help="Write the diagnostic log")
-parser.add_argument("--mode", choices=list(_modes.IDS),
+parser.add_argument("--mode", choices=list(_modes.IDS) + list(_modes.RETIRED),
                     default=None, metavar="MODE",
                     help="Interface by id: " + " | ".join(_modes.IDS)
                          + f" (default {_modes.DEFAULT})")
 
 # One flag group for the interfaces, built from core/modes.py so the flags,
 # Options and the launcher shortcuts cannot disagree.  Each interface has its
-# flags (--dasht and --tui both open the terminal dashboard, and so on); they
+# flags (--dasht and --tui both open the terminal window, and so on); they
 # are mutually exclusive, and equivalent to the matching --mode value, which
 # stays supported for existing scripts.  Without any of them EDLD opens what
 # [UI] Interface says, and EDCARS when that is not set.
@@ -102,21 +106,44 @@ parser.add_argument("--overlay-doctor", action="store_true",
 parser.add_argument("--overlay-selftest", action="store_true",
                     help="Draw a fixed test frame for 20 seconds, then exit")
 
+# ── Windows: reconnect stdout before anything prints ──────────────────────────
+# The Windows binary is built windowed so the GUI has no console behind it,
+# which leaves stdout unusable until this runs.  Before parse_args, so a usage
+# error is seen too.  An uncaught startup exception gets a dialog when no
+# console shows it.  A no-op everywhere else.
+try:
+    from core.win_console import enable_console_output, install_startup_hook
+    enable_console_output()
+    install_startup_hook()
+except Exception:
+    pass
+
 args = parser.parse_args()
+if args.mode in _modes.RETIRED:
+    args.mode = _modes.RETIRED[args.mode]
+if args.mode == _modes.HEADLESS or args.mode_flag == _modes.HEADLESS:
+    try:
+        from core.win_console import no_dialogs
+        no_dialogs()
+    except Exception:
+        pass
+
+
+def _fail_start(message: str) -> None:
+    """Print a fatal startup error, make it seen on Windows, and exit 1."""
+    print(f"{Terminal.WARN}ERROR:{Terminal.END} {message}")
+    try:
+        from core.win_console import startup_error
+        startup_error(message)
+    except Exception:
+        pass
+    sys.exit(1)
+
 
 # EDLD-server is this program built without either dashboard (see
 # core/build_info.py).  It always serves, and its default is the terminal log.
 from core.build_info import is_server_build as _is_server_build
 SERVER_BUILD = _is_server_build()
-
-# ── Windows: reconnect stdout before anything prints ──────────────────────────
-# The Windows binary is built windowed so the GUI has no console behind it,
-# which leaves stdout unusable until this runs.  A no-op everywhere else.
-try:
-    from core.win_console import enable_console_output
-    enable_console_output()
-except Exception:
-    pass
 
 # ── HTTPS trust store ─────────────────────────────────────────────────────────
 # Must run before anything opens a connection.  A frozen build ships its own
@@ -158,8 +185,8 @@ if args.selftest:
     import importlib as _il
     _results, _failed = [], False
     _frontends = () if SERVER_BUILD else (
-        ("terminal dashboard (--dasht)",     "tui.app"),
-        ("desktop window (--edcars, --dashg)", "gui.app"))
+        ("terminal window (--dasht)",  "tui.app"),
+        ("desktop window (--edcars)",  "gui.app"))
     # Both builds carry the server: its key generation (cryptography's
     # compiled half is the part a bundle can lose) and the QR code.
     if True:
@@ -224,7 +251,7 @@ _chosen_mode = args.mode
 if SERVER_BUILD:
     if args.mode and args.mode not in _modes.SERVER_BUILD_IDS:
         parser.error("this is EDLD-server, built without the dashboards; "
-                     "use EDLD for the desktop window and the terminal dashboard")
+                     "use EDLD for the desktop window and the terminal window")
     args.server = True
     # EDLD-server has no window to open: its default is the terminal log.
     if not args.mode:
@@ -252,8 +279,7 @@ if args.shortcuts or args.remove_shortcuts:
         _lines = (_shortcuts.remove(server_build=SERVER_BUILD) if args.remove_shortcuts
                   else _shortcuts.install(server_build=SERVER_BUILD))
     except _shortcuts.ShortcutError as _e:
-        print(f"{Terminal.WARN}ERROR:{Terminal.END} {_e}")
-        sys.exit(1)
+        _fail_start(str(_e))
     print("\n".join(_lines) if _lines else "Nothing to do.")
     sys.exit(0)
 
@@ -325,6 +351,8 @@ if config_path is None:
         print(f"{Terminal.WARN}WARNING:{Terminal.END} Could not write default config: {_e}")
         # Fall through — ConfigManager will use built-in defaults
 
+for _note in repair_config(config_path):
+    print(f"[EDLD] {config_path.name}: {_note}")
 migrate_config_if_needed(config_path)  # silently rewrite old [GUI]/sub-table format before loading
 # [UI] Mode and Style became [UI] Interface when EDCARS became the default.
 _ui_moved = migrate_ui_interface(config_path)
@@ -377,7 +405,10 @@ if not journal_dir or not journal_dir.is_dir():
     # Steam/Proton prefix on Linux.  This lets users launch without needing to
     # set JournalFolder up front.  Windows was missing until 20261102, so a
     # blank JournalFolder — what a new config has — stopped EDLD there.
+    from core.journal import windows_saved_games
+    _saved = windows_saved_games()
     _candidates = [
+        *([_saved / "Frontier Developments" / "Elite Dangerous"] if _saved else []),
         Path.home() / "Saved Games" / "Frontier Developments" / "Elite Dangerous",
         Path.home() / ".steam" / "steam" / "steamapps" / "compatdata"
         / "359320" / "pfx" / "drive_c" / "users" / "steamuser"
@@ -398,15 +429,14 @@ if not journal_dir or not journal_dir.is_dir():
     _msg = (
         f"JournalFolder is not set or the directory does not exist.\n\n"
         f"Configured path: {journal_dir_str!r}\n\n"
-        f"Set JournalFolder in your config.toml to the Elite Dangerous journal directory.\n"
+        f"Set JournalFolder in {config_path} to the Elite Dangerous journal directory.\n"
         f"On Windows the game's folder is:\n"
         f"  %USERPROFILE%\\Saved Games\\Frontier Developments\\Elite Dangerous\n"
         f"For Steam/Proton on Linux the default location is:\n"
         f"  ~/.steam/steam/steamapps/compatdata/359320/pfx/drive_c/users/"
         f"steamuser/Saved Games/Frontier Developments/Elite Dangerous"
     )
-    print(f"{Terminal.WARN}ERROR:{Terminal.END} {_msg}")
-    sys.exit(1)
+    _fail_start(_msg)
 
 journal_file = find_latest_journal(journal_dir)
 if not journal_file:
@@ -415,8 +445,7 @@ if not journal_file:
         f"Launch Elite Dangerous at least once to generate journal files, "
         f"or check that JournalFolder points to the correct directory."
     )
-    print(f"{Terminal.WARN}ERROR:{Terminal.END} {_msg}")
-    sys.exit(1)
+    _fail_start(_msg)
 
 
 # ── Commander name — for profile auto-detection ───────────────────────────────
@@ -440,6 +469,7 @@ def _scan_journals(jdir: Path, field: str) -> str:
 
 
 state.pilot_name = _scan_journals(journal_dir, "Name") or None
+_startup.mark("journal index ready")
 
 # ── Commander FID — for per-commander data directory ─────────────────────────
 
@@ -594,8 +624,11 @@ if ui_mode != _modes.TERMINAL:   # every interface but the scrolling log
         f"{Terminal.GOOD}Launching {_modes.BY_ID[ui_mode].name}{Terminal.END}"
         + (f" — diagnostic logs: {log_p}" if log_p else "")
     )
-    sys.stdout.flush()
-    sys.stderr.flush()
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.flush()
+        except (AttributeError, OSError, ValueError):   # None in a windowed launch
+            pass
     # Python-level only — Textual writes to fd 1 directly and needs fd 0
     # for TTY input, so we don't touch the underlying file descriptors.
     #
@@ -654,6 +687,7 @@ core = CoreAPI(
     ui_mode=ui_mode,
 )
 data_provider._plugin_call = core.plugin_call
+data_provider.capi.reminders_on = lambda: bool(mgr.capi_cfg.get("SignInReminders", True))
 
 # Where the Server preferences page finds this profile's pairing files; the
 # running server itself is attached as core.server once it has started.
@@ -667,6 +701,7 @@ except Exception:
 
 loader = PluginLoader(_HERE)
 loader.load_all(core)
+_startup.mark("components loaded")
 
 # A component that fails to load is otherwise invisible: its events are never
 # dispatched and the windows reading it show their "nothing yet" placeholder,
@@ -756,6 +791,8 @@ def _prepare_history() -> None:
     # ── Bootstrap from journal history ────────────────────────────────────────────
 
     _debug.info("Starting EDLD monitor (Press Ctrl+C to stop)")
+    if ui_mode == _modes.TERMINAL:
+        print("Reading journal history...", flush=True)
 
     from core.journal import bootstrap_fighter_bay, bootstrap_slf, bootstrap_crew, bootstrap_missions, bootstrap_burn_rate
 
@@ -888,6 +925,19 @@ def _log_fatal(what: str) -> None:
         sys.__stderr__.flush()
     except Exception:
         pass
+    try:
+        from core.win_console import startup_error
+        startup_error(message)
+    except Exception:
+        pass
+
+
+def _startup_complete() -> None:
+    try:
+        from core.win_console import startup_complete
+        startup_complete()
+    except Exception:
+        pass
 
 
 def _start_status_poller() -> threading.Thread:
@@ -916,7 +966,7 @@ def _start_background_threads() -> tuple:
 
 
 if __name__ == "__main__":
-    if _modes.is_window(ui_mode):    # EDCARS or the Dashboard layout
+    if _modes.is_window(ui_mode):    # EDCARS
         try:
             from gui.app import run_gui
         except ImportError as _gui_err:
@@ -935,14 +985,19 @@ if __name__ == "__main__":
                     sys.__stderr__.write(f"ERROR: {_msg}\n")
                 except Exception:
                     pass
+                try:
+                    from core.win_console import startup_error
+                    startup_error(_msg)
+                except Exception:
+                    pass
                 sys.exit(1)
             # Only the default (or [UI] Interface) chose the desktop window.
             try:
                 sys.__stderr__.write(
                     "PySide6 is not installed, so the desktop window (EDCARS) "
-                    "cannot open; starting the terminal dashboard instead. "
-                    "pip install PySide6 for EDCARS, or pass --dasht to choose "
-                    "the terminal dashboard.\n")
+                    "cannot open; starting the terminal window instead. "
+                    "pip install PySide6 for the desktop window, or pass --dasht "
+                    "to choose the terminal window.\n")
                 sys.__stderr__.flush()
             except Exception:
                 pass
@@ -952,6 +1007,7 @@ if __name__ == "__main__":
     if _modes.is_window(ui_mode):
         _gui_theme = mgr.ui_cfg.get("Theme", "default")
         _start_background_threads()
+        _startup_complete()
         try:
             sys.exit(run_gui(core, PROGRAM, VERSION, AUTHOR, GITHUB_REPO,
                              theme=_gui_theme))
@@ -981,6 +1037,7 @@ if __name__ == "__main__":
         # in textual mode.  Just start the monitor + the TUI.
 
         _start_background_threads()
+        _startup_complete()
 
         try:
             run_tui(core, PROGRAM, VERSION, theme=_tui_theme)
@@ -999,4 +1056,5 @@ if __name__ == "__main__":
         threading.Thread(target=_discard_gui_queue, args=(gui_queue,),
                          daemon=True).start()
         _start_status_poller()
+        _startup_complete()
         run_monitor()

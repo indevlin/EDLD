@@ -97,17 +97,47 @@ def test_repeat_signals_do_not_duplicate_and_surface_tokens_are_skipped(plugin):
     assert len(plugin.records()) == 2
 
 
-def test_backfill_reads_journal_history(plugin, tmp_path, monkeypatch):
-    events = [{"event": "FSDJump", "StarSystem": SYS, "SystemAddress": ADDR},
-              _scan(), _signals()]
-    import core.journal_index as JI
-    monkeypatch.setattr(JI, "index_for", lambda d: SimpleNamespace(
-        events=lambda names: ((None, e) for e in events if e["event"] in names)))
+def _journal(path, events, ts="2026-11-03T15:00:00Z"):
+    import json
+    path.write_text("".join(json.dumps({"timestamp": ts, **e}) + "\n" for e in events),
+                    encoding="utf-8")
+
+
+def test_backfill_reads_journal_history(plugin, tmp_path):
+    _journal(tmp_path / "Journal.2026-11-03T150000.01.log",
+             [{"event": "FSDJump", "StarSystem": SYS, "SystemAddress": ADDR},
+              _scan(), _signals()])
     plugin._core.journal_dir = tmp_path
     plugin._system_name = ""
     plugin._backfill()
     assert {r["commodity_display"] for r in plugin.records()} == {
         "Low Temperature Diamonds", "Tritium"}
+
+
+def test_backfill_carries_on_from_its_checkpoint(plugin, tmp_path):
+    from core.history_checkpoint import Checkpoint
+    jdir = tmp_path / "j"
+    jdir.mkdir()
+    _journal(jdir / "Journal.2026-11-01T150000.01.log",
+             [{"event": "FSDJump", "StarSystem": SYS, "SystemAddress": ADDR}, _scan()])
+    _journal(jdir / "Journal.2026-11-02T150000.01.log", [_signals("A")])
+    plugin._core.journal_dir = jdir
+    plugin._system_name = ""
+    plugin._checkpoint = Checkpoint(jdir, "ring-hotspots", path=tmp_path / "ck.json")
+    plugin._backfill()
+    state, done = plugin._checkpoint.load(*_files(jdir))
+    assert done == ["Journal.2026-11-01T150000.01.log"] and state["system"] == SYS
+    # The next launch reads only what came after, still knowing the system.
+    _journal(jdir / "Journal.2026-11-03T150000.01.log", [_signals("B")])
+    plugin._backfill()
+    rings = {r["ring"] for r in plugin.records()}
+    assert len(rings) == 2 and all(r["system_name"] == SYS for r in plugin.records())
+
+
+def _files(jdir):
+    from core.journal_index import index_for
+    idx = index_for(jdir)
+    return idx.files(), idx.file_stats()
 
 
 # ── form ──────────────────────────────────────────────────────────────────────

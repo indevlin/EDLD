@@ -51,6 +51,7 @@ class Position(NamedTuple):
     body_name: str
     radius_m:  Optional[float]
     in_srv:    bool
+    altitude:  Optional[float] = None   # metres; present from orbital cruise down
 
 
 def parse_journal_ts(raw: str) -> Optional[float]:
@@ -90,6 +91,11 @@ class PositionRing:
     def latest(self) -> Optional[Position]:
         with self._lock:
             return self._ring[-1] if self._ring else None
+
+    def snapshot(self) -> list[Position]:
+        """The ring, oldest first."""
+        with self._lock:
+            return list(self._ring)
 
     def __len__(self) -> int:
         with self._lock:
@@ -132,6 +138,7 @@ def position_from_status(data: dict, now: float) -> Optional[Position]:
         body_name = str(data.get("BodyName", "") or ""),
         radius_m  = data.get("PlanetRadius"),
         in_srv    = bool(flags & FLAG_IN_SRV),
+        altitude  = data.get("Altitude"),
     )
 
 
