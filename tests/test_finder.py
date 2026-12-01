@@ -54,16 +54,19 @@ def test_nearby_marks_each_system_and_remembers_it_for_targeting():
 
 
 def test_services_merges_dssa_carriers():
+    # Seen yesterday: carriers older than Finder's age limit are left out.
+    from datetime import datetime, timedelta, timezone
+    seen = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     stations = [
         {"name": "May Terminal", "type": "Coriolis Starport", "system_name": "A",
          "distance": 30.0, "distance_to_arrival": 558, "has_large_pad": True,
-         "updated_at": "2026-10-20T00:00:00Z"},
+         "updated_at": seen},
         {"name": "TFF-34Z", "carrier_name": "DSSA Sleeper Service", "type": "Drake-Class Carrier",
          "system_name": "B", "distance": 12.0, "has_large_pad": True,
-         "updated_at": "2026-10-24T00:00:00Z", "carrier_docking_access": "all"},
+         "updated_at": seen, "carrier_docking_access": "all"},
         {"name": "XYZ-123", "carrier_name": "Private", "type": "Drake-Class Carrier",
          "system_name": "C", "distance": 1.0, "has_large_pad": True,
-         "updated_at": "2026-10-24T00:00:00Z", "carrier_docking_access": "none"},
+         "updated_at": seen, "carrier_docking_access": "none"},
     ]
     spansh = SimpleNamespace(stations_near=lambda coords, service, size=40: stations)
     p = _finder(spansh)
