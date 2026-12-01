@@ -45,6 +45,16 @@ Last updated: 20261128
   Fleet, as **Carrier Log**.
 - Squad Goals is its own section only: its tab in Objectives is gone.
 
+### Fixed: blank emoji and "render glyph failed" warnings
+
+On Linux, when fontconfig offers an OpenType-SVG color font (one whose emoji
+are SVG documents), Qt cannot draw its glyphs: each emoji came out blank and
+the log filled with `render glyph failed err=84` (or `err=9e`). The desktop
+window now points its emoji at the installed color fonts Qt can draw (Noto
+Color Emoji first) and leaves SVG ones out. With no such font installed it
+logs a warning naming the SVG font; installing Noto Color Emoji fixes it.
+Needs PySide6 6.9 or later.
+
 ### Fixed: back in the ship after dying on foot
 
 Rejoining after dying on foot left EDLD showing the suit as the vessel: the

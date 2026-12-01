@@ -651,6 +651,9 @@ def run_gui(core: "CoreAPI", program: str, version: str, author: str,
     app.setApplicationVersion(version)
     app.setOrganizationName(author)
 
+    from gui.emoji_font import steer
+    steer()
+
     icon = _load_app_icon()
     if icon is not None:
         app.setWindowIcon(icon)

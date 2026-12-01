@@ -45,7 +45,7 @@ textual>=0.47.0
 # is declared rather than assumed.  13.3.3 is the floor Textual 0.47 requires.
 rich>=13.3.3
 #
-# PySide6 desktop window (EDCARS, the default, and --dashg).  Qt for Python, LGPL v3 — see
+# PySide6 desktop window (EDCARS).  Qt for Python, LGPL v3 — see
 # docs/LICENSING.md.  Comment this out if you only ever use the terminal
 # interfaces; it is by far the largest dependency.
 PySide6>=6.6.0
