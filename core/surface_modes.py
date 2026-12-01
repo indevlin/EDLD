@@ -1,8 +1,10 @@
 """core/surface_modes.py — What the Surface panel is for, by what the commander is in.
 
 A situation is what the commander is in right now; a mode is what the Surface
-panel shows. Each situation has a default mode the commander can change, and a
-mode picked by hand holds until the situation next changes.
+panel shows. Each situation has its mode, the role the commander set for it
+with the Role slot's switch (components/roles.py), kept like a ship's. A mode
+set for the moment — a ground conflict zone starting puts the panel in Combat
+— holds until the situation next changes.
 
     situation   from                          default mode
     rhino       an SRV Rhino                  mining
@@ -26,7 +28,7 @@ from __future__ import annotations
 
 from core.helm import HELM_NAME, HELM_SECTION
 
-MODES = (("mining", "Mining"), ("exobiology", "Exobiology"),
+MODES = (("mining", "Mining"), ("exobiology", "Exobiology"), ("combat", "Combat"),
          ("vehicle", "Vehicle"), ("foot", "On foot"))
 MODE_LABEL = dict(MODES)
 

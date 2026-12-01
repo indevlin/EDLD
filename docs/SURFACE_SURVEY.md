@@ -136,7 +136,8 @@ It works in a **mode** for what you are doing, set by the Role slot's switch
 | Role | Mode | Shows |
 |---|---|---|
 | Mining | Mining | The guide, the rigs being planned and placed, the body's deposits with tons and refill, one-stop groups |
-| Exploration | Exobiology | The species being sampled, samples taken, its clonal distance, and the spacing to the samples already taken |
+| Exobiology | Exobiology | The species being sampled, samples taken, its clonal distance, and the spacing to the samples already taken; then this body's biology as the Exploration window shows it: the genera known or predicted, what each is worth, what is sampled |
+| Combat | Combat | The ground conflict zone: the war, kills and bonds, deaths, your suit and supplies ([EDCARS.md](EDCARS.md#the-role-slot)) |
 | Vehicle | Vehicle | The guide to a target, and the map |
 | On foot | On foot | The way back to the SRV |
 
@@ -148,12 +149,12 @@ It works in a **mode** for what you are doing, set by the Role slot's switch
 | On foot | On foot |
 | Ship | Vehicle |
 
-Change the defaults in **Settings…** at the top of the panel. The Role
-slot's **Role** switch picks one by hand — Exploration in the Rhino for a
-sample on the way, say — and that holds until you next get in or out of
-something — deploy, dock, step out, get back in — and then the default for
-where you are takes over again, so a role picked for a moment cannot leave
-you in the wrong one next time. On EDAM, **Role** steps through them. While you are on foot with the SRV parked, every mode shows the
+Each SRV type, and being on foot, keeps the role you give it with the Role
+slot's **Role** switch, as a ship does: set Exobiology for the Rhino and
+every Rhino deploy opens on it until you change it. **Settings…** at the top
+of the panel sets the same thing for all of them at once. A ground conflict
+zone starting puts on-foot in Combat for that outing only. On EDAM, **Role**
+steps through them. While you are on foot with the SRV parked, every mode shows the
 way back to it.
 
 ### Bringing up the panel

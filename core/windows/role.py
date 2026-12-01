@@ -19,8 +19,9 @@ def status(core) -> dict:
     p = _plugin(core)
     if p is None:
         return {}
+    sit = p.situation()
     return {"role": p.role(), "view": p.view(), "out": p.out(), "chosen": p.role_chosen(),
-            "set": p.role_is_set(), "choices": Rl.choices(p.situation())}
+            "set": p.role_is_set(), "choices": Rl.choices(sit), "situation": sit}
 
 
 def why(st: dict) -> str:
@@ -28,8 +29,12 @@ def why(st: dict) -> str:
     if not st:
         return ""
     if st["out"]:
-        return ("picked until you next get in or out" if st["chosen"]
-                else "this vehicle's default, shown on the Surface panel")
+        from core import surface_modes as M
+        what = M.SITUATION_LABEL.get(st.get("situation", ""), "this vehicle")
+        if st["chosen"]:
+            return ("for this conflict zone, until you next get in or out"
+                    if st["role"] == "combat" else "until you next get in or out")
+        return f"the {what}'s role" if st.get("situation") != "foot" else "your role on foot"
     if st["role"] == Rl.SURFACE_LOOK:
         return "until you change ship or get in or out"
     if not st["role"]:

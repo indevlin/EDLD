@@ -289,6 +289,19 @@ def _poll_status_json(
                     if on_foot != last_on_foot:
                         last_on_foot = on_foot
                         changed = True
+                    # ── Suit vitals on foot (the Surface panel's Combat mode) ─
+                    if on_foot:
+                        vitals = (data.get("Health"), data.get("Oxygen"),
+                                  data.get("Temperature"),
+                                  data.get("SelectedWeapon_Localised") or data.get("SelectedWeapon"))
+                    else:
+                        vitals = (None, None, None, None)
+                    if vitals != (state.suit_health, state.suit_oxygen,
+                                  state.suit_temperature, state.suit_weapon):
+                        (state.suit_health, state.suit_oxygen,
+                         state.suit_temperature, state.suit_weapon) = vitals
+                        if gui_queue:
+                            gui_queue.put(("plugin_refresh", "surface_live"))
                     if has_ll:
                         state.surface_latitude  = data.get("Latitude")
                         state.surface_longitude = data.get("Longitude")

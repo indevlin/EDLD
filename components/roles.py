@@ -1,11 +1,12 @@
-"""components/roles.py — The Role slot's switch: each ship's role, and the
-role out of the ship.
+"""components/roles.py — The Role slot's switch: each ship's role, each SRV
+type's and on foot's.
 
 Owns, in plugin storage ("roles"): {ship id: role} for the roles the
 commander has set. A ship not in it has the role its fitting suggests
-(core/roles.py). Out of the ship the role is the Surface panel's mode, kept by
-components/surface_mining.py. A look at Surface from the ship is held in
-memory and lapses when the ship or the situation changes.
+(core/roles.py). An SRV type's role, and on foot's, is the Surface panel's mode
+for it, kept by components/surface_mining.py with its other settings. A look at
+Surface from the ship is held in memory and lapses when the ship or the
+situation changes.
 """
 from __future__ import annotations
 
@@ -120,28 +121,33 @@ class RolesPlugin(BasePlugin):
         return self.ship_role()
 
     def role_chosen(self) -> bool:
-        """Picked by hand rather than the default: out of the ship, a mode
-        picked for this outing; in it, a role the commander set."""
+        """Set for the moment rather than kept: out of the ship, a mode set
+        for this outing (a ground zone puts on-foot in Combat); in it, a look
+        at Surface."""
         if self.out():
             fn = getattr(self._surface(), "mode_chosen", None)
             return bool(fn()) if fn is not None else False
-        return self.looking() or self.role_is_set()
+        return self.looking()
 
     def set_role(self, role: str) -> str:
-        """The one switch. Out of the ship it puts Surface in that role's mode
-        until the next get in or out; in it, it sets the ship's role, or looks
-        at Surface."""
-        if role not in dict(R.choices(self.situation())) and not (role == "" and not self.out()):
+        """The one switch. Out of the ship it sets the role of what you are
+        in — this SRV type, or on foot — and keeps it, as for a ship; in the
+        ship it sets the ship's role, or looks at Surface."""
+        sit = self.situation()
+        if role not in dict(R.choices(sit)) and not (role == "" and not self.out()):
             return "no such role here"
         if self.out():
             sm = self._surface()
-            if sm is None or not hasattr(sm, "set_mode"):
+            if sm is None or not hasattr(sm, "set_surface_prefs"):
                 return "no Surface panel"
-            sm.set_mode(R.MODE_FOR[role])
+            sm.set_surface_prefs(defaults={sit: R.MODE_FOR[role]})
+            if hasattr(sm, "clear_mode"):
+                sm.clear_mode()
             self._changed()
-            return f"{R.LABEL[role]} until you next get in or out"
+            from core import surface_modes as M
+            return f"{M.SITUATION_LABEL.get(sit, sit)}: {R.LABEL[role]}, until you change it"
         if role == R.SURFACE_LOOK:
-            self._look = (self.ship_id(), self.situation())
+            self._look = (self.ship_id(), sit)
             self._changed()
             return "showing Surface until you change ship or get in or out"
         return self.set_ship_role(role)

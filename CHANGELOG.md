@@ -12,13 +12,25 @@ Last updated: 20261128
   Fleet** and **Session**, with Squad Goals while it applies: eight sections
   where there were ten, `Ctrl+1` to `Ctrl+8`.
 - **Role** is what you are doing, with one switch at its top. In a ship it is
-  the ship's role — Mining, Exploration or Trade — shown as that role's window,
-  and the switch also offers a look at Surface from the ship. In an SRV or on
-  foot it is Mining, Exploration, Vehicle or On foot, shown as the Surface
-  panel in the matching mode: each vehicle's default as you deploy, switched
-  for the outing if you like — Exploration in the Rhino for a sample on the
-  way. Its pill says the role, ROLE: MINING. The Surface panel's own Mode
+  the ship's role — Mining, Exploration & Exobiology or Trade — shown as that
+  role's window, and the switch also offers a look at Surface from the ship.
+  In an SRV it is Mining, Exobiology, Combat or Vehicle, and on foot
+  Exobiology, Combat or On foot, shown as the Surface panel in the matching
+  mode. Each SRV type and being on foot keeps the role you give it, as a ship
+  does. Its pill says the role, ROLE: MINING. The Surface panel's own Mode
   picker is gone: the Role switch is the one.
+- **Exobiology on the surface** shows the body's biology as the Exploration
+  window does — the genera known or predicted, what each is worth, what is
+  sampled — below the sample in progress.
+- **Combat on the surface**, for ground conflict zones: the war (both sides,
+  their stakes, days won, your side), this zone (kills, bonds and their rate,
+  drops, deaths and what killed you, shield breaks, time), your suit (health,
+  oxygen, the weapon in hand, the loadout), supplies carried and used, and
+  your Mercenary rank. A kill bond on foot or a drop by dropship starts it and
+  turns on-foot to Combat for that outing. Dying and flying back in carries
+  on the same zone. The game never records a zone's result, so none is shown.
+- Conflict zones are recorded, ship and ground — system, place, intensity,
+  side, kills, bonds, deaths — for a ship Combat role and EDCMDR later.
 - Each ship's role is guessed from its fitting — mining tools or a refinery
   for Mining, a Detailed Surface Scanner and no weapons for Exploration, a
   hold of 100 t or more for Trade — until you set one, and what you set stays
@@ -32,6 +44,12 @@ Last updated: 20261128
   shows them if you contribute. The carriers' lifetime figures moved to
   Fleet, as **Carrier Log**.
 - Squad Goals is its own section only: its tab in Objectives is gone.
+
+### Fixed: back in the ship after dying on foot
+
+Rejoining after dying on foot left EDLD showing the suit as the vessel: the
+game puts you back in the ship with no Embark, only a Location without
+OnFoot, which now counts.
 
 ### Added: a Trade window
 

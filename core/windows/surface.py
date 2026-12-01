@@ -7,6 +7,8 @@ the terminal stand beside the others (``split_map``).
 """
 from __future__ import annotations
 
+import time
+
 from core.windows import R, Tab
 from core.windows.mining import _fixed_table, _plugin
 
@@ -166,8 +168,8 @@ def _deposit_rows(view: dict) -> list:
 def _mode_rows(view: dict) -> list:
     from core import surface_modes as M
     mode, sit = view["mode"], view["situation"]
-    why = "chosen until you next get in or out" if view["chosen"] else \
-        f"default for {M.SITUATION_LABEL.get(sit, sit)}"
+    why = "until you next get in or out" if view["chosen"] else \
+        f"the {M.SITUATION_LABEL.get(sit, sit)}'s role"
     return [R.kv("Mode", f"{M.MODE_LABEL[mode]} — {why}", "val highlight")]
 
 
@@ -240,8 +242,112 @@ def surface(core, query: str = "", editable: bool = True, view: dict | None = No
     if mode == "mining":
         rows += _rig_rows(view) + _deposit_rows(view) + _group_rows(view)
     elif mode == "exobiology":
-        rows += _sample_rows(view)
+        rows += _sample_rows(view) + _body_bio_rows(core)
+    elif mode == "combat":
+        rows = _mode_rows(view) + _combat_rows(core) + _pin_rows(view) + _map_rows(core)
     return Tab("surface", "Surface", rows)
+
+
+def _body_bio_rows(core) -> list:
+    """This body's biology: what is known or predicted, what is sampled, and
+    what it is worth — the Exploration window's rows for the body."""
+    from core.windows import exploration as X
+    sync = _plugin(core, "explo_sync")
+    if sync is None:
+        return []
+    try:
+        from core.exobio_view import build_exobio_view
+        bio = build_exobio_view(sync.current_system_address(), sync.current_commander_id(),
+                                position=X.position(core)) or {}
+    except Exception:
+        return []
+    here = str(getattr(getattr(core, "state", None), "current_body_name", "") or "")
+    bodies = bio.get("bodies") or []
+    body = next((b for b in bodies if here and b.get("name") == here), None) \
+        or next((b for b in bodies if b.get("current")), None)
+    if body is None:
+        return [R.hdr("THIS BODY"),
+                R.text("No biological signals recorded for this body", "dim")]
+    return [R.hdr(f"THIS BODY — {body.get('short') or body.get("name")}")] + X.bio_rows(body)
+
+
+def _combat_rows(core) -> list:
+    """The ground conflict zone: the war, this zone, the suit, supplies."""
+    from core import combat_zones as CZ
+    from data.ranks import RANK_NAMES_SOLDIER
+    from data.ships import suit_display
+    plugin = _plugin(core, "combat_zones")
+    t = getattr(plugin, "tracker", None)
+    st = getattr(core, "state", None)
+    rows: list = []
+    if t is None:
+        return [R.text("Conflict zones not loaded", "dim")]
+    z = t.zone if t.zone is not None and t.zone.kind == "ground" else None
+    rows.append(R.hdr("CONFLICT ZONE"))
+    if z is not None:
+        rows.append(R.kv("Settlement", f"{z.place} · {z.system}"))
+    elif t.likely_ground_zone():
+        rows.append(R.kv("Settlement", t.settlement["name"]))
+        rows.append(R.text("Its faction is at war: a kill or a drop starts the count",
+                           "dim"))
+    else:
+        rows.append(R.text("No ground conflict zone: a kill bond on foot, or a drop "
+                           "by dropship, starts one", "dim"))
+    war = t.war()
+    if war is not None:
+        a, b = war["sides"]
+        side = z.side_name() if z is not None else ""
+        mark = lambda s: f"{s['name']} ◂ you" if side and s["name"] == side else s["name"]  # noqa: E731
+        rows.append(R.kv("War", f"{mark(a)}  vs  {mark(b)}"))
+        rows.append(R.kv("Days won", f"{a['won']} – {b['won']}  ({war['status'] or '—'})"))
+        if a["stake"] or b["stake"]:
+            rows.append(R.kv("At stake", f"{a['stake'] or '—'}  /  {b['stake'] or '—'}", "val dim"))
+    if z is not None:
+        now = time.time()
+        mins = z.minutes(now)
+        rows.append(R.hdr("THIS ZONE"))
+        rate = f"   {z.bonds * 60 / mins / 1e6:,.1f}M cr/h" if mins >= 2 and z.bonds else ""
+        rows.append(R.kv("Kills", f"{z.kills}   {z.bonds:,} cr{rate}", "val highlight"))
+        if z.drops:
+            rows.append(R.kv("Drops", str(z.drops)))
+        rows.append(R.kv("Deaths", str(z.deaths) + (f"   last: {z.killers[-1]}" if z.killers else ""),
+                         "val health-crit" if z.deaths else "val"))
+        if z.shield_breaks:
+            rows.append(R.kv("Shield down", f"{z.shield_breaks}×"))
+        rows.append(R.kv("Time", f"{int(mins)} min"))
+        rows.append(R.text("The game does not say when a zone is won: kills and bonds "
+                           "are counted, not the result", "dim"))
+    rows.append(R.hdr("SUIT"))
+    hp, o2 = getattr(st, "suit_health", None), getattr(st, "suit_oxygen", None)
+    if hp is not None:
+        pct = round(float(hp) * 100)
+        rows.append(R.kv("Health", f"{pct}%",
+                         "val health-crit" if pct < 35 else ("val health-warn" if pct < 70
+                                                            else "val health-good")))
+    if o2 is not None and float(o2) < 1.0:
+        rows.append(R.kv("Oxygen", f"{round(float(o2) * 100)}%", "val health-warn"))
+    if getattr(st, "suit_weapon", None):
+        rows.append(R.kv("In hand", str(st.suit_weapon)))
+    if t.suit:
+        name = suit_display(t.suit["suit"]) or t.suit["suit"]
+        rows.append(R.kv("Loadout", f"{t.suit['loadout']} · {name}" if t.suit["loadout"] else name))
+        for w in t.suit["weapons"]:
+            rows.append(R.kv("  Weapon", f"{w['name']}" + (f" G{w['grade']}" if w.get("grade") else ""),
+                             "val dim"))
+    rows.append(R.hdr("SUPPLIES"))
+    for key, label in CZ.CONSUMABLES:
+        have = t.backpack.get(key, 0)
+        used = z.used.get(key, 0) if z is not None else 0
+        if have or used:
+            rows.append(R.kv(label, f"{have}" + (f"   used {used}" if used else ""),
+                             "val health-warn" if key == "healthpack" and not have else "val"))
+    ranks = getattr(st, "journal_ranks", None) or {}
+    idx = t.soldier if t.soldier is not None else ranks.get("soldier")
+    if idx is not None and 0 <= idx < len(RANK_NAMES_SOLDIER):
+        prog = (getattr(st, "journal_rank_progress", None) or {}).get("soldier")
+        rows.append(R.kv("Mercenary rank", RANK_NAMES_SOLDIER[idx]
+                         + (f" +{prog}%" if prog is not None and t.soldier is None else "")))
+    return rows
 
 
 def _group_rows(view: dict) -> list:

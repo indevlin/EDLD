@@ -1,19 +1,22 @@
 """core/roles.py — The Role slot on the rail: the role, and what it shows.
 
-The role is the activity, and one switch sets it:
+The role is the activity, and one switch sets it. Every ship, every SRV type
+and being on foot has its own role, kept until the commander changes it:
 
-    in a ship               the ship's role — Mining, Exploration or Trade —
-                            shown as that role's window. Guessed from the
-                            fitting until set; what is set stays until changed.
-                            Surface can be looked at from the ship as well.
-    in an SRV or on foot    Mining, Exploration, Vehicle or On foot, shown as
-                            the Surface panel in the matching mode
-                            (core/surface_modes.py). Each vehicle's default
-                            decides it on deploying; a role picked out there
-                            holds until the next get in or out.
+    in a ship               Mining, Exploration (with exobiology) or Trade,
+                            shown as that role's window. A ship's role is
+                            guessed from its fitting until it is set. Surface
+                            can be looked at from the ship as well.
+    in an SRV               Mining, Exobiology, Combat or Vehicle, and
+    on foot                 Exobiology, Combat or On foot, shown as the Surface
+                            panel in the matching mode (core/surface_modes.py).
+                            Until set, each has the default there: Mining in the
+                            Rhino, Exobiology in the Nomad. A ground conflict
+                            zone starting puts on-foot in Combat for that outing.
 
 ``ROLE_WORD`` is how the slot is named on the rail and in the docs' wording:
-the one place it is written.
+the one place it is written. Operations is kept for the game's own mode of
+that name, which mixes ship and ground combat in stages.
 """
 from __future__ import annotations
 
@@ -23,12 +26,18 @@ ROLE_WORD = "Role"
 ROLES = (("mining", "Mining"), ("exploration", "Exploration"), ("trade", "Trade"))
 ROLE_LABEL = dict(ROLES)
 
-#: Roles out of the ship, and the Surface mode each puts the panel in.
-SURFACE_ROLES = (("mining", "Mining"), ("exploration", "Exploration"),
+#: The ship roles as the switch names them.
+ROLE_CHOICE = {"mining": "Mining", "exploration": "Exploration & Exobiology",
+               "trade": "Trade"}
+
+#: Roles out of the ship: each is the Surface mode of the same name.
+SURFACE_ROLES = (("mining", "Mining"), ("exobiology", "Exobiology"), ("combat", "Combat"),
                  ("vehicle", "Vehicle"), ("foot", "On foot"))
-MODE_FOR = {"mining": "mining", "exploration": "exobiology", "vehicle": "vehicle",
-            "foot": "foot"}
-ROLE_FOR_MODE = {m: r for r, m in MODE_FOR.items()}
+#: Which of them each situation offers.
+_SRV_ROLES = ("mining", "exobiology", "combat", "vehicle")
+_FOOT_ROLES = ("exobiology", "combat", "foot")
+MODE_FOR = {r: r for r, _n in SURFACE_ROLES}
+ROLE_FOR_MODE = dict(MODE_FOR)
 
 #: Looking at Surface from the ship: not a role, and it holds only until the
 #: ship or the situation changes.
@@ -93,11 +102,13 @@ def label(role: str) -> str:
 
 
 def choices(situation: str) -> tuple[tuple[str, str], ...]:
-    """What the switch offers: the surface roles out of the ship, the ship's
-    roles and a look at Surface in it."""
+    """What the switch offers: in an SRV or on foot, the surface roles for it;
+    in the ship, its roles and a look at Surface."""
+    if situation == "foot":
+        return tuple(r for r in SURFACE_ROLES if r[0] in _FOOT_ROLES)
     if situation and situation != "ship":
-        return SURFACE_ROLES
-    return ROLES + ((SURFACE_LOOK, "Surface"),)
+        return tuple(r for r in SURFACE_ROLES if r[0] in _SRV_ROLES)
+    return tuple((r, ROLE_CHOICE[r]) for r, _n in ROLES) + ((SURFACE_LOOK, "Surface"),)
 
 
 def view_for(situation: str, ship_role: str) -> str:

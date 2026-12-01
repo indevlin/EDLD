@@ -97,21 +97,40 @@ Where you are decides how the role is shown:
 
 | You are | Roles | It shows |
 |---------|-------|----------|
-| In a ship | Mining, Exploration, Trade | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (the system's bodies, with their exobiology) or **Trade** (Hold, This Market, Session, Hauling) |
-| In an SRV or on foot | Mining, Exploration, Vehicle, On foot | **Surface**, live, beside its map, in that role's mode: Exploration is exobiology ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)) |
+| In a ship | Mining, Exploration & Exobiology, Trade | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken) or **Trade** (Hold, This Market, Session, Hauling) |
+| In an SRV | Mining, Exobiology, Combat, Vehicle | **Surface**, live, beside its map, in that role's mode ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)) |
+| On foot | Exobiology, Combat, On foot | The same |
 
-The pill says the role: **ROLE: MINING**, **ROLE: EXPLORATION**, or **ROLE**
+The pill says the role: **ROLE: MINING**, **ROLE: EXOBIOLOGY**, or **ROLE**
 alone for a ship with none yet.
+
+Exobiology is in both places on purpose. From the ship, the Exploration
+window shows each body's biology so you can choose where to land; on the
+surface, Exobiology shows the same rows for the body you are on, above the
+sample in progress and its spacing.
 
 In a ship, the switch sets that ship's role, and it stays until you change
 it, across restarts. The switch also offers **Surface**, to look at the
 Surface panel from the ship — the guide from orbit, say — which is not a role
 and lasts until you change ship or get in or out of something.
 
-Out of the ship, each vehicle's default decides the role as you deploy —
-Mining in the Rhino, Exploration in the Nomad, set in Surface's
-**Settings…** — and the switch changes it for that outing: Exploration in the
-Rhino for a sample on the way, say. It holds until you next get in or out.
+Out of the ship, each SRV type and being on foot has its own role, kept like
+a ship's: set Exobiology for the Rhino once and every Rhino deploy opens on
+it, until you change it. Until set, each starts on its default — Mining in
+the Rhino, Exobiology in the Nomad, Vehicle in the Scarab and the Scorpion,
+On foot on foot. The same choices are in Surface's **Settings…**.
+
+**Combat** on the surface follows a ground conflict zone: the war (both
+sides, what each has at stake, days won, which side you are on), this zone
+(kills, bonds and their rate, drops by dropship, deaths and what killed you,
+how often your shield went down, time), your suit (health, oxygen when it is
+short, the weapon in hand, the loadout) and supplies (medkits, energy cells,
+grenades and e-breaches carried, and how many used in the zone), and your
+Mercenary rank. A kill bond on foot or a drop by dropship starts the count,
+and puts on-foot in Combat for that outing. The game never says when a zone
+is won, so EDLD counts what happened and not the result. Ship conflict zones
+are recorded the same way, for later; Operations, the game's mode that mixes
+ship and ground combat in stages, is kept apart until it has been logged.
 
 Until you set one, a ship's role is guessed from its fitting: mining lasers,
 a refinery or a prospector controller mean Mining; a Detailed Surface Scanner

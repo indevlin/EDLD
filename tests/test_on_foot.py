@@ -111,6 +111,17 @@ def test_location_on_foot_says_so_without_a_disembark():
     assert state.vessel_mode == "on_foot"
 
 
+def test_rejoining_after_dying_on_foot_is_back_in_the_ship():
+    """Died on foot, Resurrect "rejoin": the game puts the commander back in
+    the ship with a Location that has no OnFoot, and no Embark."""
+    state = _aboard_procurator()
+    state.vessel_mode = "on_foot"
+    p, _ = _commander(state)
+    ev = {k: v for k, v in LOCATION_ON_FOOT.items() if k != "OnFoot"}
+    p.on_event(ev, state)
+    assert state.vessel_mode == "ship"
+
+
 def test_resuming_in_the_ship_is_unchanged():
     state = _aboard_procurator()
     state.vessel_mode = "on_foot"

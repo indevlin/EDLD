@@ -347,6 +347,11 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         self._live_changed()
         return f"{modes.MODE_LABEL[mode]} until you next get in or out"
 
+    def clear_mode(self) -> None:
+        """Back to the situation's own mode."""
+        self._mode_override = None
+        self._live_changed()
+
     def next_mode(self) -> str:
         ids = [m for m, _l in modes.MODES]
         return self.set_mode(ids[(ids.index(self.surface_mode()) + 1) % len(ids)])
