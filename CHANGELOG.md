@@ -11,11 +11,14 @@ Last updated: 20261128
 - The rail is now **Alerts, Command, Helm, Role, Objectives, Navigation,
   Fleet** and **Session**, with Squad Goals while it applies: eight sections
   where there were ten, `Ctrl+1` to `Ctrl+8`.
-- **Role** is one place whose content follows what you are doing: Surface
-  when you are out in an SRV or on foot, otherwise the role of the ship you
-  are flying — Mining, Exploration or Trade. Its pill says which, ROLE: MINING.
-  A bar at its top picks the view by hand (held until you change ship or get
-  in or out of something) and sets the ship's role.
+- **Role** is what you are doing, with one switch at its top. In a ship it is
+  the ship's role — Mining, Exploration or Trade — shown as that role's window,
+  and the switch also offers a look at Surface from the ship. In an SRV or on
+  foot it is Mining, Exploration, Vehicle or On foot, shown as the Surface
+  panel in the matching mode: each vehicle's default as you deploy, switched
+  for the outing if you like — Exploration in the Rhino for a sample on the
+  way. Its pill says the role, ROLE: MINING. The Surface panel's own Mode
+  picker is gone: the Role switch is the one.
 - Each ship's role is guessed from its fitting — mining tools or a refinery
   for Mining, a Detailed Surface Scanner and no weapons for Exploration, a
   hold of 100 t or more for Trade — until you set one, and what you set stays
@@ -74,8 +77,9 @@ either.
   a body, from Status.json, with a map beside it.
 - It works in a **mode** for what you are in. Mining in the Rhino, Exobiology
   in the Nomad, Vehicle in the Scarab, the Scorpion and the ship, On foot on
-  foot — each changeable in **Settings…**. A mode picked by hand holds until
-  you next get in or out of something, then the default takes over again.
+  foot — each changeable in **Settings…**. A mode picked by hand, with the
+  Role slot's switch, holds until you next get in or out of something, then
+  the default takes over again.
 - **Bring up Surface** for each SRV and for stepping out on foot, in the same
   settings: EDCARS turns to the Role slot, showing Surface, as the SRV leaves
   the ship or you step out. Back aboard the ship it returns to Command or

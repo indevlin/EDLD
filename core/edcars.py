@@ -336,9 +336,13 @@ def role_view(core=None) -> str:
 
 
 def section_label(sec: Section, core=None) -> str:
-    """The pill's words: the Role slot says what it shows."""
+    """The pill's words: the Role slot says the role."""
     if sec.id == ROLE_SECTION:
-        return R.label(role_view(core))
+        plugin = (getattr(core, "_plugins", None) or {}).get("roles") if core else None
+        try:
+            return plugin.label() if plugin is not None else R.label("")
+        except Exception:
+            return R.label("")
     return sec.label
 
 

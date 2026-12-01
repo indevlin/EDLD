@@ -91,22 +91,27 @@ EDCARS opens on Command, though Alerts leads the rail.
 
 ### The Role slot
 
-The fourth pill keeps its place and its key, and what it holds follows what
-you are doing:
+The fourth pill keeps its place and its key. It holds your role — what you
+are doing — and one switch, **Role**, across the top of the section sets it.
+Where you are decides how the role is shown:
 
-| You are | It shows |
-|---------|----------|
-| In an SRV or on foot | **Surface**: what is round you on a body, live, beside its map, in a mode for what you are in ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)) |
-| In a mining ship | **Mining**: Ring Hotspots, Surface Sites and Grounds |
-| In an exploration ship | **Exploration**: the system's bodies, with their exobiology |
-| In a trading ship | **Trade**: Hold, This Market, Session and Hauling |
-| In a ship with no role | A prompt to give it one |
+| You are | Roles | It shows |
+|---------|-------|----------|
+| In a ship | Mining, Exploration, Trade | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (the system's bodies, with their exobiology) or **Trade** (Hold, This Market, Session, Hauling) |
+| In an SRV or on foot | Mining, Exploration, Vehicle, On foot | **Surface**, live, beside its map, in that role's mode: Exploration is exobiology ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)) |
 
-The pill says which: **ROLE: MINING**, or **ROLE** alone. A bar across the top
-of the section has two choices. **Show** picks a view by hand, and that pick
-holds until you change ship or get in or out of something. **Ship role** sets
-the role of the ship you are in, and it stays until you change it, across
-restarts.
+The pill says the role: **ROLE: MINING**, **ROLE: EXPLORATION**, or **ROLE**
+alone for a ship with none yet.
+
+In a ship, the switch sets that ship's role, and it stays until you change
+it, across restarts. The switch also offers **Surface**, to look at the
+Surface panel from the ship — the guide from orbit, say — which is not a role
+and lasts until you change ship or get in or out of something.
+
+Out of the ship, each vehicle's default decides the role as you deploy —
+Mining in the Rhino, Exploration in the Nomad, set in Surface's
+**Settings…** — and the switch changes it for that outing: Exploration in the
+Rhino for a sample on the way, say. It holds until you next get in or out.
 
 Until you set one, a ship's role is guessed from its fitting: mining lasers,
 a refinery or a prospector controller mean Mining; a Detailed Surface Scanner

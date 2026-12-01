@@ -386,11 +386,10 @@ class EdcarsRail(QWidget):
 # ── Frames ────────────────────────────────────────────────────────────────────
 
 class RolePage(QWidget):
-    """The Role slot's page: a bar saying what it shows and why, with the
-    view and the ship's role to pick, over the view itself (core/roles.py)."""
+    """The Role slot's page: the role switch and why it is what it is, over the
+    view it shows (core/roles.py)."""
 
     def __init__(self, core, views: dict) -> None:
-        from core import roles as Rl
         super().__init__()
         self.core = core
         lay = QVBoxLayout(self)
@@ -399,28 +398,19 @@ class RolePage(QWidget):
         bar = QHBoxLayout()
         bar.setContentsMargins(0, 0, 0, 0)
         bar.setSpacing(8)
-        bar.addWidget(QLabel("Show"))
-        self.view_box = QComboBox()
-        for v, n in Rl.VIEWS:
-            self.view_box.addItem(n, v)
-        self.view_box.setToolTip("What this slot shows. A pick here holds until you "
-                                 "change ship or get in or out of something.")
-        self.view_box.activated.connect(self._on_view)
-        bar.addWidget(self.view_box)
-        bar.addSpacing(12)
-        bar.addWidget(QLabel("Ship role"))
+        bar.addWidget(QLabel("Role"))
         self.role_box = QComboBox()
-        for r, n in Rl.ROLES:
-            self.role_box.addItem(n, r)
-        self.role_box.addItem("None", "")
-        self.role_box.setToolTip("This ship's role, guessed from its fitting until you "
-                                 "pick one; your pick stays until you change it.")
+        self.role_box.setToolTip(
+            "In the ship: this ship's role, guessed from its fitting until you pick "
+            "one, or a look at Surface. In an SRV or on foot: what you are doing out "
+            "there, until you next get in or out.")
         self.role_box.activated.connect(self._on_role)
         bar.addWidget(self.role_box)
         self.why = QLabel()
         self.why.setProperty("role", "dim")
         bar.addWidget(self.why, 1)
         lay.addLayout(bar)
+        self._choices: tuple = ()
         self.stack = QStackedWidget()
         self._index: dict[str, int] = {}
         for v, w in views.items():
@@ -428,44 +418,45 @@ class RolePage(QWidget):
             if isinstance(old_title, QLabel):
                 old_title.setVisible(False)
             self._index[v] = self.stack.addWidget(w)
-        #: The frame around the page, whose heading names the view.
-        self.frame: Optional["EdcarsFrame"] = None
-        empty = QLabel("This ship has no role yet. Pick one above, or pick what to show.")
+        empty = QLabel("This ship has no role yet. Pick one above.")
         empty.setProperty("role", "dim")
         empty.setAlignment(Qt.AlignCenter)
         self._index[""] = self.stack.addWidget(empty)
         lay.addWidget(self.stack, 1)
+        #: The frame around the page, whose heading names the role.
+        self.frame: Optional["EdcarsFrame"] = None
 
     def _plugin(self):
         return (getattr(self.core, "_plugins", None) or {}).get("roles")
 
-    def _on_view(self, i: int) -> None:
-        p = self._plugin()
-        if p is not None:
-            p.set_view(self.view_box.itemData(i))
-            self.refresh()
-
     def _on_role(self, i: int) -> None:
         p = self._plugin()
         if p is not None:
-            p.set_ship_role(self.role_box.itemData(i))
+            p.set_role(self.role_box.itemData(i))
             self.refresh()
 
     def refresh(self) -> str:
         """Bring the bar and the page up to date; returns the view shown."""
+        from core import roles as Rl
         from core.windows import role as RW
         st = RW.status(self.core)
-        view = st.get("view", "")
-        for box, val in ((self.view_box, view), (self.role_box, st.get("role", ""))):
-            i = box.findData(val)
-            if i >= 0 and box.currentIndex() != i:
-                box.blockSignals(True)
-                box.setCurrentIndex(i)
-                box.blockSignals(False)
+        choices = tuple(st.get("choices", ()))
+        if not st.get("out") and not st.get("role"):
+            choices += (("", "None"),)
+        self.role_box.blockSignals(True)
+        if choices != self._choices:
+            self._choices = choices
+            self.role_box.clear()
+            for r, n in choices:
+                self.role_box.addItem(n, r)
+        i = self.role_box.findData(st.get("role", ""))
+        if i >= 0 and self.role_box.currentIndex() != i:
+            self.role_box.setCurrentIndex(i)
+        self.role_box.blockSignals(False)
         self.why.setText(RW.why(st))
         if self.frame is not None:
-            from core import roles as Rl
-            self.frame.title.setText((Rl.VIEW_LABEL.get(view) or Rl.ROLE_WORD).upper())
+            self.frame.title.setText((Rl.LABEL.get(st.get("role", "")) or Rl.ROLE_WORD).upper())
+        view = st.get("view", "")
         idx = self._index.get(view, self._index[""])
         if self.stack.currentIndex() != idx:
             self.stack.setCurrentIndex(idx)

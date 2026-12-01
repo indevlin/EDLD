@@ -163,8 +163,7 @@ def test_tui_surface_window_draws_and_guides(tmp_path):
             assert len(block.query_one("#surface-scroll").children) > 3
             bar = block.query_one("#surface-bar")
             presses = [w for w in bar.children if getattr(w, "surface_action", None)]
-            assert [w.surface_action for w in presses][:3] == ["mode-next", "guide-nearest",
-                                                               "guide-next"]
+            assert [w.surface_action for w in presses][:2] == ["guide-nearest", "guide-next"]
             block.row_action("guide-nearest")
             await pilot.pause()
             assert p.guide_target() is not None
@@ -185,7 +184,6 @@ def test_gui_surface_window_draws_and_guides(tmp_path):
     block.show()
     block.refresh_data()
     assert [b.text() for b in block._buttons][:2] == ["Guide nearest", "Next target"]
-    assert block._mode.currentData() == "mining"
     block._buttons[0].click()
     assert p.guide_target() is not None
     assert "guiding" in block._msg.text()

@@ -1347,11 +1347,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
 
     def surface_actions(self) -> list[dict]:
         """The Surface panel's buttons for its mode, and the actions its rows
-        carry. ``mode:<id>`` picks a mode and is not a button: the desktop
-        draws a selector for it, other interfaces the Mode button."""
+        carry. The mode itself is the Role slot's switch (components/roles.py)."""
         mode = self.surface_mode()
-        acts = [{"id": "mode-next", "label": f"Mode: {modes.MODE_LABEL[mode]}"}]
-        acts += [{"id": f"mode:{m}", "label": label, "row": True} for m, label in modes.MODES]
+        acts: list[dict] = []
         if mode in ("mining", "vehicle"):
             acts += [{"id": "guide-nearest", "label": "Guide nearest"},
                      {"id": "guide-next", "label": "Next target"}]

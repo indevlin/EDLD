@@ -1,9 +1,9 @@
 """gui/blocks/surface.py — Surface window (Qt): what is round you on a body, live.
 
 The rows on the left, the map on the right, square and as tall as the window.
-Above them the mode — picked by hand, or the default for what you are in —
-and Settings: each situation's default mode, which ones bring this panel up,
-and the panel to hand back to on boarding the ship. Under them the mode's
+Above them Settings: each situation's default mode, which ones bring this
+panel up, and the panel to hand back to on boarding the ship. The mode is the
+Role slot's switch (gui/edcars.py RolePage). Under them the mode's
 buttons (core/panel_actions.py) and the line beside them.
 """
 from __future__ import annotations
@@ -28,18 +28,8 @@ class SurfaceBlock(GuiBlock):
     BLOCK_TITLE = "SURFACE"
 
     def _build_body(self, layout) -> None:
-        from core import surface_modes as M
         top = QHBoxLayout()
         top.setContentsMargins(4, 2, 4, 2)
-        top.addWidget(QLabel("Mode"))
-        self._mode = QComboBox()
-        for mid, label in M.MODES:
-            self._mode.addItem(label, mid)
-        self._mode.activated.connect(self._pick_mode)
-        top.addWidget(self._mode)
-        self._mode_why = QLabel("")
-        self._mode_why.setProperty("role", "dim")
-        top.addWidget(self._mode_why)
         top.addStretch(1)
         self._settings_btn = QPushButton("Settings…")
         self._settings_btn.clicked.connect(self.open_settings)
@@ -71,13 +61,10 @@ class SurfaceBlock(GuiBlock):
         self._labels: list | None = None
         self._hold = 0.0
         if _plugin(self.core) is None:
-            for w in (self._mode, self._settings_btn):
-                w.setEnabled(False)
+            self._settings_btn.setEnabled(False)
 
     # ── mode and settings ───────────────────────────────────────────────────
 
-    def _pick_mode(self, index: int) -> None:
-        self.row_action(f"mode:{self._mode.itemData(index)}")
 
     def open_settings(self) -> None:
         plugin = _plugin(self.core)
@@ -95,16 +82,6 @@ class SurfaceBlock(GuiBlock):
         from core.windows import surface as W
         if not self.isVisible():
             return
-        plugin = _plugin(self.core)
-        if plugin is not None and hasattr(plugin, "surface_mode"):
-            from core import surface_modes as M
-            mode = plugin.surface_mode()
-            i = self._mode.findData(mode)
-            if i >= 0 and i != self._mode.currentIndex():
-                self._mode.setCurrentIndex(i)
-            sit = plugin.situation()
-            self._mode_why.setText("chosen until you next get in or out" if plugin.mode_chosen()
-                                   else f"default for {M.SITUATION_LABEL.get(sit, sit)}")
         rows, scene = W.split_map(W.surface(self.core).rows)
         rows = [r for r in rows if not (r[0] == "kv" and r[1] == "Mode")]
         self._map.setVisible(scene is not None)
@@ -114,7 +91,7 @@ class SurfaceBlock(GuiBlock):
             self._rows = rows
             self._scroll.set_rows(self.render_rows(rows))
         acts = [a for a in panel_actions.actions(self.core, SURFACE_PANEL)
-                if not a.get("row") and a["id"] != "mode-next"]
+                if not a.get("row")]
         labels = [(a["id"], a["label"]) for a in acts]
         if labels != self._labels:
             self._labels = labels

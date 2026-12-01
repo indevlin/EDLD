@@ -1,6 +1,5 @@
-"""tui/blocks/role.py — The Role slot's page (Textual): a bar saying what it
-shows and why, with the view and the ship's role to pick, over the view
-(core/roles.py)."""
+"""tui/blocks/role.py — The Role slot's page (Textual): the role switch and why
+it is what it is, over the view it shows (core/roles.py)."""
 from __future__ import annotations
 
 from textual.app import ComposeResult
@@ -8,7 +7,8 @@ from textual.containers import Horizontal
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, Label, Select
 
-from core import roles as Rl
+#: The Select's value for "no role", which a Select cannot hold as "".
+_NONE = "none"
 
 
 class RolePane(Widget):
@@ -18,54 +18,52 @@ class RolePane(Widget):
         self.core = core
         self._views = views
         self._quiet = False
+        self._choices: tuple = ()
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="role-bar"):
-            yield Label("Show ", classes="key-inline")
-            yield Select([(n, v) for v, n in Rl.VIEWS], id="role-view",
-                         allow_blank=True, prompt="—", classes="role-select")
-            yield Label("  Ship role ", classes="key-inline")
-            yield Select([(n, r) for r, n in Rl.ROLES] + [("None", "none")], id="role-role",
-                         allow_blank=True, prompt="—", classes="role-select")
+            yield Label("Role ", classes="key-inline")
+            yield Select([], id="role-role", allow_blank=True, prompt="—",
+                         classes="role-select")
             yield Label("", id="role-why", classes="dim")
         with ContentSwitcher(id="role-views", initial="role-none"):
             for w in self._views.values():
                 yield w
-            yield Label("This ship has no role yet. Pick one above, or pick what to show.",
+            yield Label("This ship has no role yet. Pick one above.",
                         id="role-none", classes="dim")
 
     def _plugin(self):
         return (getattr(self.core, "_plugins", None) or {}).get("roles")
 
     def on_select_changed(self, event: Select.Changed) -> None:
-        if self._quiet or event.value is Select.BLANK:
+        if self._quiet or event.value is Select.BLANK or event.select.id != "role-role":
             return
         p = self._plugin()
-        if p is None:
-            return
-        if event.select.id == "role-view":
-            p.set_view(str(event.value))
-        elif event.select.id == "role-role":
-            p.set_ship_role("" if event.value == "none" else str(event.value))
+        if p is not None:
+            p.set_role("" if event.value == _NONE else str(event.value))
         event.stop()
         self.refresh_data()
 
     def refresh_data(self) -> str:
         from core.windows import role as RW
         st = RW.status(self.core)
-        view = st.get("view", "")
+        choices = tuple(st.get("choices", ()))
+        if not st.get("out") and not st.get("role"):
+            choices += ((_NONE, "None"),)
         self._quiet = True
         try:
-            for sid, val in (("#role-view", view or Select.BLANK),
-                             ("#role-role", st.get("role") or "none")):
-                try:
-                    sel = self.query_one(sid, Select)
-                    if sel.value != val:
-                        sel.value = val
-                except Exception:
-                    pass
+            sel = self.query_one("#role-role", Select)
+            if choices != self._choices:
+                self._choices = choices
+                sel.set_options([(n, r) for r, n in choices])
+            val = st.get("role") or _NONE
+            if sel.value != val and any(r == val for r, _n in choices):
+                sel.value = val
+        except Exception:
+            pass
         finally:
             self.call_after_refresh(self._unquiet)
+        view = st.get("view", "")
         try:
             self.query_one("#role-why", Label).update("  " + RW.why(st))
             sw = self.query_one("#role-views", ContentSwitcher)

@@ -20,10 +20,11 @@ def test_the_fitting_suggests_a_role():
     assert R.guess([], cargo_capacity=32) == ""
 
 
-def test_the_pill_says_what_the_slot_shows():
+def test_the_pill_says_the_role():
     assert R.label("") == "ROLE"
     assert R.label("mining") == "ROLE: MINING"
     assert R.label("surface") == "ROLE: SURFACE"
+    assert R.label("foot") == "ROLE: ON FOOT"
     assert R.view_for("rhino", "trade") == "surface"
     assert R.view_for("foot", "") == "surface"
     assert R.view_for("ship", "exploration") == "exploration"
@@ -43,7 +44,24 @@ class _Store:
 
 def _plugin(store=None, **state):
     from components.roles import RolesPlugin
-    sm = SimpleNamespace(situation=lambda: sm.sit, sit="ship")
+    class SM:
+        sit, over = "ship", None
+        defaults = {"ship": "vehicle", "rhino": "mining", "nomad": "exobiology", "foot": "foot"}
+
+        def situation(self):
+            return self.sit
+
+        def surface_mode(self):
+            if self.over and self.over[0] == self.sit:
+                return self.over[1]
+            return self.defaults[self.sit]
+
+        def mode_chosen(self):
+            return bool(self.over and self.over[0] == self.sit)
+
+        def set_mode(self, mode):
+            self.over = (self.sit, mode)
+    sm = SM()
     base = dict(ship_id=7, ship_modules=[_mod("int_refinery_size4_class5")], cargo_capacity=64)
     base.update(state)
     core = SimpleNamespace(state=SimpleNamespace(**base), gui_queue=None,
@@ -69,37 +87,60 @@ def test_guessed_until_set_and_set_sticks():
     assert p.ship_role() == "exploration", "another ship has its own"
 
 
-def test_a_view_picked_by_hand_lasts_until_ship_or_situation_changes():
+def test_one_switch_in_the_ship_sets_its_role():
     p, core, sm = _plugin()
-    assert p.view() == "mining"
-    p.set_view("trade")
-    assert p.view() == "trade" and p.view_chosen()
-    sm.sit = "rhino"
-    assert p.view() == "surface", "getting out lets the pick lapse"
-    sm.sit = "ship"
-    assert p.view() == "mining"
-    p.set_view("exploration")
+    assert (p.role(), p.view()) == ("mining", "mining")
+    assert [r for r, _n in R.choices("ship")] == ["mining", "exploration", "trade", "surface"]
+    p.set_role("trade")
+    assert (p.role(), p.view()) == ("trade", "trade") and p.role_is_set()
+    p.set_role("surface")
+    assert (p.role(), p.view()) == ("surface", "surface"), "a look at Surface from the ship"
+    assert p.ship_role() == "trade", "a look is not a role"
     core.state.ship_id = 9
-    assert p.view() == "mining" and not p.view_chosen()
+    assert p.role() == "mining" and p.view() == "mining", "the look lapses with the ship"
+
+
+def test_out_of_the_ship_the_switch_is_the_surface_mode():
+    p, core, sm = _plugin()
+    p.set_ship_role("trade")
+    sm.sit = "nomad"
+    assert (p.role(), p.view()) == ("exploration", "surface"), "the Nomad defaults to exobiology"
+    assert [r for r, _n in R.choices("nomad")] == ["mining", "exploration", "vehicle", "foot"]
+    assert p.set_role("trade").startswith("no "), "no trading from an SRV"
+    p.set_role("mining")
+    assert sm.surface_mode() == "mining" and p.role() == "mining" and p.role_chosen()
+    assert p.label() == "ROLE: MINING"
+    sm.sit = "foot"
+    assert p.role() == "foot" and not p.role_chosen()
+    sm.sit = "ship"
+    assert p.role() == "trade", "back aboard, the ship's role"
 
 
 def test_edam_buttons_and_the_bar():
     from core import panel_actions
-    p, core, _sm = _plugin()
+    p, core, sm = _plugin()
     ids = [a["id"] for a in panel_actions.actions(core, "role.view")]
-    assert ids[:2] == ["view-next", "role-next"] and "role:trade" in ids and "view:surface" in ids
+    assert ids == ["role-next", "role:mining", "role:exploration", "role:trade", "role:surface"]
     assert panel_actions.run(core, "role.view", "role:exploration")["ok"]
     assert p.ship_role() == "exploration"
     rows = RW.tab(core).rows
     assert rows[0][2] == "Exploration" and "this ship's role" == rows[1][1]
+    sm.sit = "rhino"
+    ids = [a["id"] for a in panel_actions.actions(core, "role.view")]
+    assert "role:vehicle" in ids and "role:trade" not in ids
+    assert panel_actions.run(core, "role.view", "role-next")["ok"]
+    assert p.role() == "exploration", "steps on from Mining"
 
 
 def test_the_wire_names_the_slot_and_its_view():
     from core import edcars as H
-    p, core, _sm = _plugin()
+    p, core, sm = _plugin()
     role = next(s for s in H.wire_sections(core) if s["id"] == H.ROLE_SECTION)
     assert role["label"] == "ROLE: MINING" and role["view_groups"] == ["role", "mining"]
     assert {"surface", "mining", "exploration", "trade", "role"} <= set(role["groups"])
+    sm.sit = "nomad"
+    role = next(s for s in H.wire_sections(core) if s["id"] == H.ROLE_SECTION)
+    assert role["label"] == "ROLE: EXPLORATION" and role["view_groups"] == ["role", "surface"]
 
 
 def _trade_core(**state):

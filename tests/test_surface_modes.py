@@ -222,7 +222,8 @@ def test_modes_show_their_own_sections(tmp_path):
     p.set_mode("vehicle")
     assert "GUIDE" in heads() and "RIGS" not in heads()
     ids = [a["id"] for a in p.surface_actions() if not a.get("row")]
-    assert ids[0] == "mode-next" and "rig-trace" not in ids
+    assert "mode-next" not in ids, "the mode is the Role slot's switch"
+    assert ids[0] == "guide-nearest" and "rig-trace" not in ids
     p.next_mode()
     assert p.surface_mode() == "foot"
 
@@ -271,6 +272,4 @@ def test_settings_dialog_and_mode_selector(tmp_path):
     b = SurfaceBlock(p._core)
     b.show()
     b.refresh_data()
-    assert b._mode.currentData() == "vehicle"                  # ship: vehicle
-    b._pick_mode(b._mode.findData("exobiology"))
-    assert p.surface_mode() == "exobiology" and "chosen" in b._mode_why.text()
+    assert not hasattr(b, "_mode"), "the mode is the Role slot's switch"

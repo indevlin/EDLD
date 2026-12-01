@@ -130,14 +130,15 @@ beside it.
 
 ### Modes
 
-It works in a **mode** for what you are in:
+It works in a **mode** for what you are doing, set by the Role slot's switch
+([EDCARS.md](EDCARS.md#the-role-slot)):
 
-| Mode | Shows |
-|---|---|
-| Mining | The guide, the rigs being planned and placed, the body's deposits with tons and refill, one-stop groups |
-| Exobiology | The species being sampled, samples taken, its clonal distance, and the spacing to the samples already taken |
-| Vehicle | The guide to a target, and the map |
-| On foot | The way back to the SRV |
+| Role | Mode | Shows |
+|---|---|---|
+| Mining | Mining | The guide, the rigs being planned and placed, the body's deposits with tons and refill, one-stop groups |
+| Exploration | Exobiology | The species being sampled, samples taken, its clonal distance, and the spacing to the samples already taken |
+| Vehicle | Vehicle | The guide to a target, and the map |
+| On foot | On foot | The way back to the SRV |
 
 | In | Mode by default |
 |---|---|
@@ -147,12 +148,12 @@ It works in a **mode** for what you are in:
 | On foot | On foot |
 | Ship | Vehicle |
 
-Change the defaults in **Settings…** at the top of the panel. The **Mode**
-selector beside it picks a mode by hand; that holds until you next get in or
-out of something — deploy, dock, step out, get back in — and then the default
-for where you are takes over again, so a mode picked for a moment cannot leave
-you in the wrong one next time. In the terminal and on EDAM, **Mode** steps
-through them. While you are on foot with the SRV parked, every mode shows the
+Change the defaults in **Settings…** at the top of the panel. The Role
+slot's **Role** switch picks one by hand — Exploration in the Rhino for a
+sample on the way, say — and that holds until you next get in or out of
+something — deploy, dock, step out, get back in — and then the default for
+where you are takes over again, so a role picked for a moment cannot leave
+you in the wrong one next time. On EDAM, **Role** steps through them. While you are on foot with the SRV parked, every mode shows the
 way back to it.
 
 ### Bringing up the panel

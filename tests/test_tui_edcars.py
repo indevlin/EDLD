@@ -128,7 +128,7 @@ def test_sections_switch_by_key_and_by_pill():
 def test_the_role_slot_follows_the_view_and_the_switch_hands_back():
     async def steps(app, pilot, core, out):
         app.action_section(H.ROLE_SECTION)
-        core._plugins["roles"].set_view("trade")
+        core._plugins["roles"].set_role("trade")
         app.refresh_role()
         for _ in range(4):
             await pilot.pause()

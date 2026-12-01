@@ -1,15 +1,16 @@
-"""core/roles.py — The Role slot on the rail: what it shows, and each ship's role.
+"""core/roles.py — The Role slot on the rail: the role, and what it shows.
 
-The slot keeps its place on the rail and its shortcut; what it holds follows
-what the commander is doing:
+The role is the activity, and one switch sets it:
 
-    in an SRV or on foot    Surface (core/surface_modes.py has its modes)
-    in a ship               that ship's role: Mining, Exploration or Trade
-    a ship with no role     a prompt to give it one
-
-A ship's role is guessed from its fitting until the commander sets one, and
-what the commander sets stays until changed. A view picked by hand on the
-panel holds until the commander changes ship or gets in or out of something.
+    in a ship               the ship's role — Mining, Exploration or Trade —
+                            shown as that role's window. Guessed from the
+                            fitting until set; what is set stays until changed.
+                            Surface can be looked at from the ship as well.
+    in an SRV or on foot    Mining, Exploration, Vehicle or On foot, shown as
+                            the Surface panel in the matching mode
+                            (core/surface_modes.py). Each vehicle's default
+                            decides it on deploying; a role picked out there
+                            holds until the next get in or out.
 
 ``ROLE_WORD`` is how the slot is named on the rail and in the docs' wording:
 the one place it is written.
@@ -21,6 +22,20 @@ ROLE_WORD = "Role"
 #: Roles a ship can have, and what the slot shows for each.
 ROLES = (("mining", "Mining"), ("exploration", "Exploration"), ("trade", "Trade"))
 ROLE_LABEL = dict(ROLES)
+
+#: Roles out of the ship, and the Surface mode each puts the panel in.
+SURFACE_ROLES = (("mining", "Mining"), ("exploration", "Exploration"),
+                 ("vehicle", "Vehicle"), ("foot", "On foot"))
+MODE_FOR = {"mining": "mining", "exploration": "exobiology", "vehicle": "vehicle",
+            "foot": "foot"}
+ROLE_FOR_MODE = {m: r for r, m in MODE_FOR.items()}
+
+#: Looking at Surface from the ship: not a role, and it holds only until the
+#: ship or the situation changes.
+SURFACE_LOOK = "surface"
+
+#: Every name the pill can say.
+LABEL = {**dict(SURFACE_ROLES), **ROLE_LABEL, SURFACE_LOOK: "Surface"}
 
 #: Views the slot can show: a ship role, or Surface.
 VIEWS = (("surface", "Surface"),) + ROLES
@@ -71,10 +86,18 @@ def guess(modules, cargo_capacity: int = 0) -> str:
     return ""
 
 
-def label(view: str) -> str:
+def label(role: str) -> str:
     """The rail pill: ROLE, or ROLE: MINING."""
-    name = VIEW_LABEL.get(view, "")
+    name = LABEL.get(role, "")
     return f"{ROLE_WORD}: {name}".upper() if name else ROLE_WORD.upper()
+
+
+def choices(situation: str) -> tuple[tuple[str, str], ...]:
+    """What the switch offers: the surface roles out of the ship, the ship's
+    roles and a look at Surface in it."""
+    if situation and situation != "ship":
+        return SURFACE_ROLES
+    return ROLES + ((SURFACE_LOOK, "Surface"),)
 
 
 def view_for(situation: str, ship_role: str) -> str:
