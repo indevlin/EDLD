@@ -109,3 +109,38 @@ def test_the_replay_does_not_count_the_bootstraps_wages_again(tmp_path):
     p.on_event(_ev("2026-10-26T03:00:00Z", "NpcCrewPaidWage", NpcCrewName="Camdyn Levy",
                    Amount=250), state)
     assert state.crew_total_paid == 1750
+
+
+def test_the_fighter_is_not_the_srv(tmp_path):
+    """An SRV restock is not the fighter, and a LaunchFighter whose Type key
+    the game wrote empty still names it."""
+    from core.journal import bootstrap_slf
+    _journal(tmp_path / "Journal.2026-11-30T182134.01.log", [
+        _ev("2026-11-30T18:30:00Z", "RestockVehicle", Type="testbuggy",
+            Type_Localised="SRV Scarab", Loadout="starter", Count=1),
+        {"timestamp": "2026-11-30T19:17:20Z", "event": "LaunchFighter",
+         "": "empire_fighter", "_Localised": "Gu-97", "Loadout": "zero",
+         "ID": 22, "PlayerControlled": False},
+        _ev("2026-11-30T19:20:40Z", "DockFighter", ID=22)])
+    state = MonitorState()
+    state.has_fighter_bay = True
+    bootstrap_slf(state, tmp_path)
+    assert state.slf_type and "SRV" not in state.slf_type
+    assert state.slf_docked
+
+
+def test_an_srv_restock_leaves_the_fighter_alone():
+    from components.crew_slf import CrewSlfPlugin
+    from data.ships import is_srv_type, event_vehicle_type
+    assert is_srv_type("testbuggy") and not is_srv_type("empire_fighter")
+    assert event_vehicle_type({"": "empire_fighter"}) == "empire_fighter"
+    state = MonitorState()
+    state.slf_type = "Gu-97 (Aegis)"
+    core = SimpleNamespace(state=state, gui_queue=None, journal_dir=None,
+                           emitter=SimpleNamespace(emit=lambda **k: None),
+                           app_settings={}, cfg={}, notify_levels={})
+    plugin = CrewSlfPlugin.__new__(CrewSlfPlugin)
+    plugin.core = core
+    plugin.on_event({"timestamp": "2026-11-07T22:16:43Z", "event": "RestockVehicle",
+                     "Type": "testbuggy", "Loadout": "starter", "Count": 1}, state)
+    assert state.slf_type == "Gu-97 (Aegis)"

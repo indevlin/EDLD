@@ -7,6 +7,7 @@ import re
 from core.plugin_loader import BasePlugin
 from core.emit import Terminal
 from core.state import FIGHTER_LOADOUT_NAMES, FIGHTER_TYPE_NAMES, resolve_fighter_name
+from data.ships import event_vehicle_type as _vtype, is_srv_type as _is_srv
 
 
 def _event_time(event: dict):
@@ -85,7 +86,7 @@ class CrewSlfPlugin(BasePlugin):
                 if evt == "RestockVehicle":
                     ft = ev.get("Type", "")
                     lo = ev.get("Loadout", "")
-                    if not ft:
+                    if not ft or _is_srv(ft):
                         continue
                     # Skip restocks with no Loadout — Frontier omits it when
                     # only one variant is stocked, making the resolved name
@@ -221,7 +222,7 @@ class CrewSlfPlugin(BasePlugin):
                 # Frontier omits Type when only one type is stocked.
                 # Use slf_known_ft (from RestockVehicle) + the loadout key
                 # to resolve the exact variant even without a Type field.
-                _ft = event.get("Type", "") or getattr(state, "slf_known_ft", "") or ""
+                _ft = _vtype(event) or getattr(state, "slf_known_ft", "") or ""
                 _lo = event.get("Loadout", "")
                 if _ft:
                     state.slf_type = resolve_fighter_name(_ft, _lo)
@@ -238,7 +239,7 @@ class CrewSlfPlugin(BasePlugin):
                     timestamp=logtime, loglevel=2,
                 )
 
-            case "RestockVehicle":
+            case "RestockVehicle" if not _is_srv(event.get("Type", "")):
                 ft   = event.get("Type", "")
                 lo   = event.get("Loadout", "")
                 if ft:

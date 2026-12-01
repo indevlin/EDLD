@@ -41,7 +41,7 @@ from core.state import (
     load_session_state,
     save_session_state,
 )
-from data.ships import is_suit, suit_display
+from data.ships import event_vehicle_type, is_srv_type, is_suit, suit_display
 from core.emit import (
     Terminal,
     Emitter,
@@ -445,6 +445,9 @@ def bootstrap_slf(state: MonitorState, journal_dir: Path, trace_mode: bool = Fal
     from core.journal_index import index_for
     STATE_EVENTS = {"LaunchFighter", "DockFighter", "FighterDestroyed"}
     slf_state_known = False
+    from data.ships import SRV_TYPE_NAMES
+    if state.slf_type in SRV_TYPE_NAMES.values():
+        state.slf_type = None         # an SRV restock once taken for the fighter
     slf_type_known  = state.slf_type is not None
 
     for fname, je in index_for(journal_dir).events(STATE_EVENTS | {"RestockVehicle"},
@@ -457,16 +460,6 @@ def bootstrap_slf(state: MonitorState, journal_dir: Path, trace_mode: bool = Fal
                 state.slf_docked   = False
                 lo = je.get("Loadout", "")
                 state.slf_loadout  = lo or state.slf_loadout
-                # Resolve type from LaunchFighter - Type field may be absent
-                # when only one fighter type is stocked (Frontier limitation).
-                if not slf_type_known:
-                    _ft = je.get("Type", "")
-                    if _ft:
-                        state.slf_type = resolve_fighter_name(_ft, lo or "")
-                        slf_type_known = True
-                        trace(f"SLF bootstrap: type={state.slf_type!r} from LaunchFighter", trace_mode)
-                    # else: Type absent (Frontier omits when one type stocked)
-                    # RestockVehicle scan below will resolve it
                 trace(f"SLF bootstrap: deployed from {fname}", trace_mode)
             elif ev == "DockFighter":
                 state.slf_deployed = False
@@ -479,8 +472,14 @@ def bootstrap_slf(state: MonitorState, journal_dir: Path, trace_mode: bool = Fal
                 trace(f"SLF bootstrap: destroyed from {fname}", trace_mode)
             slf_state_known = True
 
-        # LaunchFighter (NPC-controlled) is most authoritative for type.
-        if not slf_type_known and ev == "RestockVehicle":
+        # LaunchFighter (NPC-controlled) is most authoritative for type; its
+        # Type may be absent when only one fighter type is stocked.
+        if (not slf_type_known and ev == "LaunchFighter"
+                and not je.get("PlayerControlled", True) and event_vehicle_type(je)):
+            state.slf_type = resolve_fighter_name(event_vehicle_type(je), je.get("Loadout", "") or "")
+            slf_type_known = True
+            trace(f"SLF bootstrap: type={state.slf_type!r} from LaunchFighter", trace_mode)
+        elif not slf_type_known and ev == "RestockVehicle" and not is_srv_type(je.get("Type", "")):
             ft  = je.get("Type", "")
             lo  = je.get("Loadout", "")
             # Skip restocks without a Loadout — Frontier omits it
@@ -1261,7 +1260,7 @@ def handle_event(
                     timestamp=logtime, loglevel=2,
                 )
 
-            case "RestockVehicle":
+            case "RestockVehicle" if not is_srv_type(j.get("Type", "")):
                 ft   = j.get("Type", "")
                 lo   = j.get("Loadout", "")
                 lkey = (ft, lo)
