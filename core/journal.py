@@ -1861,6 +1861,8 @@ def monitor_journal(
         # banner belongs to EDLD starting, not to the game opening a file.
         if not state.monitoring_announced:
             state.monitoring_announced = True
+            from core import startup
+            startup.mark("current journal replayed")
             _announce_monitoring(state, emitter)
 
         # ── Live tail loop ────────────────────────────────────────────────

@@ -663,6 +663,9 @@ def run_gui(core: "CoreAPI", program: str, version: str, author: str,
     if icon is not None:
         window.setWindowIcon(icon)
     window.show()
+    from core import startup
+    startup.mark("window shown")
+    startup.report_later()
     return app.exec()
 
 

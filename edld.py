@@ -17,11 +17,15 @@ import time
 import queue
 from pathlib import Path
 
+_LAUNCH = time.perf_counter()
+
 # ── Ensure repo root is on sys.path ───────────────────────────────────────────
 _HERE = Path(__file__).parent.resolve()
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+from core import startup as _startup  # noqa: E402
+_startup.T0 = _LAUNCH
 from core.state  import PROGRAM, VERSION, AUTHOR, GITHUB_REPO, DEBUG_MODE
 
 from core.emit   import Terminal
@@ -465,6 +469,7 @@ def _scan_journals(jdir: Path, field: str) -> str:
 
 
 state.pilot_name = _scan_journals(journal_dir, "Name") or None
+_startup.mark("journal index ready")
 
 # ── Commander FID — for per-commander data directory ─────────────────────────
 
@@ -696,6 +701,7 @@ except Exception:
 
 loader = PluginLoader(_HERE)
 loader.load_all(core)
+_startup.mark("components loaded")
 
 # A component that fails to load is otherwise invisible: its events are never
 # dispatched and the windows reading it show their "nothing yet" placeholder,
