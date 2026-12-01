@@ -179,8 +179,8 @@ interfaces, and all take effect without a restart, whether changed there or in `
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-overlay.png" alt="Options → Overlay, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-overlay.png" alt="Options → Overlay, terminal window" width="760"/></p>
 </details>
 
 ### `[Overlay]` — the windows and how they draw

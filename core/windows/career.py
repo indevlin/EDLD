@@ -1,15 +1,19 @@
-"""core/windows/career.py — the Career / Session window, tab by tab.
+"""core/windows/career.py — the Session window, and the lifetime figures.
 
-Session leads: it is the tab wanted at a glance mid-flight, where the
-lifetime figures change on a scale of weeks.
+EDCARS shows Session only (its own section). The lifetime tabs below are
+kept but not drawn: the journal history scan still records them, and the
+carrier's figures are drawn in Fleet as Carrier Log (carrier_log).
 """
 from __future__ import annotations
 
 from core.summary_model import career_sections, session_sections
 from core.windows import R, Tab, cr as _fmt_credits, num as _fmt
 
-#: (title, id), in the order the tabs are drawn.
-TABS = [
+#: (title, id) of the tabs drawn.
+TABS = [("Session", "session")]
+
+#: (title, id) of every tab the lifetime scan fills, drawn or not.
+ALL_TABS = [
     ("Session", "session"),
     ("Summary", "summary"),
     ("Combat",  "combat"),
@@ -538,14 +542,14 @@ def _session(core) -> list:
     return _sections_rows(sections) or [R.text("No session activity yet", "dim")]
 
 
-def tabs(core) -> list[Tab]:
-    """Every tab, rows in order."""
+def all_tabs(core) -> list[Tab]:
+    """Every lifetime tab, drawn or not, rows in order."""
     out = {"session": _session(core), "summary": _summary(core)}
     hist = (getattr(core, "_plugins", None) or {}).get("journal_history")
     state = getattr(core, "state", None)
     if hist is None or not hist.scan_done.is_set():
         wait = [R.text("Lifetime scan in progress…", "dim")]
-        for _t, key in TABS:
+        for _t, key in ALL_TABS:
             out.setdefault(key, list(wait))
     else:
         r = hist.results
@@ -565,4 +569,23 @@ def tabs(core) -> list[Tab]:
         out["credits"] = _credits(core, finance, carrier, state)
         out["carrier"] = _carrier(core, carrier, fc_stat, state, r.get("squadron_carrier", {}))
         out["powerplay"] = _pplay(core, pp)
-    return [Tab(key, title, out.get(key) or [R.text("—", "dim")]) for title, key in TABS]
+    return [Tab(key, title, out.get(key) or [R.text("—", "dim")]) for title, key in ALL_TABS]
+
+
+def tabs(core) -> list[Tab]:
+    """The tabs drawn: Session."""
+    return [Tab("session", "Session", _session(core))]
+
+
+def carrier_log(core) -> Tab | None:
+    """The carriers' lifetime figures, once the history scan has them."""
+    hist = (getattr(core, "_plugins", None) or {}).get("journal_history")
+    if hist is None or not hist.scan_done.is_set():
+        return None
+    r = hist.results
+    fc_stat = r.get("statistics", {}).get("FLEETCARRIER", {})
+    carrier, squad = r.get("carrier", {}), r.get("squadron_carrier", {})
+    if not (carrier.get("stats") or fc_stat or (squad or {}).get("stats")):
+        return None
+    return Tab("carrier-log", "Carrier Log",
+               _carrier(core, carrier, fc_stat, getattr(core, "state", None), squad))

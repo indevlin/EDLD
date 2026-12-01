@@ -646,7 +646,7 @@ def report_block_fault(core, block_id: str, exc: BaseException,
     # Two DOM ids are abbreviations of their window's name.
     window = {"nav": "navigation", "ship": "ship_info"}.get(window, window)
     try:
-        from core.layout_model import BLOCK_DISPLAY
+        from core.window_names import BLOCK_DISPLAY
         name = BLOCK_DISPLAY.get(window) or window.replace("_", " ").title()
     except Exception:
         name = window

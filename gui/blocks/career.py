@@ -1,38 +1,23 @@
-"""gui/blocks/career.py — Career block (Qt).
-
-The Credits tab carries the journal-derived earnings/spending ledger.
-"""
+"""gui/blocks/career.py — Session window (Qt): this session's running totals."""
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QTabWidget
-
-from gui.block_base import GuiBlock, RowScroll
-
-from core.windows.career import TABS as _ALL_TABS  # noqa: E402
-
+from gui.block_base import GuiBlock
 
 # Moved to core/windows/career.py; kept importable from here.
 from core.windows.career import _fmt_distance, _fmt_pledged  # noqa: E402,F401
 
 
 class CareerBlock(GuiBlock):
-    BLOCK_TITLE = "CAREER"
+    BLOCK_TITLE = "SESSION"
 
     def _build_body(self, layout) -> None:
-        self._tabs = QTabWidget()
-        self._tabs.setDocumentMode(True)
-        self._panes: dict[str, RowScroll] = {}
-        for title, key in _ALL_TABS:
-            scroll = RowScroll()
-            self._panes[key] = scroll
-            self._tabs.addTab(scroll, title)
-        layout.addWidget(self._tabs, 1)
+        self._pane = self.scroll()
+        self._panes = {"session": self._pane}
+        layout.addWidget(self._pane, 1)
 
-    # ── Refresh ───────────────────────────────────────────────────────────────
-    #
-    # What each tab shows is core/windows/career.py, drawn the same way in the
-    # terminal dashboard and on EDAM.
+    # What it shows is core/windows/career.py, drawn the same way in the
+    # terminal and on EDAM.
 
     def refresh_data(self) -> None:
         from core.windows import career as W

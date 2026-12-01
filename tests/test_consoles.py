@@ -152,18 +152,6 @@ def test_the_window_builds_in_every_console(qt, cid, monkeypatch):
     w.close()
 
 
-def test_the_dashboard_dresses_no_dialogs(qt):
-    from test_edcars import _window as edcars_window
-    from gui import consoles as C
-    from gui.edcars import dialog_qss
-    C.set_active(None)
-    w, _ = edcars_window(style="dashboard")
-    assert w._edcars is None and C.active() is None
-    assert dialog_qss("default") == ""
-    assert "QDialog QDialogButtonBox" not in w.styleSheet()
-    w.close()
-
-
 @pytest.mark.parametrize("cid", list(H.CONSOLE_IDS))
 def test_each_console_has_its_own_face(qt, cid):
     from gui import consoles as C

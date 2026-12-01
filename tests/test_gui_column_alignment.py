@@ -168,7 +168,7 @@ def test_the_real_cargo_panel_lines_its_columns_up(qapp):
 
     block = ShipInfoBlock(_Core(), "default")
     block.setStyleSheet(stylesheet("default"))
-    block.resize(650, 320)
+    block.resize(1000, 320)          # Stats and Cargo side by side
     block.show()
     block.refresh_data()
     qapp.processEvents()
@@ -278,7 +278,7 @@ def test_the_headings_land_over_their_columns_in_pixels(qapp):
 
     block = ShipInfoBlock(_Core(), "default")
     block.setStyleSheet(stylesheet("default"))
-    block.resize(650, 320)
+    block.resize(1000, 320)          # Stats and Cargo side by side
     block.show()
     block.refresh_data()
     qapp.processEvents()

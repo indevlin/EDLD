@@ -47,14 +47,14 @@ parser.add_argument("-d", "--trace", action="store_true", default=None,
                     help="Write the diagnostic log with trace detail")
 parser.add_argument("--debug", action="store_true", default=None,
                     help="Write the diagnostic log")
-parser.add_argument("--mode", choices=list(_modes.IDS),
+parser.add_argument("--mode", choices=list(_modes.IDS) + list(_modes.RETIRED),
                     default=None, metavar="MODE",
                     help="Interface by id: " + " | ".join(_modes.IDS)
                          + f" (default {_modes.DEFAULT})")
 
 # One flag group for the interfaces, built from core/modes.py so the flags,
 # Options and the launcher shortcuts cannot disagree.  Each interface has its
-# flags (--dasht and --tui both open the terminal dashboard, and so on); they
+# flags (--dasht and --tui both open the terminal window, and so on); they
 # are mutually exclusive, and equivalent to the matching --mode value, which
 # stays supported for existing scripts.  Without any of them EDLD opens what
 # [UI] Interface says, and EDCARS when that is not set.
@@ -115,6 +115,8 @@ except Exception:
     pass
 
 args = parser.parse_args()
+if args.mode in _modes.RETIRED:
+    args.mode = _modes.RETIRED[args.mode]
 if args.mode == _modes.HEADLESS or args.mode_flag == _modes.HEADLESS:
     try:
         from core.win_console import no_dialogs
@@ -179,8 +181,8 @@ if args.selftest:
     import importlib as _il
     _results, _failed = [], False
     _frontends = () if SERVER_BUILD else (
-        ("terminal dashboard (--dasht)",     "tui.app"),
-        ("desktop window (--edcars, --dashg)", "gui.app"))
+        ("terminal window (--dasht)",  "tui.app"),
+        ("desktop window (--edcars)",  "gui.app"))
     # Both builds carry the server: its key generation (cryptography's
     # compiled half is the part a bundle can lose) and the QR code.
     if True:
@@ -245,7 +247,7 @@ _chosen_mode = args.mode
 if SERVER_BUILD:
     if args.mode and args.mode not in _modes.SERVER_BUILD_IDS:
         parser.error("this is EDLD-server, built without the dashboards; "
-                     "use EDLD for the desktop window and the terminal dashboard")
+                     "use EDLD for the desktop window and the terminal window")
     args.server = True
     # EDLD-server has no window to open: its default is the terminal log.
     if not args.mode:
@@ -958,7 +960,7 @@ def _start_background_threads() -> tuple:
 
 
 if __name__ == "__main__":
-    if _modes.is_window(ui_mode):    # EDCARS or the Dashboard layout
+    if _modes.is_window(ui_mode):    # EDCARS
         try:
             from gui.app import run_gui
         except ImportError as _gui_err:
@@ -987,9 +989,9 @@ if __name__ == "__main__":
             try:
                 sys.__stderr__.write(
                     "PySide6 is not installed, so the desktop window (EDCARS) "
-                    "cannot open; starting the terminal dashboard instead. "
-                    "pip install PySide6 for EDCARS, or pass --dasht to choose "
-                    "the terminal dashboard.\n")
+                    "cannot open; starting the terminal window instead. "
+                    "pip install PySide6 for the desktop window, or pass --dasht "
+                    "to choose the terminal window.\n")
                 sys.__stderr__.flush()
             except Exception:
                 pass

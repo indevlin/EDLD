@@ -1,7 +1,4 @@
-"""gui/blocks/helm.py — the Helm panel (Qt): the game's controls and EDLD's automation as buttons.
-
-``compact`` picks the strip's sizes.
-"""
+"""gui/blocks/helm.py — the Helm panel (Qt): the game's controls and EDLD's automation as buttons."""
 from __future__ import annotations
 
 from PySide6.QtCore import QRect, Qt, QTimer
@@ -68,21 +65,21 @@ class _Button(QPushButton):
 class _GroupBox(QWidget):
     """One group: its name, and its cells in a grid, or bars side by side."""
 
-    def __init__(self, gid: str, label: str, compact: bool) -> None:
+    def __init__(self, gid: str, label: str) -> None:
         super().__init__()
         self.setObjectName("helmGroup")
         self.gid = gid
         self.bars = gid in H.BARS
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(2 if compact else 3)
+        lay.setSpacing(3)
         self.title = QLabel(label.upper())
         self.title.setObjectName("helmGroupTitle")
         lay.addWidget(self.title)
         self.grid = QGridLayout()
         self.grid.setContentsMargins(0, 0, 0, 0)
-        self.grid.setHorizontalSpacing(HelmBlock.GAP[compact])
-        self.grid.setVerticalSpacing(HelmBlock.GAP[compact])
+        self.grid.setHorizontalSpacing(HelmBlock.GAP)
+        self.grid.setVerticalSpacing(HelmBlock.GAP)
         lay.addLayout(self.grid)
         lay.addStretch(1)
         self.buttons: list[_Button] = []
@@ -114,29 +111,24 @@ class _Host(QWidget):
 class HelmBlock(GuiBlock):
     BLOCK_TITLE = "HELM"
 
-    #: (narrowest button, button height) for the strip along the Dashboard's
-    #: foot, and for EDCARS's section. A button is never narrower than the
-    #: longest name on the panel needs.
-    COMPACT = (84, 24)
+    #: (narrowest button, button height). A button is never narrower than
+    #: the longest name on the panel needs.
     LARGE = (104, 32)
-    #: How far EDCARS's section grows its buttons to fill its height.
+    #: How far the buttons grow to fill the section's height.
     GROW = 2.0
-    #: Between buttons, between groups on a line, and between lines:
-    #: [large, compact].
-    GAP = (4, 3)
-    GROUP_GAP = (16, 12)
-    LINE_GAP = (10, 6)
+    #: Between buttons, between groups on a line, and between lines.
+    GAP = 4
+    GROUP_GAP = 16
+    LINE_GAP = 10
 
-    def __init__(self, core, theme: str = "default", parent=None,
-                 compact: bool = False) -> None:
-        self._compact = bool(compact)
+    def __init__(self, core, theme: str = "default", parent=None) -> None:
         super().__init__(core, theme=theme, parent=parent)
         self.setObjectName("helmBlock")
 
     # ── Construction ──────────────────────────────────────────────────────────
 
     def _build_body(self, layout) -> None:
-        self._sizes = self.COMPACT if self._compact else self.LARGE
+        self._sizes = self.LARGE
         self._note = QLabel("")
         self._note.setObjectName("helmNote")
         self._note.setWordWrap(True)
@@ -149,12 +141,12 @@ class HelmBlock(GuiBlock):
         self._host = _Host(self._arrange)
         self._host.setStyleSheet(_CENTRED)
         self._lines = QVBoxLayout(self._host)
-        m = 4 if self._compact else 6
+        m = 6
         self._lines.setContentsMargins(m, m, m, 2)
-        self._lines.setSpacing(self.LINE_GAP[self._compact])
+        self._lines.setSpacing(self.LINE_GAP)
         self._lines.addStretch(1)
         self._line_widgets: list[QWidget] = []
-        layout.addWidget(self._host, 0 if self._compact else 1)
+        layout.addWidget(self._host, 1)
 
         self._status = QLabel("")
         self._status.setObjectName("helmStatus")
@@ -202,7 +194,7 @@ class HelmBlock(GuiBlock):
         self._groups.clear()
         self._buttons.clear()
         for g in view.groups:
-            box = _GroupBox(g.id, g.label, self._compact)
+            box = _GroupBox(g.id, g.label)
             if self._title_font is not None:
                 box.title.setFont(self._title_font)
             for cell in g.cells():
@@ -257,25 +249,24 @@ class HelmBlock(GuiBlock):
         buttons grow to fill the height, every row alike."""
         if not getattr(self, "_groups", None):
             return
-        c = self._compact
         m = self._lines.contentsMargins()
         width = max(1, self._host.width() - m.left() - m.right())
         count = self._counts()
         lines = H.plan(list(count.items()), self._helm_context, width, self._button_w,
-                       self.GAP[c], self.GROUP_GAP[c], self._bar_w)
+                       self.GAP, self.GROUP_GAP, self._bar_w)
         least = self._sizes[1]
         row_h = least
-        if not c and lines:
+        if lines:
             title = next(iter(self._groups.values())).title.sizeHint().height() + 3
             avail = self._host.height() - m.top() - m.bottom()
-            row_h = int(H.row_height(avail, lines, count, title, self.LINE_GAP[c],
-                                     self.GAP[c], least, least * self.GROW))
+            row_h = int(H.row_height(avail, lines, count, title, self.LINE_GAP,
+                                     self.GAP, least, least * self.GROW))
         layout = (tuple(tuple(line) for line in lines), row_h)
         if layout == self._layout:
             return
         self._layout = layout
         self._row_h = row_h
-        gap = self.GAP[c]
+        gap = self.GAP
         for line in lines:
             rows = H.line_rows(line, count)
             for gid, _cols in line:
@@ -293,7 +284,7 @@ class HelmBlock(GuiBlock):
             w = QWidget()
             row = QHBoxLayout(w)
             row.setContentsMargins(0, 0, 0, 0)
-            row.setSpacing(self.GROUP_GAP[c])
+            row.setSpacing(self.GROUP_GAP)
             for gid, cols in line:
                 box = self._groups[gid]
                 box.place(cols)
@@ -314,29 +305,7 @@ class HelmBlock(GuiBlock):
                                 "Automation is not available in this EDLD.")
         return auto.helm_view()
 
-    def shown(self) -> bool:
-        """Whether the strip along the Dashboard's foot belongs on screen:
-        automation on, and the panel not turned off in Options. EDCARS's
-        section is always there."""
-        if not self._compact:
-            return True
-        auto = self._plugin()
-        if auto is None:
-            return False
-        try:
-            on = bool(auto.settings().get("Enabled"))
-        except Exception:
-            on = False
-        ui = getattr(getattr(self.core, "cfg", None), "ui_cfg", None) or {}
-        return on and H.panel_wanted(ui)
-
     def refresh_data(self) -> None:
-        if self._compact:
-            want = self.shown()
-            if want != self.isVisible() and self.parent() is not None:
-                self.setVisible(want)
-            if not want:
-                return
         v = self.view()
         self._make_groups(v)
         self._note.setText(v.note)

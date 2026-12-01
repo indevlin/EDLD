@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
 
+from core import roles as R
 from core.helm import HELM_NAME, HELM_SECTION
 
 # ── The style ─────────────────────────────────────────────────────────────────
@@ -29,10 +30,9 @@ EDCARS_NAME = "EDCARS"
 #: What config.toml stores and the wire carries. Not a name anyone reads, so a
 #: rename of EDCARS_NAME never has to migrate a saved setting.
 EDCARS_ID = "edcars"
-DASHBOARD_ID = "dashboard"
 
-#: (id, display name) of the two layouts; EDAM is sent these.
-STYLES: tuple[tuple[str, str], ...] = ((DASHBOARD_ID, "Dashboard"), (EDCARS_ID, EDCARS_NAME))
+#: (id, display name) of the layouts EDLD draws; EDAM is sent these.
+STYLES: tuple[tuple[str, str], ...] = ((EDCARS_ID, EDCARS_NAME),)
 
 #: How a new urgent alert is surfaced: the Alerts pill pulses, or the rail also
 #: switches to the Alerts section.
@@ -117,11 +117,9 @@ def console_note() -> str:
 
 
 def style_for_mode(mode_id: str) -> str:
-    """The layout the desktop window and EDAM's "follow EDLD" use for the
-    interface EDLD is running as: EDCARS for EDCARS, the Dashboard for
-    everything else — the Dashboard window itself and both terminal
-    interfaces, which draw the Dashboard's windows."""
-    return EDCARS_ID if str(mode_id or "").strip().lower() == EDCARS_ID else DASHBOARD_ID
+    """The layout EDAM's "follow EDLD" uses for the interface EDLD is running
+    as: EDCARS, the only one EDLD draws."""
+    return EDCARS_ID
 
 
 def alert_mode_of(ui_cfg: Optional[dict]) -> str:
@@ -135,7 +133,7 @@ def alert_mode_of(ui_cfg: Optional[dict]) -> str:
 class Part:
     """One framed window in a section.
 
-    ``window`` is a layout-model window name (core.layout_model.BLOCK_DISPLAY),
+    ``window`` is a window name (core.window_names.BLOCK_DISPLAY),
     or ``"alerts"`` for the Alerts list EDCARS draws itself, or ``"helm"`` for
     the Helm panel (core/helm.py). ``part`` picks a piece of a window that EDCARS
     splits between sections: the Commander window's identity tabs and its fleet
@@ -186,10 +184,17 @@ class Section:
 
 
 #: The Commander window's tabs EDCARS moves to the Fleet section.
-FLEET_TABS = ("Ships", "Modules", "Carrier", "S. Carrier")
+FLEET_TABS = ("Ships", "Modules", "Carrier", "S. Carrier", "Carrier Log")
 
 #: Squad Goals: only for a commander signed in to Frontier and in a squadron.
 SQUAD_SECTION = "squad_goals"
+
+#: The Role slot: one place on the rail whose content follows what the
+#: commander is doing (core/roles.py). Its wire groups are every view's; EDAM
+#: is told which one shows now (wire_sections, "view_groups").
+ROLE_SECTION = "role"
+ROLE_GROUPS: tuple[str, ...] = ("role",) + tuple(
+    g for v, _n in R.VIEWS for g in R.VIEW_GROUPS[v])
 
 SECTIONS: tuple[Section, ...] = (
     Section(
@@ -204,7 +209,7 @@ SECTIONS: tuple[Section, ...] = (
                Part("status", "crew", column=0, weight=2, title="Crew / SLF",
                     groups=("crew",), tabs=False),
                Part("ship_info", column=1, weight=1, title="Ship",
-                    groups=("ship", "vessel"), header="ship")),
+                    groups=("ship", "vessel"), header="ship", tabs=False)),
         groups=("commander", "ship", "vessel", "crew"),
         columns=(45, 55),
     ),
@@ -214,9 +219,9 @@ SECTIONS: tuple[Section, ...] = (
         groups=("helm",),
     ),
     Section(
-        "surface", "Surface",
-        parts=(Part("surface", title="Surface", tabs=False),),
-        groups=("surface",),
+        ROLE_SECTION, R.ROLE_WORD,
+        parts=(Part("role", title=R.ROLE_WORD, groups=ROLE_GROUPS, header="role.view"),),
+        groups=ROLE_GROUPS,
     ),
     Section(
         "objectives", "Objectives",
@@ -230,34 +235,26 @@ SECTIONS: tuple[Section, ...] = (
         when="squad",
     ),
     Section(
-        "exploration", "Exploration",
-        parts=(Part("exploration", column=0, title="Exploration / Exobiology",
-                    groups=("exploration",), tabs=False),
-               Part("navigation", column=1, title="Navigation",
-                    groups=("navigation",), tools=True)),
-        groups=("exploration", "navigation"),
-        columns=(55, 45),
-    ),
-    Section(
-        "mining", "Mining",
-        parts=(Part("mining", title="Mining"),),
-        groups=("mining",),
+        "navigation", "Navigation",
+        parts=(Part("navigation", title="Navigation", groups=("navigation",), tools=True),),
+        groups=("navigation",),
     ),
     Section(
         "fleet", "Fleet",
-        parts=(Part("commander", "fleet", title="Fleet"),),
+        parts=(Part("commander", "fleet", column=0, title="Fleet", groups=("fleet",),
+                    panels=("commander.ships", "commander.stored-modules",
+                            "commander.carrier", "commander.squadron-carrier",
+                            "commander.carrier-log")),
+               Part("engineering", column=1, title="Engineering", groups=("engineering",))),
+        groups=("fleet", "engineering"),
         panels=("commander.ships", "commander.stored-modules",
-                "commander.carrier", "commander.squadron-carrier"),
+                "commander.carrier", "commander.squadron-carrier", "commander.carrier-log"),
+        columns=(40, 60),
     ),
     Section(
-        "engineering", "Engineering",
-        parts=(Part("engineering", title="Engineering"),),
-        groups=("engineering",),
-    ),
-    Section(
-        "career", "Career",
-        parts=(Part("career", title="Career / Session"),),
-        groups=("session", "career"),
+        "session", "Session",
+        parts=(Part("career", title="Session", groups=("session",), tabs=False),),
+        groups=("session",),
     ),
 )
 
@@ -267,8 +264,8 @@ ALERTS_SECTION = "alerts"
 DEFAULT_SECTION = "command"
 
 #: Panels EDLD sends that EDCARS does not draw: hull, shields and fuel are in
-#: the Commander window's Info tab and the header strip, and this panel is
-#: there for the Dashboard style.
+#: the Commander window's Info tab and the header strip; this panel is kept
+#: for EDAM's own Dashboard layout.
 EDCARS_OMITS: tuple[str, ...] = ("status",)
 
 
@@ -329,21 +326,48 @@ def section_columns(sec: Section) -> list[int]:
     return list(sec.columns[:n]) + [1] * (n - len(sec.columns))
 
 
+def role_view(core=None) -> str:
+    """What the Role slot shows now (core/roles.py's VIEWS), or ""."""
+    plugin = (getattr(core, "_plugins", None) or {}).get("roles") if core else None
+    try:
+        return plugin.view() if plugin is not None else ""
+    except Exception:
+        return ""
+
+
+def section_label(sec: Section, core=None) -> str:
+    """The pill's words: the Role slot says what it shows."""
+    if sec.id == ROLE_SECTION:
+        return R.label(role_view(core))
+    return sec.label
+
+
 def wire_sections(core=None) -> list[dict]:
     """The sections as EDAM receives them, in rail order: those shown now.
 
     ``columns`` and ``parts`` are the desktop window's own layout — the frames,
     their titles, which column each sits in and its share of it — so EDAM draws
-    each section as the desktop does.
+    each section as the desktop does. The Role slot also carries
+    ``view_groups``: the groups of what it shows now, which a device shows
+    and the rest of ``groups`` it keeps out of sight.
     """
-    return [{"id": s.id, "label": s.label, "groups": list(s.groups),
+    out = []
+    for s in SECTIONS:
+        if not shown(s, core):
+            continue
+        d = {"id": s.id, "label": section_label(s, core), "groups": list(s.groups),
              "panels": list(s.panels), "columns": section_columns(s),
              "parts": [{"id": p.id, "title": p.title or p.window,
                         "column": p.column, "weight": p.weight, "tabs": p.tabs,
                         "groups": list(p.groups), "panels": list(p.panels),
                         "header": p.header, "tools": p.tools}
                        for p in s.parts]}
-            for s in SECTIONS if shown(s, core)]
+        if s.id == ROLE_SECTION:
+            view = role_view(core)
+            d["view"] = view
+            d["view_groups"] = ["role"] + list(R.VIEW_GROUPS.get(view, ()))
+        out.append(d)
+    return out
 
 
 # ── Header strip ──────────────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from core import edcars as H  # noqa: E402
-from core.layout_model import BLOCK_DISPLAY  # noqa: E402
+from core.window_names import BLOCK_DISPLAY  # noqa: E402
 
 
 # ── The name ──────────────────────────────────────────────────────────────────
@@ -41,18 +41,14 @@ def test_each_name_is_written_once(name, home):
 
 
 def test_the_stored_value_is_not_the_name():
-    assert H.EDCARS_ID == "edcars" and H.DASHBOARD_ID == "dashboard"
-    assert dict(H.STYLES)[H.EDCARS_ID] == H.EDCARS_NAME == "EDCARS"
+    assert H.EDCARS_ID == "edcars"
+    assert H.STYLES == ((H.EDCARS_ID, H.EDCARS_NAME),) and H.EDCARS_NAME == "EDCARS"
 
 
 def test_style_follows_the_interface_and_alert_mode_falls_back():
-    """The desktop window's layout is part of which interface was launched
-    (core/modes.py): --edcars, the default, draws EDCARS; --dashg / --gui and
-    both terminal interfaces draw the Dashboard."""
-    assert H.style_for_mode("edcars") == "edcars"
-    assert H.style_for_mode("EDCARS") == "edcars"
-    for mode in ("gui", "textual", "terminal", "headless", "", None):
-        assert H.style_for_mode(mode) == "dashboard"
+    """EDCARS is the only layout EDLD draws, whichever interface runs."""
+    for mode in ("edcars", "EDCARS", "gui", "textual", "terminal", "headless", "", None):
+        assert H.style_for_mode(mode) == "edcars"
     assert H.alert_mode_of({}) == "pulse"
     assert H.alert_mode_of({"EdcarsAlerts": "switch"}) == "switch"
     assert H.alert_mode_of({"EdcarsAlerts": "loud"}) == "pulse"
@@ -61,8 +57,9 @@ def test_style_follows_the_interface_and_alert_mode_falls_back():
 # ── Sections ──────────────────────────────────────────────────────────────────
 
 def test_every_window_has_a_place():
+    from core import roles as Rl
     placed = {(p.window, p.part) for s in H.SECTIONS for p in s.parts}
-    windows = {w for w, _ in placed}
+    windows = {w for w, _ in placed} | set(Rl.VIEW_WINDOWS.values())
     assert set(BLOCK_DISPLAY) <= windows, set(BLOCK_DISPLAY) - windows
     assert ("helm", "") in placed                       # the Helm panel
     # Split windows are split completely, and nothing is placed twice.
@@ -74,18 +71,20 @@ def test_every_window_has_a_place():
 
 def test_the_agreed_sections_in_order():
     assert [s.id for s in H.SECTIONS] == [
-        "alerts", "command", "helm", "surface", "objectives", "squad_goals", "exploration",
-        "mining", "fleet", "engineering", "career"]
+        "alerts", "command", "helm", "role", "objectives", "squad_goals", "navigation",
+        "fleet", "session"]
     assert [s.id for s in H.SECTIONS if s.when] == ["squad_goals"], "only while it applies"
     assert [s.id for s in H.numbered()] == [
-        "alerts", "command", "helm", "surface", "objectives", "exploration", "mining", "fleet",
-        "engineering", "career"], "Ctrl+1 to Ctrl+9, then Ctrl+0"
+        "alerts", "command", "helm", "role", "objectives", "navigation", "fleet",
+        "session"], "Ctrl+1 on"
     assert H.DEFAULT_SECTION == "command"
     assert H.section("helm").label == "Helm"
     command = H.section("command")
     assert {p.window for p in command.parts} == {"commander", "ship_info", "status"}
-    assert {p.window for p in H.section("exploration").parts} == {"exploration", "navigation"}
-    assert [p.window for p in H.section("career").parts] == ["career"]
+    assert [p.window for p in H.section("navigation").parts] == ["navigation"]
+    assert {p.window for p in H.section("fleet").parts} == {"commander", "engineering"}
+    assert [p.window for p in H.section("session").parts] == ["career"]
+    assert [p.window for p in H.section("role").parts] == ["role"]
 
 
 def test_no_section_holds_more_than_three_windows():
@@ -102,9 +101,16 @@ def test_no_section_holds_more_than_three_windows():
     ("cargo", "vessel", "command"),
     ("status", "status", None),               # the Dashboard style's; EDCARS omits it
     ("missions.missions", "missions", "objectives"),
-    ("session.session", "session", "career"),
+    ("commander.carrier-log", "fleet", "fleet"),
+    ("session.session", "session", "session"),
     ("alerts", "alerts", "alerts"),
-    ("navigation.route", "navigation", "exploration"),
+    ("navigation.route", "navigation", "navigation"),
+    ("engineering.fitting", "engineering", "fleet"),
+    ("surface.surface", "surface", "role"),
+    ("mining.hotspots", "mining", "role"),
+    ("exploration.system", "exploration", "role"),
+    ("trade.market", "trade", "role"),
+    ("role.view", "role", "role"),
     ("something.new", "something", None),
 ])
 def test_wire_panels_find_their_section(pid, group, want):
@@ -114,7 +120,8 @@ def test_wire_panels_find_their_section(pid, group, want):
 #: Every group EDLD sends that EDCARS draws: core/windows/wire.py's, and the
 #: protocol's own. "status" is the Dashboard style's (H.EDCARS_OMITS).
 WIRE_GROUPS = {"commander", "ship", "crew", "exploration", "navigation", "missions",
-               "colonisation", "squad_goals", "vessel", "session", "career", "alerts", "engineering"}
+               "colonisation", "squad_goals", "vessel", "session", "alerts", "engineering",
+               "surface", "mining", "trade", "role", "fleet"}
 
 
 def test_every_group_edld_sends_has_a_section():
@@ -129,10 +136,11 @@ def test_every_group_edld_sends_has_a_section():
     ("crew.crew", "crew", "status.crew"),
     ("cargo", "vessel", "ship_info"),
     ("ship", "vessel", "ship_info"),
-    ("ship.modules", "ship", "ship_info"),
+    ("ship.stats", "ship", "ship_info"),
     ("engineering.fitting", "engineering", "engineering"),
     ("engineering.materials", "engineering", "engineering"),
-    ("exploration.system", "exploration", "exploration"),
+    ("commander.ships", "fleet", "commander.fleet"),
+    ("exploration.system", "exploration", "role"),
     ("navigation.route", "navigation", "navigation"),
 ])
 def test_wire_panels_find_their_frame(pid, group, want):
@@ -164,8 +172,9 @@ def test_the_wire_carries_the_desktop_layout():
     assert wire["command"]["columns"] == [45, 55]
     # Tabs where the desktop window has them, and nowhere else.
     tabs = {p["id"]: p["tabs"] for s in wire.values() for p in s["parts"]}
-    assert not tabs["status.crew"] and not tabs["exploration"] and not tabs["alerts"]
-    assert tabs["commander.identity"] and tabs["ship_info"] and tabs["navigation"]
+    assert not tabs["status.crew"] and not tabs["ship_info"] and not tabs["alerts"]
+    assert tabs["commander.identity"] and tabs["role"] and tabs["navigation"]
+    assert wire["role"]["label"] == "ROLE" and wire["role"]["view_groups"] == ["role"]
     assert [p["title"] for p in wire["command"]["parts"]] == ["Commander", "Crew / SLF", "Ship"]
 
 
@@ -357,9 +366,9 @@ def test_the_header_carries_style_and_edcars():
     assert helm["label"] == "Helm" and [p["id"] for p in helm["parts"]] == ["helm"]
 
 
-def test_edam_is_told_the_dashboard_when_edld_is_not_edcars():
-    for mode in ("gui", "textual", "terminal"):
-        assert _builder(ui_mode=mode).header()["style"]["id"] == "dashboard"
+def test_edam_is_told_edcars_whatever_the_interface():
+    for mode in ("edcars", "textual", "terminal"):
+        assert _builder(ui_mode=mode).header()["style"]["id"] == "edcars"
 
 
 def test_the_header_location_is_the_body_not_null():
@@ -444,9 +453,9 @@ def _window(style="edcars", alerts_mode="pulse", plugins=None):
     return w, stub
 
 
-def test_the_dashboard_is_unchanged_by_default():
+def test_the_window_is_edcars_whatever_the_interface():
     w, _ = _window(style="dashboard")
-    assert w._edcars is None
+    assert w._edcars is not None
 
 
 def test_edcars_builds_every_section_and_every_block():
@@ -514,7 +523,7 @@ def test_section_shortcuts_exist():
     w, _ = _window()
     keys = {s.key().toString() for s in w._edcars.findChildren(QShortcut)}
     assert {f"Ctrl+{H.shortcut_digit(i)}" for i in range(len(H.numbered()))} <= keys
-    assert "Ctrl+0" in keys and "Ctrl+10" not in keys
+    assert "Ctrl+10" not in keys
 
 
 # ── Options ───────────────────────────────────────────────────────────────────
@@ -535,7 +544,7 @@ def test_the_config_defaults():
     assert "Style" not in CFG_DEFAULTS_UI and "Mode" not in CFG_DEFAULTS_UI
     assert CFG_DEFAULTS_UI["Interface"] == "edcars"
     assert CFG_DEFAULTS_UI["EdcarsAlerts"] == "pulse"
-    assert CFG_DEFAULTS_UI["HelmPanel"] is True
+    assert "HelmPanel" not in CFG_DEFAULTS_UI
 
 
 # ── EDAM draws what the desktop draws ─────────────────────────────────────────
@@ -576,9 +585,9 @@ def test_every_edcars_tab_reaches_edam():
     tools = [t.title for t in tooltab.tabs(core)]
     assert tools[:3] == ["FSD", "Neutron", "Carrier"]
     for sec in H.SECTIONS:
-        if sec.when:
+        if sec.when or sec.id == H.ROLE_SECTION:
             # Squad Goals reaches a device only while it applies, as one page; its Create event tab is the
-            # leader's, on the desktop.
+            # leader's, on the desktop. The Role slot is checked view by view below.
             continue
         page = w._edcars.stack.widget(w._edcars._pages[sec.id])
         desktop = [[t.tabText(i) for i in range(t.count())]
@@ -594,6 +603,19 @@ def test_every_edcars_tab_reaches_edam():
                 device.append([p["title"] for p in mine] + (tools if part.tools else []))
             device += [[pg["title"] for pg in p["pages"]] for p in mine if p.get("pages")]
         assert sorted(desktop) == sorted(device), (sec.id, desktop, device)
+    # The Role slot: each view's window on the desktop, and on a device the
+    # panels of that view's groups, as tabs when there are more than one.
+    from core import roles as Rl
+    role = H.section(H.ROLE_SECTION)
+    for v, _n in Rl.VIEWS:
+        widget = w._edcars.role_page.stack.widget(w._edcars.role_page._index[v])
+        desktop = [[t.tabText(i) for i in range(t.count())]
+                   for t in widget.findChildren(QTabWidget)]
+        mine = [p for p in panels if p["group"] in Rl.VIEW_GROUPS[v]
+                and H.section_for_panel(p["id"], p["group"]) == role.id]
+        device = [[p["title"] for p in mine]] if len(mine) > 1 else []
+        device += [[pg["title"] for pg in p["pages"]] for p in mine if p.get("pages")]
+        assert sorted(desktop) == sorted(device), (v, desktop, device)
 
 
 def test_edcars_caps_are_bold_without_kerning():
@@ -615,14 +637,14 @@ def test_edcars_caps_are_bold_without_kerning():
 
 
 def test_squad_goals_in_the_rail_only_while_it_applies():
-    """Between Objectives and Exploration, shown only to a commander signed in to Frontier and in a squadron; its
+    """Between Objectives and Navigation, shown only to a commander signed in to Frontier and in a squadron; its
     Create event tab only for the squadron's verified leader."""
     access = {"show": False, "lead": False, "why": "x"}
     plug = SimpleNamespace(squad_view=lambda: {"state": "on", "events": []}, squad_access=lambda: access)
     w, _ = _window(plugins={"edcmdr": plug})
     pills = w._edcars.rail.pills
     order = [sid for sid in pills]
-    assert order.index("squad_goals") == order.index("objectives") + 1 == order.index("exploration") - 1
+    assert order.index("squad_goals") == order.index("objectives") + 1 == order.index("navigation") - 1
     w._squad_checked = 0
     w._check_squad()
     assert pills["squad_goals"].isHidden(), "not signed in or not in a squadron: no pill"
@@ -634,7 +656,6 @@ def test_squad_goals_in_the_rail_only_while_it_applies():
     assert not pills["squad_goals"].isHidden()
     w.action_squad_goals()                       # the menu, or Ctrl+U
     assert w._edcars.current_section() == "squad_goals", "in the main window, not a window of its own"
-    assert w._squad_window is None
     panel = w._edcars.squad_panel
     panel.refresh(force=True)
     assert panel.tabs.isTabVisible(1) is False and panel.tabs.tabText(1) == "Create event"

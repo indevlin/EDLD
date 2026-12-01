@@ -50,7 +50,7 @@ means a full scan, which takes about half a second.
 The history bootstraps, the session restore, the startup summary and the
 server now run first thing on the monitor thread, before the current journal
 is replayed — the same order as before — rather than before the window
-opens. The desktop window and the terminal dashboard open at once and fill in
+opens. The desktop window and the terminal window open at once and fill in
 as the history lands.
 
 ## The last session, while the journals load

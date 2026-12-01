@@ -1,14 +1,14 @@
 """tui/blocks/ship_info.py — Ship window (Textual).
 
-The vessel's name, then Cargo, Modules and Stats.
+The vessel's name, then Stats and Cargo side by side.
 """
 from __future__ import annotations
 
 from textual.app        import ComposeResult
-from textual.widgets    import Label, Static, TabbedContent, TabPane
-from textual.containers import VerticalScroll, Horizontal
+from textual.widgets    import Label, Static
+from textual.containers import VerticalScroll, Horizontal, Vertical
 
-from tui.block_base     import TuiBlock, SecHdr
+from tui.block_base     import TuiBlock
 from core.ui_helpers    import cargo_cols, fmt_cargo_cr, is_limpet
 from core.windows.ship  import fmt_health as _fmt_health  # noqa: F401
 
@@ -28,16 +28,10 @@ class ShipInfoBlock(TuiBlock):
         yield from self._compose_body()
 
     def _compose_body(self) -> ComposeResult:
-        with TabbedContent(id="ship-tabs"):
-            # Cargo leads: it changes constantly and is checked far more often
-            # than a module list that only moves when something takes damage.
-            with TabPane("Cargo", id="ship-tab-cargo"):
+        with Horizontal(id="ship-cols"):
+            yield VerticalScroll(id="sh-stats")
+            with Vertical(id="ship-cargo"):
                 yield from self._compose_cargo()
-            with TabPane("Modules", id="ship-tab-modules"):
-                yield SecHdr("Modules", id="sh-modules-hdr")
-                yield VerticalScroll(id="sh-modules")
-            with TabPane("Stats", id="ship-tab-stats"):
-                yield VerticalScroll(id="sh-stats")
 
     def _compose_cargo(self) -> ComposeResult:
         # The panel prices every row against one market, so it has to say
@@ -104,12 +98,6 @@ class ShipInfoBlock(TuiBlock):
         # in the desktop window and on EDAM.
         from core.windows import ship as W
         self._set_label("sh-hdr1", W.header(self.core))
-        mods = W.modules(self.core)
-        try:
-            self.query_one("#sh-modules-hdr", SecHdr).update(mods.heading)
-        except Exception:
-            pass
-        self._fill("#sh-modules", mods.rows)
         self._fill("#sh-stats", W.stats(self.core).rows)
         src, target = W.price_source(self.core)
         try:

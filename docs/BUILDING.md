@@ -9,8 +9,7 @@ git clone https://github.com/indevlin/EDLD.git
 cd EDLD
 pip install -r requirements.txt
 python edld.py            # EDCARS, the desktop window (default)
-python edld.py --dashg    # desktop window, Dashboard layout (or --gui)
-python edld.py --dasht    # terminal dashboard (or --tui)
+python edld.py --dasht    # EDCARS in a terminal (or --tui)
 python edld.py --term     # scrolling event log (or --text)
 ```
 
@@ -19,10 +18,9 @@ per-commander data, so you can switch freely between them.
 
 ### Optional dependencies
 
-- **PySide6** is needed only for the desktop window — EDCARS, the default, and
-  `--dashg`. Without it the terminal modes work normally, a plain launch opens
-  the terminal dashboard and says why, and `--edcars` or `--dashg` exits with an
-  explanatory message.
+- **PySide6** is needed only for the desktop window, the default. Without it
+  the terminal modes work normally, a plain launch opens the terminal window
+  and says why, and `--edcars` exits with an explanatory message.
 - **Textual** is needed only for `--dasht`. Without it `--term` still works.
 - **cryptography** and **segno** are needed only for server mode (`-s`, the
   EDAM mobile app; see [SERVER.md](SERVER.md)). Without cryptography the

@@ -1,5 +1,5 @@
 {
-  "version": "20261128",
+  "version": "20261130-experimental",
   "sheet_version": 5,
   "sheet_steps": [
     {
@@ -26,8 +26,8 @@
   "min_loader": 2,
   "bundle": {
     "file": "edld_sheet.js",
-    "sha256": "d34c0b82defe4e4b6cd6a2d73108506abe7e164be9e5ca9617c26e3d2fd9e6fa",
-    "bytes": 69325
+    "sha256": "a0177d7d55bd5c0b925252713222494349ae10a539b8432c29d87141f9cf2352",
+    "bytes": 69338
   },
   "loader": {
     "version": 2,

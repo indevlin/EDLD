@@ -196,6 +196,12 @@ def _xdg_install(mode_list: list[modes.Mode], server_build: bool) -> list[Path]:
         except OSError:
             icon = str(src) if not _frozen() else None
     made: list[Path] = []
+    if not server_build:
+        # Shortcuts for interfaces no longer offered go.
+        keep = {_desktop_file(m, server_build).name for m in mode_list}
+        for p in folder.glob("edld-*.desktop"):
+            if p.name not in keep and p.name != "edld-server.desktop":
+                p.unlink(missing_ok=True)
     for m in mode_list:
         path = _desktop_file(m, server_build)
         path.write_text(desktop_entry(m, icon, server_build), encoding="utf-8")
@@ -266,6 +272,11 @@ def install(server_build: bool = False) -> list[str]:
     """Make (or remake) the shortcuts. Returns a line per shortcut made."""
     mode_list = modes.shortcut_modes(server_build)
     if sys.platform == "win32":
+        # Shortcuts for interfaces no longer offered go.
+        stale = set(_read_marker(server_build).get("entries") or []) \
+            - set(_wanted(server_build)["entries"])
+        if stale:
+            _windows_remove(sorted(stale))
         made = _windows_install(mode_list, server_build)
     elif sys.platform == "darwin":
         raise ShortcutError("on macOS the EDLD app is the launcher; "

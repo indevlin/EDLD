@@ -1,6 +1,7 @@
 """tui/blocks/commander.py — Commander window (Textual).
 
-Info, Ranks and Wallet, then Ships, Modules, Carrier and S. Carrier.
+Info, Ranks and Wallet. The fleet is the Fleet section's (core/windows/commander.py
+fleet_tabs).
 """
 from __future__ import annotations
 from textual.app     import ComposeResult
@@ -28,14 +29,6 @@ class CommanderBlock(TuiBlock):
             # ranked, and what they own — behind one set of tabs.
             with TabPane("Wallet", id="tab-wallet"):
                 yield VerticalScroll(id="wallet-scroll")
-            with TabPane("Ships", id="tab-ships"):
-                yield VerticalScroll(id="assets-ships-scroll")
-            with TabPane("Modules", id="tab-modules"):
-                yield VerticalScroll(id="assets-modules-scroll")
-            with TabPane("Carrier", id="tab-carrier"):
-                yield VerticalScroll(id="assets-carrier-scroll")
-            with TabPane("S. Carrier", id="tab-sqcarrier"):
-                yield VerticalScroll(id="assets-sqcarrier-scroll")
 
     def refresh_data(self) -> None:
         from core.windows import commander as W
@@ -46,17 +39,6 @@ class CommanderBlock(TuiBlock):
         self._fill("#info-scroll", W.info(self.core).rows)
         self._fill("#ranks-scroll", W.ranks(self.core).rows)
         self._fill("#wallet-scroll", W.wallet(self.core).rows)
-        self._fill("#assets-ships-scroll", W.ships(self.core).rows)
-        self._fill("#assets-modules-scroll", W.modules(self.core).rows)
-        for pane_id, scroll_id, tab in (
-                ("tab-carrier", "#assets-carrier-scroll", W.carrier(self.core)),
-                ("tab-sqcarrier", "#assets-sqcarrier-scroll", W.squadron_carrier(self.core))):
-            try:
-                self.query_one(f"#{pane_id}", TabPane).display = tab is not None
-            except Exception:
-                pass
-            if tab is not None:
-                self._fill(scroll_id, tab.rows)
 
     def _fill(self, selector: str, rows) -> None:
         try:

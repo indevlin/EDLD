@@ -1,8 +1,7 @@
 """core/modes.py — EDLD's interfaces: their ids, flags, names and shortcuts.
 
-    edcars    the desktop window, EDCARS layout                --edcars (default)
-    gui       the desktop window, Dashboard layout             --dashg, --gui
-    textual   the terminal dashboard                           --dasht, --tui
+    edcars    the desktop window                               --edcars (default)
+    textual   the terminal window, the same layout             --dasht, --tui
     terminal  the scrolling terminal event log                 --term, --text
     headless  no interface, for running as a service           --headless
 """
@@ -13,7 +12,6 @@ from dataclasses import dataclass
 from core.edcars import EDCARS_ID, EDCARS_NAME
 
 EDCARS = EDCARS_ID
-GUI = "gui"
 TEXTUAL = "textual"
 TERMINAL = "terminal"
 HEADLESS = "headless"
@@ -35,11 +33,9 @@ class Mode:
 
 MODES: tuple[Mode, ...] = (
     Mode(EDCARS, EDCARS_NAME, ("--edcars",), True, False, True,
-         "Desktop window, EDCARS layout (default)"),
-    Mode(GUI, "Dashboard", ("--dashg", "--gui"), True, False, True,
-         "Desktop window, Dashboard layout"),
-    Mode(TEXTUAL, "Terminal dashboard", ("--dasht", "--tui"), False, True, True,
-         "Terminal dashboard"),
+         "Desktop window (default)"),
+    Mode(TEXTUAL, f"Terminal {EDCARS_NAME}", ("--dasht", "--tui"), False, True, True,
+         f"Terminal window, {EDCARS_NAME} layout"),
     Mode(TERMINAL, "Terminal text", ("--term", "--text"), False, True, True,
          "Scrolling terminal event log"),
     Mode(HEADLESS, "Headless", ("--headless",), False, False, False,
@@ -50,9 +46,12 @@ MODES: tuple[Mode, ...] = (
 BY_ID: dict[str, Mode] = {m.id: m for m in MODES}
 IDS: tuple[str, ...] = tuple(m.id for m in MODES)
 
-#: Flags kept working for scripts written before the current names, but not
-#: shown in --help.
-HIDDEN_FLAGS: dict[str, str] = {"--terminal": TERMINAL}
+#: Flags kept working for scripts and shortcuts written before the current
+#: names, but not shown in --help. The Dashboard layout's flags open EDCARS.
+HIDDEN_FLAGS: dict[str, str] = {"--terminal": TERMINAL, "--dashg": EDCARS, "--gui": EDCARS}
+
+#: Interface ids no longer offered, and what a saved one opens instead.
+RETIRED: dict[str, str] = {"gui": EDCARS, "gtk4": TEXTUAL}
 
 #: The interfaces EDLD-server can run: it is built without either dashboard.
 SERVER_BUILD_IDS: tuple[str, ...] = (TERMINAL, HEADLESS)
@@ -62,8 +61,8 @@ def normalise(value: object, default: str = DEFAULT) -> str:
     """A configured interface id, or ``default`` for anything unrecognized.
     """
     raw = str(value or "").strip().lower()
-    if raw == "gtk4":
-        return TEXTUAL
+    if raw in RETIRED:
+        return RETIRED[raw]
     return raw if raw in BY_ID else default
 
 
@@ -95,13 +94,11 @@ def shortcut_modes(server_build: bool = False) -> list[Mode]:
 def from_legacy(mode: object, style: object) -> str | None:
     """The interface an old ``[UI] Mode`` / ``Style`` pair becomes, or None
     when the pair says nothing (the table should simply lose both keys).
+    Either window, whatever its style, is EDCARS now.
     """
     m = str(mode or "").strip().lower()
-    s = str(style or "").strip().lower()
-    if m == "gui":
-        return EDCARS if s == EDCARS else GUI
     if m in (TERMINAL, HEADLESS):
         return m
-    if m in (TEXTUAL, "gtk4"):
+    if m in ("gui", TEXTUAL, "gtk4"):
         return EDCARS
     return None

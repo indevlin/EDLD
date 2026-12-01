@@ -158,22 +158,22 @@ SignInReminders = true   # a lasting notice before and after Frontier's sign-in 
 ApiKey = ""
 
 # ── UI ───────────────────────────────────────────────────────────────────────
-# The EDLD dashboard.  Four interfaces over the same windows and data:
+# The EDLD interface.  Three over the same windows and data:
 #   edcars    desktop window, EDCARS layout (default; needs PySide6)
-#   gui       desktop window, Dashboard layout (needs PySide6)
-#   textual   terminal dashboard
+#   textual   terminal window, the same EDCARS layout
 #   terminal  plain scrolling output
-# (and headless, for running as a service).
+# (and headless, for running as a service).  "gui", the Dashboard layout
+# that was, now opens EDCARS.
 #
 [UI]
 Interface    = "edcars"        # what EDLD opens when started without a flag:
-                               # edcars | gui | textual | terminal | headless
+                               # edcars | textual | terminal | headless
                                # Starting an interface by its flag or shortcut
                                # sets this too, so a plain launch opens the one
                                # you used last (headless and -s alone excepted).
-                               # CLI: --edcars | --dashg or --gui |
-                               #      --dasht or --tui | --term or --text
-                               # (or --mode edcars|gui|textual|terminal|headless)
+                               # CLI: --edcars | --dasht or --tui |
+                               #      --term or --text
+                               # (or --mode edcars|textual|terminal|headless)
                                # Replaces the old Mode and Style keys.
 Theme        = "default"       # built-in: "elite-orange", "default",
                                #           "default-dark", "default-light",
@@ -193,11 +193,7 @@ Console      = "edcars"        # EDCARS, the console it is drawn as: "edcars",
                                # consoles) or "rogue" (a freighter's
                                # cockpit).  Each of the last three has a theme
                                # of the same name.  Used from the next start
-HelmPanel    = true            # the Dashboard layouts: the Helm panel (the
-                               # game's controls and EDLD's automation) along
-                               # the foot while [Automation] is on.  EDCARS
-                               # always has it, as a section.
-# The desktop windows only (Options → Appearance); the terminal dashboard
+# The desktop window only (Options → Appearance); the terminal window
 # draws in the terminal's own font, and the overlay has its own [Overlay] type.
 FontFamily   = ""              # the text's face; "" for the system's
 FigureFamily = ""              # a fixed-width face for figures; "" for

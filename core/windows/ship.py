@@ -172,7 +172,7 @@ def engineering_line(eng: dict | None) -> str:
 
 
 def tabs(core) -> list[Tab]:
-    return [cargo(core), modules(core), stats(core)]
+    return [stats(core), cargo(core)]
 
 
 # ── Stats: what the game reports, and what follows from it exactly ───────────

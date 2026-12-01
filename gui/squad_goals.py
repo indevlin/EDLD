@@ -865,19 +865,3 @@ class SquadGoalsPanel(QWidget):
     def _sync(self) -> None:
         self.plugin().squad_sync_now()
         self.ev_status.setText("Reading your events, and your journal from Frontier, now.")
-
-
-class SquadGoalsWindow(QWidget):
-    """The panel in a window of its own: the Squad Goals menu's, in the Dashboard style."""
-
-    def __init__(self, core, theme: str = "default", parent=None) -> None:
-        super().__init__(parent, Qt.Window)
-        self.setWindowTitle("Squad Goals (beta)")
-        self.resize(900, 820)
-        lay = QVBoxLayout(self)
-        self.panel = SquadGoalsPanel(core, theme=theme)
-        lay.addWidget(self.panel)
-        self.tabs, self.form = self.panel.tabs, self.panel.form
-
-    def refresh(self, force: bool = False) -> None:
-        self.panel.refresh(force=force)

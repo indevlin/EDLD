@@ -87,6 +87,10 @@ class CommanderBlock(GuiBlock):
         self._sqcarrier = RowScroll()
         self._sqcarrier_added = False
 
+        # The carriers' lifetime figures, once the history scan has them.
+        self._carrier_log = RowScroll()
+        self._carrier_log_added = False
+
         layout.addWidget(self._tabs, 1)
 
     # ── Home System row: home search ──────────────────────────────────────────
@@ -145,6 +149,9 @@ class CommanderBlock(GuiBlock):
         self._show_tab(self._carrier, "Carrier", "_carrier_added", W.carrier(self.core))
         self._show_tab(self._sqcarrier, "S. Carrier", "_sqcarrier_added",
                        W.squadron_carrier(self.core))
+        from core.windows.career import carrier_log
+        self._show_tab(self._carrier_log, "Carrier Log", "_carrier_log_added",
+                       carrier_log(self.core))
 
     def _show_tab(self, scroll, title: str, flag: str, tab) -> None:
         """Add or remove a carrier tab with ownership: an empty tab implying
@@ -157,6 +164,14 @@ class CommanderBlock(GuiBlock):
                 setattr(self, flag, False)
             return
         if not getattr(self, flag):
-            self.fleet_tabs.addTab(scroll, title)
+            # Kept in FLEET order whichever appears first.
+            order = ("Carrier", "S. Carrier", "Carrier Log")
+            at = self.fleet_tabs.count()
+            for i in range(self.fleet_tabs.count()):
+                t = self.fleet_tabs.tabText(i)
+                if t in order and title in order and order.index(t) > order.index(title):
+                    at = i
+                    break
+            self.fleet_tabs.insertTab(at, scroll, title)
             setattr(self, flag, True)
         scroll.set_rows(self.render_rows(tab.rows))

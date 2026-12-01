@@ -50,7 +50,6 @@ DATA_FILES = [
     (str(ROOT / "INSTALL.md"), "."),
     (str(ROOT / "sheets"), "sheets"),
     (str(ROOT / "example.config.toml"), "."),
-    (str(ROOT / "example.layout.json"), "."),
     # The component sources ship as data as well as compiled code.
     # core/plugin_loader.py discovers components by globbing this directory and
     # loads each by file path so it gets its own namespace and a sandboxed

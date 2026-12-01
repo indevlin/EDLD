@@ -13,8 +13,8 @@ from typing import Callable, Optional
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout,
-    QWidget,
+    QComboBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStackedWidget,
+    QVBoxLayout, QWidget,
 )
 
 from core import edcars as H
@@ -359,6 +359,15 @@ class EdcarsRail(QWidget):
         self.fill = _RailFill(ink)
         lay.addWidget(self.fill, 1)
 
+    def fit_pill(self, pill) -> None:
+        """Shrink a pill's caps until its words fit the rail."""
+        from PySide6.QtGui import QFontMetrics
+        pt = 12.0
+        room = RAIL_W - 40
+        while pt > 8 and QFontMetrics(caps_font(pt)).horizontalAdvance(pill.text()) > room:
+            pt -= 0.5
+        pill.setFont(caps_font(pt))
+
     def select(self, sid: str) -> None:
         pill = self.pills.get(sid)
         if pill is not None and not pill.isChecked():
@@ -375,6 +384,93 @@ class EdcarsRail(QWidget):
 
 
 # ── Frames ────────────────────────────────────────────────────────────────────
+
+class RolePage(QWidget):
+    """The Role slot's page: a bar saying what it shows and why, with the
+    view and the ship's role to pick, over the view itself (core/roles.py)."""
+
+    def __init__(self, core, views: dict) -> None:
+        from core import roles as Rl
+        super().__init__()
+        self.core = core
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(0, 0, 0, 0)
+        bar.setSpacing(8)
+        bar.addWidget(QLabel("Show"))
+        self.view_box = QComboBox()
+        for v, n in Rl.VIEWS:
+            self.view_box.addItem(n, v)
+        self.view_box.setToolTip("What this slot shows. A pick here holds until you "
+                                 "change ship or get in or out of something.")
+        self.view_box.activated.connect(self._on_view)
+        bar.addWidget(self.view_box)
+        bar.addSpacing(12)
+        bar.addWidget(QLabel("Ship role"))
+        self.role_box = QComboBox()
+        for r, n in Rl.ROLES:
+            self.role_box.addItem(n, r)
+        self.role_box.addItem("None", "")
+        self.role_box.setToolTip("This ship's role, guessed from its fitting until you "
+                                 "pick one; your pick stays until you change it.")
+        self.role_box.activated.connect(self._on_role)
+        bar.addWidget(self.role_box)
+        self.why = QLabel()
+        self.why.setProperty("role", "dim")
+        bar.addWidget(self.why, 1)
+        lay.addLayout(bar)
+        self.stack = QStackedWidget()
+        self._index: dict[str, int] = {}
+        for v, w in views.items():
+            old_title = getattr(w, "_title", None)
+            if isinstance(old_title, QLabel):
+                old_title.setVisible(False)
+            self._index[v] = self.stack.addWidget(w)
+        #: The frame around the page, whose heading names the view.
+        self.frame: Optional["EdcarsFrame"] = None
+        empty = QLabel("This ship has no role yet. Pick one above, or pick what to show.")
+        empty.setProperty("role", "dim")
+        empty.setAlignment(Qt.AlignCenter)
+        self._index[""] = self.stack.addWidget(empty)
+        lay.addWidget(self.stack, 1)
+
+    def _plugin(self):
+        return (getattr(self.core, "_plugins", None) or {}).get("roles")
+
+    def _on_view(self, i: int) -> None:
+        p = self._plugin()
+        if p is not None:
+            p.set_view(self.view_box.itemData(i))
+            self.refresh()
+
+    def _on_role(self, i: int) -> None:
+        p = self._plugin()
+        if p is not None:
+            p.set_ship_role(self.role_box.itemData(i))
+            self.refresh()
+
+    def refresh(self) -> str:
+        """Bring the bar and the page up to date; returns the view shown."""
+        from core.windows import role as RW
+        st = RW.status(self.core)
+        view = st.get("view", "")
+        for box, val in ((self.view_box, view), (self.role_box, st.get("role", ""))):
+            i = box.findData(val)
+            if i >= 0 and box.currentIndex() != i:
+                box.blockSignals(True)
+                box.setCurrentIndex(i)
+                box.blockSignals(False)
+        self.why.setText(RW.why(st))
+        if self.frame is not None:
+            from core import roles as Rl
+            self.frame.title.setText((Rl.VIEW_LABEL.get(view) or Rl.ROLE_WORD).upper())
+        idx = self._index.get(view, self._index[""])
+        if self.stack.currentIndex() != idx:
+            self.stack.setCurrentIndex(idx)
+        return view
+
 
 class EdcarsFrame(QWidget):
     """A window in a section: a heading with a bar to its right, and the
@@ -629,6 +725,7 @@ class EdcarsShell(QWidget):
         self._clock.start(1000)
         self._tick_clock()
         self.refresh_header()
+        self.refresh_role()
         self.show_section(self._current)
 
     # ── Construction ──────────────────────────────────────────────────────────
@@ -663,13 +760,43 @@ class EdcarsShell(QWidget):
             return block
         if window == "helm":
             # The Helm panel, at EDCARS's size, in its caps.
-            block = cls(self.core, theme=self.theme, compact=False)
+            block = cls(self.core, theme=self.theme)
             block.set_fonts(caps_font(11), caps_font(10))
             self._register(bid, block)
             return block
         block = cls(self.core, theme=self.theme)
         self._register(bid, block)
         return block
+
+    def _make_role(self, classes: dict, ids: dict, clear) -> "RolePage":
+        from core import roles as Rl
+        views = {}
+        for v, _n in Rl.VIEWS:
+            w = self._make(Rl.VIEW_WINDOWS[v], "", classes, ids, clear)
+            if w is not None:
+                views[v] = w
+        self.role_page = RolePage(self.core, views)
+        return self.role_page
+
+    def refresh_role(self) -> None:
+        """The Role slot's page and its pill, after anything that may change
+        what it shows."""
+        page = getattr(self, "role_page", None)
+        if page is None:
+            return
+        try:
+            page.refresh()
+            pill = self.rail.pills.get(H.ROLE_SECTION)
+            sec = H.section(H.ROLE_SECTION)
+            if pill is not None and sec is not None:
+                text = H.section_label(sec, self.core)
+                if pill.text() != text:
+                    pill.setText(text)
+                    self.rail.fit_pill(pill)
+        except Exception as exc:
+            from core.ui_helpers import report_block_fault
+            faults = self.__dict__.setdefault("_faults", set())
+            report_block_fault(self.core, "edcars-role", exc, faults)
 
     def _register(self, bid: str, widget) -> None:
         have = self.blocks.get(bid)
@@ -692,11 +819,16 @@ class EdcarsShell(QWidget):
                 col = QVBoxLayout()
                 col.setSpacing(14)
                 for part in (p for p in sec.parts if p.column == c):
-                    w = self._make(part.window, part.part, classes, ids, clear)
+                    if part.window == "role":
+                        w = self._make_role(classes, ids, clear)
+                    else:
+                        w = self._make(part.window, part.part, classes, ids, clear)
                     if w is None:
                         continue
-                    col.addWidget(EdcarsFrame(self.ink, part.title or part.window, w),
-                                  part.weight * 100)
+                    frame = EdcarsFrame(self.ink, part.title or part.window, w)
+                    if isinstance(w, RolePage):
+                        w.frame = frame
+                    col.addWidget(frame, part.weight * 100)
                 row.addLayout(col, widths[c] * 100)
             self._pages[sec.id] = self.stack.addWidget(page)
 
@@ -705,7 +837,7 @@ class EdcarsShell(QWidget):
     def set_shown(self, sid: str, show: bool) -> None:
         """Show or hide a section that comes and goes (Squad Goals); leaving it if it goes."""
         pill = self.rail.pills.get(sid)
-        if pill is None or pill.isVisible() == show:
+        if pill is None or (not pill.isHidden()) == show:
             return
         pill.setVisible(show)
         if not show and self._current == sid:
@@ -722,6 +854,8 @@ class EdcarsShell(QWidget):
         self._current = sid
         self.stack.setCurrentIndex(self._pages[sid])
         self.rail.select(sid)
+        if sid == H.ROLE_SECTION:
+            self.refresh_role()
         if sid == H.ALERTS_SECTION:
             self.acknowledge()
 

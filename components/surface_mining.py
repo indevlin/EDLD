@@ -366,7 +366,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         elif bring_up and situation != was and live \
                 and modes.shows(self.surface_prefs(), situation):
             self._surfaced = True
-            self._post(("panel_switch", ("srv-out", "surface")))
+            self._post(("panel_switch", ("srv-out", "role")))
         self._live_changed()
 
     def _on_situation_event(self, name: str, event: dict, state) -> None:

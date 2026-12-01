@@ -334,4 +334,6 @@ def identity_tabs(core) -> list[Tab]:
 
 
 def fleet_tabs(core) -> list[Tab]:
-    return [t for t in (ships(core), modules(core), carrier(core), squadron_carrier(core)) if t]
+    from core.windows.career import carrier_log
+    return [t for t in (ships(core), modules(core), carrier(core), squadron_carrier(core),
+                        carrier_log(core)) if t]

@@ -44,8 +44,8 @@ and you do not have to know before pressing it.
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/tui-deposit-form.png" alt="Editing a recorded deposit with Ctrl+D (example data), terminal dashboard" width="700"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/tui-deposit-form.png" alt="Editing a recorded deposit with Ctrl+D (example data), terminal window" width="700"/></p>
 </details>
 
 Amount, density, rig count, signal number and the depletion date are validated
@@ -87,8 +87,8 @@ flagging it as test data and recording the right one.
 
 ## The Mining window
 
-The **Mining** window (its own section in EDCARS, `Ctrl+7`; in the Dashboard,
-choose it for a large position in Options → Interface) holds the records:
+The **Mining** window (EDCARS's Role slot, `Ctrl+4`, while you fly a mining
+ship, or picked there by hand) holds the records:
 **Surface Sites** and **Ring Hotspots**, each a table with a filter box that
 matches any column, and **Grounds** (below). What is round you on a body, live,
 is the Surface panel.
@@ -110,7 +110,7 @@ records one no scan did.
 
 On the desktop and in EDCARS the tables sort on any column. Every row ends in an
 **Edit** button that opens the whole form for that row; double-click a cell to
-change it in place (choices offer the game's levels). In the terminal dashboard
+change it in place (choices offer the game's levels). In the terminal window
 each row ends in **Edit ›**, and a row opens the same form. A change is stamped
 and published like any other correction; what identifies a row — the commodity
 of a site, and the system, body, ring and commodity of a hotspot — stays as
@@ -122,8 +122,9 @@ recorded catches up on the next launch; a body never scanned shows a blank.
 
 ## The Surface panel
 
-**Surface** is its own section in EDCARS, right after Helm (`Ctrl+4`), and a
-window of its own on the classic desktop, in the terminal and on EDAM. It is
+**Surface** is what EDCARS's Role slot (`Ctrl+4`, right after Helm) shows
+while you are out of the ship, in an SRV or on foot, on the desktop, in the
+terminal and on EDAM; pick it there by hand to see it from the ship. It is
 live: it follows Status.json while you are on or over a body, with the map
 beside it.
 
@@ -157,11 +158,12 @@ way back to it.
 ### Bringing up the panel
 
 **Settings…** also has **Bring up Surface** for each SRV and for stepping out
-on foot: EDCARS turns to the Surface panel as that SRV leaves the ship, or as
-you step out. Getting back into the SRV from foot does not turn it again —
-you are already out there. **On boarding the ship, from Surface, return to**
-picks Command or Helm for when you are back aboard — only if you are still on
-Surface then; if you have gone to another panel, EDCARS leaves you there.
+on foot: EDCARS turns to the Role slot, which shows Surface then, as that SRV
+leaves the ship, or as you step out. Getting back into the SRV from foot does
+not turn it again — you are already out there. **On boarding the ship, from
+Surface, return to** picks Command or Helm for when you are back aboard — only
+if you are still on the Role slot then; if you have gone to another section,
+EDCARS leaves you there.
 EDLD reading back the day's journal when it starts turns nothing. All of it is
 off by default, and kept between sessions.
 
@@ -254,7 +256,7 @@ steps closer than the site itself. Tracing a lap switches to 300 m, where rigs
 
 Zoom with the mouse wheel over the map, or click the map and use **+** and
 **−** (the number row or the keypad); the map's outline turns to the accent
-colour while it has the keys. The terminal dashboard takes the wheel and the
+colour while it has the keys. The terminal window takes the wheel and the
 keys the same way. **Zoom in** and **Zoom out** under the tab do the same,
 and are how EDAM zooms.
 
@@ -277,7 +279,7 @@ and are how EDAM zooms.
 
 The overlay's `survey_map` panel draws the same map, in the SRV, and in the
 ship below 2 km over ground already driven; `[Overlay] MapSize` sets its size.
-The terminal dashboard draws it in braille, and EDAM draws it on the phone.
+The terminal window draws it in braille, and EDAM draws it on the phone.
 Maps are kept in `coverage.db` beside `mining.db`.
 
 ## What the records say
@@ -419,8 +421,8 @@ confirmation. All but the last four are on the **Survey** tab in Options.
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-survey.png" alt="Options → Survey, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-survey.png" alt="Options → Survey, terminal window" width="760"/></p>
 </details>
 
 | Key | Default | What it does |

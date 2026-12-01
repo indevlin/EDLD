@@ -118,7 +118,7 @@ def test_bring_up_surface_and_hand_back(tmp_path):
     p.on_event({"event": "Disembark", "SRV": True, "OnPlanet": True}, LIVE)
     p.on_event({"event": "Embark", "SRV": True}, LIVE)
     p.on_event({"event": "DockSRV", "SRVType": "mev_rhino"}, LIVE)
-    assert _switches(p) == [("srv-out", "surface"), ("srv-out", "surface"),
+    assert _switches(p) == [("srv-out", "role"), ("srv-out", "role"),
                             ("srv-in", "helm")]
     p.on_event({"event": "LaunchSRV", "SRVType": "testbuggy"}, LIVE)       # Scarab: off
     p.on_event({"event": "DockSRV", "SRVType": "testbuggy"}, LIVE)
@@ -227,29 +227,29 @@ def test_modes_show_their_own_sections(tmp_path):
     assert p.surface_mode() == "foot"
 
 
-def test_surface_sits_after_helm_on_the_rail():
+def test_the_role_slot_sits_after_helm_on_the_rail():
     from core import edcars as H
     from core.helm import HELM_SECTION
     ids = [s.id for s in H.SECTIONS]
-    assert ids[ids.index(HELM_SECTION) + 1] == "surface"
-    assert H.section("surface").when == ""
+    assert ids[ids.index(HELM_SECTION) + 1] == H.ROLE_SECTION
+    assert H.section(H.ROLE_SECTION).when == ""
 
 
-def test_edcars_shows_surface_and_hands_back_only_from_it():
+def test_edcars_shows_the_role_slot_and_hands_back_only_from_it():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from test_edcars import _window
     w, _ = _window()
     ed = w._edcars
     ed.show_section("command")
-    w._on_panel_switch(("srv-out", "surface"))
-    assert ed.current_section() == "surface"
+    w._on_panel_switch(("srv-out", "role"))
+    assert ed.current_section() == "role"
     w._on_panel_switch(("srv-in", "helm"))
     assert ed.current_section() == "helm"
-    w._on_panel_switch(("srv-out", "surface"))
-    ed.show_section("exploration")
+    w._on_panel_switch(("srv-out", "role"))
+    ed.show_section("navigation")
     w._on_panel_switch(("srv-in", "command"))
-    assert ed.current_section() == "exploration"
+    assert ed.current_section() == "navigation"
 
 
 def test_settings_dialog_and_mode_selector(tmp_path):

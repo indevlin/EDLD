@@ -515,7 +515,7 @@ def test_an_engineered_module_has_its_engineering_on_the_line_under_it():
 
 def test_the_ship_window_no_longer_carries_the_materials():
     core = SimpleNamespace(state=MonitorState(), _plugins={})
-    assert [t.id for t in SW.tabs(core)] == ["cargo", "modules", "stats"]
+    assert [t.id for t in SW.tabs(core)] == ["stats", "cargo"]
 
 
 def test_ship_health_keeps_the_loadouts_engineering():
@@ -651,14 +651,14 @@ def test_a_build_for_another_hull_is_refused(db, monkeypatch):
     assert b["ship"] == "testhull"
 
 
-def test_the_window_reaches_a_device_as_its_own_section(tmp_path, db):
+def test_the_window_reaches_a_device_in_fleet(tmp_path, db):
     from core import edcars as H
     core, store = _fit_core(tmp_path, db)
     core.session_providers, core.app_settings = [], {}
     core.plugin_call = lambda *a, **k: None
     ids = {p["id"]: p for p in wire.panels(core)}
     assert ids["engineering.fitting"]["group"] == "engineering"
-    assert H.section_for_panel("engineering.fitting", "engineering") == "engineering"
+    assert H.section_for_panel("engineering.fitting", "engineering") == "fleet"
     assert "ship.engineering" not in ids
 
 

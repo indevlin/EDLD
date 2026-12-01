@@ -54,7 +54,11 @@ def test_modules_carry_the_damage_count_and_tones():
         {"name_display": "Refinery", "health": 0.5, "priority": 1},
         {"name_display": "Thrusters", "health": 1.0, "priority": 0, "on": False},
     ])
-    p = _panels(core)["ship.modules"]
+    from core.windows import ship
+    from core.windows.wire import panel
+    assert "ship.modules" not in _panels(core), "the fitting is in Fleet"
+    t = ship.modules(core)
+    p = panel("ship.modules", t.title, "ship", t, 0)
     assert p["heading"] == "MODULES — 1 damaged"
     tones = {r["label"].split("  ", 1)[1]: r.get("tone") for r in p["rows"]}
     assert tones == {"Thrusters (off)": "dim", "Refinery": "warn"}
@@ -88,12 +92,15 @@ def test_missions_stack_is_a_table_per_target_faction_with_its_sources():
 
 def test_every_desktop_window_has_its_panels():
     ids = set(_panels(_core()))
-    assert {"cargo", "ship.modules", "engineering.fitting", "engineering.materials",
+    assert {"cargo", "ship.stats", "engineering.fitting", "engineering.materials",
             "commander.info",
             "commander.ranks", "commander.wallet", "commander.ships",
             "commander.stored-modules", "crew.crew", "exploration.system",
-            "missions.missions", "colonisation.colonisation", "squad_goals.events",
-            "session.session", "career.summary"} <= ids
+            "missions.missions", "colonisation.colonisation",
+            "session.session", "trade.hold", "trade.market", "trade.session",
+            "trade.hauling", "surface.surface", "mining.hotspots"} <= ids
+    assert "career.summary" not in ids, "Career's lifetime tabs are not drawn"
+    assert "squad_goals.events" not in ids, "only while Squad Goals applies"
 
 
 def test_panel_ids_survive_title_changes():
@@ -239,7 +246,7 @@ def test_buttons_ride_with_their_panels():
     assert [a["id"] for a in p["cargo"]["actions"]] == ["target", "galavg"]
     assert p["cargo"]["footer"] == "No target set"
     assert p["commander.info"]["actions"][0]["id"] == "home"
-    assert "actions" not in p["ship.modules"]
+    assert "actions" not in p["ship.stats"]
 
 
 def test_no_buttons_without_their_components():

@@ -1,6 +1,6 @@
 """gui/blocks/ship_info.py — Ship window (Qt).
 
-The vessel's name, then Cargo, Modules and Stats.
+The vessel's name, then Stats and Cargo side by side.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from core.ui_helpers import cargo_cols, fmt_cargo_cr, is_limpet
 from core.windows.ship import fmt_health as _fmt_health  # noqa: F401
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 from gui.markup import to_html
 from gui.block_base import GuiBlock, RowScroll
@@ -39,15 +39,17 @@ class ShipInfoBlock(GuiBlock):
         hl.addWidget(self._price_src, 0, Qt.AlignVCenter)
         layout.addWidget(hdr)
 
-        self._tabs = QTabWidget()
-        self._tabs.setDocumentMode(True)
+        body = QWidget()
+        cols = QHBoxLayout(body)
+        cols.setContentsMargins(0, 0, 0, 0)
+        cols.setSpacing(12)
+
+        self._stats = self.scroll()
+        cols.addWidget(self._stats, 2)
 
         cargo_page = QWidget()
         cargo_page_layout = QVBoxLayout(cargo_page)
         cargo_page_layout.setContentsMargins(0, 0, 0, 0)
-
-        # Two tabs: Cargo is what the hold contains, Colonization is what a
-        # construction depot still needs.  Same activity from opposite ends.
 
         self._cargo_scroll = RowScroll()
 
@@ -74,21 +76,8 @@ class ShipInfoBlock(GuiBlock):
         fl.addWidget(self._galavg_btn, 0)
         fl.addWidget(self._target_lbl, 1)
         cargo_page_layout.addWidget(footer)
-        self._tabs.addTab(cargo_page, "Cargo")
-
-        modules_page = QWidget()
-        modules_layout = QVBoxLayout(modules_page)
-        modules_layout.setContentsMargins(0, 0, 0, 0)
-        self._modules_hdr = self.hdr("Modules")
-        self._scroll = self.scroll()
-        modules_layout.addWidget(self._modules_hdr)
-        modules_layout.addWidget(self._scroll, 1)
-        self._tabs.addTab(modules_page, "Modules")
-
-        self._stats = self.scroll()
-        self._tabs.addTab(self._stats, "Stats")
-
-        layout.addWidget(self._tabs, 1)
+        cols.addWidget(cargo_page, 3)
+        layout.addWidget(body, 1)
 
     # ── Target market search ──────────────────────────────────────────────────
 
@@ -133,9 +122,6 @@ class ShipInfoBlock(GuiBlock):
         # in the terminal dashboard and on EDAM.
         from core.windows import ship as W
         self._hdr1.set_text(W.header(self.core))
-        mods = W.modules(self.core)
-        self._modules_hdr.set_title(mods.heading)
-        self._scroll.set_rows(self.render_rows(mods.rows))
         self._stats.set_rows(self.render_rows(W.stats(self.core).rows))
         src, target = W.price_source(self.core)
         self._price_src.setText(to_html(f" {src} ", self.palette_map))

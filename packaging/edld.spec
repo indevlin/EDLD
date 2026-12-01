@@ -5,8 +5,8 @@ Build with:
     pyinstaller packaging/edld.spec --noconfirm --clean
 
 One binary carries every interface (core/modes.py).  It opens EDCARS, the
-desktop window, by default; --dashg / --gui, --dasht / --tui and --term /
---text open the others.  On Windows the binary adds a Start-menu shortcut for
+desktop window, by default; --dasht / --tui and --term / --text open the
+others.  On Windows the binary adds a Start-menu shortcut for
 each (core/shortcuts.py), and the terminal ones open a console of their own.
 
 The console setting is the one genuine platform difference.  A Windows GUI

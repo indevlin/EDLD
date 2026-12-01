@@ -8,7 +8,7 @@ EDLD can serve what it knows to your phone or tablet, and the EDAM app draws
 it. In landscape and on a tablet, EDAM draws [EDCARS](EDCARS.md) as the desktop
 window does: the same header, the same sections on the same rail, and in each
 the same windows with the same tabs, tables and colors, sent from the one
-model the desktop window and the terminal dashboard draw. The Navigation
+model the desktop window and the terminal window draw. The Navigation
 window's forms — FSD, Neutron, Carrier, Survey, Nearby, Services and
 Discoveries — are drawn by the app and run by EDLD, and the buttons along a
 window's foot work from the phone: Follow, Copy Next and Clear Route, Set
@@ -27,8 +27,7 @@ settings.
 ```bash
 edld -s                  # what a plain launch opens (EDCARS by default), plus the server
 edld -s --edcars           # EDCARS, plus the server
-edld -s --dasht          # terminal dashboard, plus the server
-edld -s --dashg          # desktop window, Dashboard layout, plus the server
+edld -s --dasht          # EDCARS in a terminal, plus the server
 edld -s --headless       # no interface at all, for running as a service
 ```
 
@@ -79,7 +78,7 @@ DuckDNSToken    = ""        # ...with this token
 ```
 
 All of these are also on the **Server** tab in Options, in both the
-terminal dashboard and the desktop window. That tab shows what the server is
+terminal window and the desktop window. That tab shows what the server is
 doing — listening, who is connected, the port forward, DuckDNS — lists the
 paired devices with an Unpair button, and has a **Show pairing code** button
 that puts the same QR code `edld --pair` prints on the screen.
@@ -94,8 +93,8 @@ devices, so two profiles running at once need two ports:
 </div>
 
 <details>
-<summary>The same in the terminal dashboard</summary>
-<p align="center"><img src="../images/options/tui-server.png" alt="Options → Server, terminal dashboard" width="760"/></p>
+<summary>The same in the terminal window</summary>
+<p align="center"><img src="../images/options/tui-server.png" alt="Options → Server, terminal window" width="760"/></p>
 </details>
 
 ## Pairing a device
@@ -472,16 +471,24 @@ so a device offers the same choice without spelling a name itself.
                                "weight":2,"groups":["crew"],"panels":[],"tabs":false,
                                "header":"","tools":false},
                               {"id":"ship_info","title":"Ship","column":1,"weight":1,
-                               "groups":["ship","vessel"],"panels":[],"tabs":true,
+                               "groups":["ship","vessel"],"panels":[],"tabs":false,
                                "header":"ship","tools":false}]},
                     {"id":"helm","label":"Helm","groups":["helm"],"panels":[],
                      "columns":[1],
                      "parts":[{"id":"helm","title":"Helm","column":0,"weight":1,
                                "groups":["helm"],"panels":[],"tabs":false,
                                "header":"","tools":false}]},
-                    {"id":"fleet","label":"Fleet","groups":[],
+                    {"id":"role","label":"ROLE: MINING",
+                     "groups":["role","surface","mining","exploration","trade"],
+                     "panels":[],"columns":[1],
+                     "parts":[{"id":"role","title":"Role","column":0,"weight":1,
+                               "groups":["role","surface","mining","exploration","trade"],
+                               "panels":[],"tabs":true,"header":"role.view","tools":false}],
+                     "view":"mining","view_groups":["role","mining"]},
+                    {"id":"fleet","label":"Fleet","groups":["fleet","engineering"],
                      "panels":["commander.ships","commander.stored-modules",
-                               "commander.carrier","commander.squadron-carrier"]}],
+                               "commander.carrier","commander.squadron-carrier",
+                               "commander.carrier-log"]}],
         "strip":[{"id":"cmdr","label":"CMDR","value":"MERRICK CALBRUIN"},
                  {"id":"vessel","label":"Vessel",
                   "value":"Fossor (T11-FO) · Type-11 Prospector","shrinks":true},
@@ -491,7 +498,8 @@ so a device offers the same choice without spelling a name itself.
         "omit":["status"]}
 ```
 
-`style.id` is `dashboard` or `edcars`; the name is for display, and is the only
+`style.id` is `edcars`, the only layout EDLD draws (`dashboard` from an older EDLD
+running its Dashboard layout); the name is for display, and is the only
 place a device should take EDCARS's name from. A panel belongs to the first
 section listing its id, or a prefix of it, under `panels`; otherwise to the
 section listing its group. A group no section claims should be shown as a
@@ -504,7 +512,13 @@ group, and otherwise the last part. `tabs` says whether the desktop shows
 that window's panels as tabs or one under another. `header` names a panel
 drawn as the line above the part's tabs rather than as a tab — the vessel's
 name and type over the Ship window's — and `tools` that the Navigation forms
-follow the part's panels as tabs, as the desktop's follow Route. `omit` lists
+follow the part's panels as tabs, as the desktop's follow Route. The Role
+slot (`role`) also carries `view`, what it shows now (`surface`, `mining`,
+`exploration`, `trade`, or `""` for nothing), and `view_groups`, the groups
+of that view: a device shows the section's panels in those groups and keeps
+the rest of `groups` out of sight. Its `label` says the view, `ROLE: MINING`,
+and changes with it. The `role.view` panel is its header line, with the
+buttons that change the view and the ship's role. `omit` lists
 panels EDLD sends that EDCARS does not draw: `status`, whose hull, shields and
 fuel EDCARS shows in Info and on the strip. A device that draws EDCARS as the
 desktop does follows these; EDAM does in landscape. `title` is the band's
@@ -546,7 +560,7 @@ header update within a few seconds of the game starting or stopping.
 ```
 
 Every window's tabs are sent, one panel per tab, from the same model the
-desktop window and the terminal dashboard draw (`core/windows`), so the three
+desktop window and the terminal window draw (`core/windows`), so the three
 cannot show different things. `group` says which page of the client the panel
 belongs on; `order` sorts within the whole list, and within a window it is
 the desktop's tab order.
@@ -555,17 +569,21 @@ the desktop's tab order.
 |---|---|---|
 | `status` | `status`: hull, shields, fuel (not drawn by EDCARS) | — |
 | `vessel` | `ship`: the vessel's name and type; `cargo`, the hold priced as the Ship window prices it | Ship |
-| `ship` | `ship.modules` by power group, each engineered module's engineering as a `note` under it | Ship |
+| `ship` | `ship.stats`: jump range, fuel, mass, hull, shields, pips and rebuy | Ship |
 | `engineering` | `engineering.fitting`: the ship chosen on the desktop, each slot fitted and planned, the work left and its materials; `engineering.materials`, its seven inner tabs as `pages` | Engineering |
 | `alerts` | `alerts`: the Alerts pane | Alerts |
-| `commander` | `commander.info`, `.ranks`, `.wallet`, `.ships`, `.stored-modules`, `.carrier`, `.squadron-carrier` | Commander |
+| `commander` | `commander.info`, `.ranks`, `.wallet` | Commander |
+| `fleet` | `commander.ships`, `.stored-modules`, `.carrier`, `.squadron-carrier`, `.carrier-log` | Fleet |
 | `crew` | `crew.crew`: the NPC crew and fighter | Crew / SLF |
-| `exploration` | `exploration.system`: the current system, its bodies and their biology | Exploration |
+| `exploration` | `exploration.system`: the current system, its bodies and their biology | Role: Exploration |
 | `navigation` | `navigation.route`: the followed route and the next legs | Navigation |
 | `missions`, `colonisation` | `missions.missions`, `colonisation.colonisation` | Objectives |
-| `mining` | `mining.surface` (live: the guide, the map, the rigs, this body's deposits, with its own `actions`), `mining.hotspots`, `mining.sites` (both `filter`) | Mining |
+| `role` | `role.view`: what the Role slot shows and why, the ship's role, and the `actions` that change them | Role |
+| `surface` | `surface.surface` (live: the guide, the map, the rigs, this body's deposits, with its own `actions`) | Role: Surface |
+| `mining` | `mining.hotspots`, `mining.sites` (both `filter`), `mining.grounds` | Role: Mining |
+| `trade` | `trade.hold`, `trade.market`, `trade.session`, `trade.hauling` | Role: Trade |
 | `squad_goals` | `squad_goals.events`, sent only while you are signed in to Frontier and in a squadron (or invited) | Squad Goals |
-| `session`, `career` | `session.session`, `career.summary` … `career.powerplay` | Career / Session |
+| `session` | `session.session` | Session |
 
 A client should show a group it does not recognize rather than drop it: EDAM
 lists unknown groups as pages of their own, so a window added to EDLD reaches

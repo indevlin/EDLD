@@ -2,24 +2,25 @@
 
     group        panels                                     window
     vessel       ship (the vessel's name), cargo            Ship
-    ship         ship.modules, ship.stats                   Ship
-    engineering  engineering.fitting, .materials (pages)    Engineering
+    ship         ship.stats                                 Ship
+    engineering  engineering.fitting, .materials (pages)    Engineering (Fleet)
     commander    commander.info, .ranks, .wallet            Commander
-    fleet        commander.ships (a fold per ship),         Commander's fleet
-                 .stored-modules, .carrier, .squadron-carrier  tabs (EDCARS: Fleet)
+    fleet        commander.ships (a fold per ship),         Fleet
+                 .stored-modules, .carrier, .squadron-carrier, .carrier-log
     crew         crew.crew                                  Crew / SLF
-    exploration  exploration.system                         Exploration
+    exploration  exploration.system                         Role: Exploration
     navigation   navigation.route — and the forms, sent     Navigation
                  in the header as "tools"
     missions     missions.missions                          Objectives
     colonization colonisation.colonisation                  Objectives
     squad_goals  squad_goals.events                         Squad Goals (when signed in to
                                                             Frontier and in a squadron)
-    surface      surface.surface (live)                      Surface
-    mining       mining.hotspots, mining.sites (filter),     Mining
+    role         role.view (the Role slot's line)           Role
+    surface      surface.surface (live)                     Role: Surface
+    mining       mining.hotspots, mining.sites (filter),    Role: Mining
                  mining.grounds
-    session      session.session                            Career / Session
-    career       career.summary, .combat, … .powerplay      Career / Session
+    trade        trade.hold, .market, .session, .hauling    Role: Trade
+    session      session.session                            Session
 """
 from __future__ import annotations
 
@@ -58,9 +59,6 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
     t = _safe(fault, "cargo", ship.cargo, core)
     if t is not None:
         out.append(panel("cargo", t.title, "vessel", t, 30))
-    t = _safe(fault, "ship", ship.modules, core)
-    if t is not None:
-        out.append(panel(f"ship.{t.id}", t.title, "ship", t, 1000))
     t = _safe(fault, "ship stats", ship.stats, core)
     if t is not None:
         out.append(panel(f"ship.{t.id}", t.title, "ship", t, 1001))
@@ -107,7 +105,10 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
         t = _safe(fault, "squad goals", squad.events_tab, core)
         if t is not None:
             out.append(panel("squad_goals.events", t.title, "squad_goals", t, 1650))
-    from core.windows import surface
+    from core.windows import role, surface, trade
+    t = _safe(fault, "role", role.tab, core)
+    if t is not None:
+        out.append(panel("role.view", t.title, "role", t, 1680))
     t = _safe(fault, "surface", surface.surface, core, "", False)
     if t is not None:
         out.append(panel("surface.surface", t.title, "surface", t, 1690))
@@ -117,6 +118,10 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
         if t is not None:
             out.append(panel(f"mining.{t.id}", t.title, "mining", t, order,
                              filter=t.id in ("hotspots", "sites")))
+    order = 1750
+    for t in _safe(fault, "trade", trade.tabs, core) or []:
+        out.append(panel(f"trade.{t.id}", t.title, "trade", t, order))
+        order += 1
 
     order = 300
     for t in _safe(fault, "career", career.tabs, core) or []:

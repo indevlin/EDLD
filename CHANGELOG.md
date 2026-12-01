@@ -6,6 +6,58 @@ Last updated: 20261128
 
 ## Unreleased
 
+### Changed: EDCARS's rail, and a Role slot that follows what you are doing
+
+- The rail is now **Alerts, Command, Helm, Role, Objectives, Navigation,
+  Fleet** and **Session**, with Squad Goals while it applies: eight sections
+  where there were ten, `Ctrl+1` to `Ctrl+8`.
+- **Role** is one place whose content follows what you are doing: Surface
+  when you are out in an SRV or on foot, otherwise the role of the ship you
+  are flying — Mining, Exploration or Trade. Its pill says which, ROLE: MINING.
+  A bar at its top picks the view by hand (held until you change ship or get
+  in or out of something) and sets the ship's role.
+- Each ship's role is guessed from its fitting — mining tools or a refinery
+  for Mining, a Detailed Surface Scanner and no weapons for Exploration, a
+  hold of 100 t or more for Trade — until you set one, and what you set stays
+  until you change it.
+- **Navigation** has the route and its forms on their own; Exploration is a
+  Role view. **Fleet** holds Engineering beside the fleet. **Command**'s Ship
+  window shows Stats and Cargo side by side, without Modules: the fitting is
+  in Fleet.
+- **Session** is the session's totals. The Career window's lifetime tabs are
+  no longer drawn; EDLD still records them from your journals, and edcmdr.com
+  shows them if you contribute. The carriers' lifetime figures moved to
+  Fleet, as **Carrier Log**.
+- Squad Goals is its own section only: its tab in Objectives is gone.
+
+### Added: a Trade window
+
+The Role slot's Trade view, for a trading ship or picked by hand. **Hold** is
+the manifest, priced. **This Market** is the market you last opened against the
+galactic average: what it pays over the average, with its demand, and what it
+sells under it, with its stock — carrier markets left out. **Session** is this
+session's trade profit by commodity. **Hauling** adds up what every
+construction site still needs, with what is in the hold and what this market
+sells each for, and lists the community goals you have signed up for. The
+market's buy price, stock and demand are now kept from Market.json and CAPI
+for it.
+
+### Changed: EDCARS in the terminal
+
+`--dasht` draws EDCARS: the rail of sections down the left, the strip of facts
+under the header, and the shown section's windows in the desktop's columns.
+`Ctrl+1` to `Ctrl+8` move between sections, and `F1` to `F8` for terminals
+that do not pass Ctrl with a digit. Ctrl+U opens Squad Goals as a section.
+
+### Removed: the Dashboard layout
+
+EDCARS is the only layout. `--dashg`, `--gui`, `--mode gui` and a saved
+`Interface = "gui"` open EDCARS, and the **EDLD Dashboard** shortcut is
+removed the next time the shortcuts are made. The window slots
+(`windows.json`, Options → Interface → Dashboard windows,
+`example.layout.json`) and the Helm strip along the Dashboard's foot
+(`[UI] HelmPanel`) went with it.
+
 ### Fixed: minimum distance between exobiology samples
 
 The Exobiology window's in-progress line gave 100 m for six genera whatever
@@ -17,18 +69,18 @@ either.
 
 ### Added: the Surface panel, live on a body (experimental)
 
-- A new **Surface** panel on EDCARS's rail, right after Helm, and a Surface
-  window on the classic desktop, in the terminal and on EDAM: what is round
-  you on a body, from Status.json, with a map beside it.
+- A new **Surface** panel, shown in EDCARS's Role slot while you are out of
+  the ship, on the desktop, in the terminal and on EDAM: what is round you on
+  a body, from Status.json, with a map beside it.
 - It works in a **mode** for what you are in. Mining in the Rhino, Exobiology
   in the Nomad, Vehicle in the Scarab, the Scorpion and the ship, On foot on
   foot — each changeable in **Settings…**. A mode picked by hand holds until
   you next get in or out of something, then the default takes over again.
 - **Bring up Surface** for each SRV and for stepping out on foot, in the same
-  settings: EDCARS turns to the Surface panel as the SRV leaves the ship or you
-  step out. Back aboard the ship it returns to Command or Helm, as you choose —
-  only if you are still on Surface; anywhere else is left as you chose it. All
-  off by default.
+  settings: EDCARS turns to the Role slot, showing Surface, as the SRV leaves
+  the ship or you step out. Back aboard the ship it returns to Command or
+  Helm, as you choose — only if you are still on the Role slot; anywhere else
+  is left as you chose it. All off by default.
 
 ### Added: a guide to any surface deposit, from orbit down (experimental)
 

@@ -10,7 +10,7 @@ you turn it on, and nothing is published until you choose what to share.
 
 1. **Options → ED Commanders:** set **Enable ED Commanders** to on (or
    `Enabled = true` under `[EDCMDR]` in `config.toml`) and restart EDLD. The
-   page is the same in the desktop window and the terminal dashboard.
+   page is the same in the desktop window and the terminal window.
 2. On the same page:
    - **Sharing:** the sections to publish, each with a delay: none, 1 hour,
      12 hours, 1 day or 1 week. ED Commanders holds a delayed section back
@@ -49,8 +49,8 @@ faked, and a session the game rolled back does not count either.
 - Sign in to Frontier in **Options → Services → Frontier CAPI**. That is all.
   Once you are signed in and in a squadron (or invited to an event), a
   **Squad Goals** button appears in the EDCARS rail between Objectives and
-  Exploration. In the Dashboard style it is the **Squad Goals** menu, and
-  **Ctrl+U** opens it in either, and in the terminal.
+  Navigation, on the desktop and in the terminal. **Ctrl+U**, or the **Squad
+  Goals** menu, opens it.
 - The **Events** tab shows each event: what counts, where, which days, the
   time left, the squadron's total, the prize pool and the standings, with
   your own row highlighted. EDAM shows the same. Nothing about events is ever
