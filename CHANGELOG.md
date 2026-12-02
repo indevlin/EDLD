@@ -4,7 +4,7 @@ Last updated: 20261128
 
 ---
 
-## Unreleased
+## Released in 20261202
 
 ### Fixed: "$Tacticalsuit Class1 Name;" in the session summary
 
