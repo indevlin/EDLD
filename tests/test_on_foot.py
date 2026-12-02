@@ -145,3 +145,18 @@ def test_the_journal_handler_leaves_the_ship_too():
     block = src[src.index('            case "LoadGame":'):]
     block = block[:block.index('            case "Loadout":')]
     assert "is_suit(" in block and "if not _on_foot:" in block
+
+
+def test_the_session_summary_names_the_suit_the_game_left_unlocalised():
+    """SuitLoadout can carry "$TacticalSuit_Class1_Name;" as its localised
+    name; the summary names the suit from its internal name instead."""
+    from types import SimpleNamespace
+    from components.odyssey import ActivityOdysseyPlugin
+    p = ActivityOdysseyPlugin.__new__(ActivityOdysseyPlugin)
+    p.core = SimpleNamespace(gui_queue=None)
+    p._reset_counters()
+    p.on_event({"event": "SuitLoadout", "SuitName": "tacticalsuit_class3",
+                "SuitName_Localised": "$TacticalSuit_Class1_Name;"}, None)
+    p.on_event({"event": "Disembark", "OnPlanet": True, "SRV": False, "Taxi": False}, None)
+    row = p.get_summary_rows()[0]
+    assert row["label"] == "Surface deployments" and row["rate"] == "[Dominator Suit G3]"
