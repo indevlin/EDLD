@@ -1,10 +1,17 @@
 # EDLD CHANGELOG
 
-Last updated: 20261201
+Last updated: 20261128
 
 ---
 
-## Released in 20261201
+## Unreleased
+
+### Fixed: "$Tacticalsuit Class1 Name;" in the session summary
+
+The game can send a Dominator suit's name unresolved, as
+`$TacticalSuit_Class1_Name;`, and the Discord summaries and Session showed it
+as it came. The suit is now named from its internal name, with its grade:
+Dominator Suit G3, as the Commander window already names it.
 
 ### Changed: the overlay's figures fit, and say what they are
 

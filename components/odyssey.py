@@ -15,6 +15,7 @@ Tab title: Odyssey
 from core.plugin_loader import BasePlugin
 from core.activity import ActivityProviderMixin
 from core.emit import fmt_credits
+from data.ships import suit_display
 
 
 def _is_engineer(station_gov: str) -> bool:
@@ -23,15 +24,6 @@ def _is_engineer(station_gov: str) -> bool:
 
 def _is_guardian(name: str) -> bool:
     return (name or "").startswith("$Ancient_")
-
-
-def _suit_display(raw: str) -> str:
-    """Return a clean suit display name from the internal suit name."""
-    s = (raw or "").lower()
-    if "dominator"   in s: return "Dominator"
-    if "maverick"    in s: return "Maverick"
-    if "exploration" in s: return "Artemis"
-    return (raw or "").replace("_", " ").title()
 
 
 class ActivityOdysseyPlugin(BasePlugin, ActivityProviderMixin):
@@ -88,9 +80,10 @@ class ActivityOdysseyPlugin(BasePlugin, ActivityProviderMixin):
         match ev:
 
             case "SuitLoadout":
-                self.current_suit = _suit_display(
-                    event.get("SuitName_Localised") or event.get("SuitName", "")
-                )
+                # The internal name, not the localised one: the game sends
+                # "$TacticalSuit_Class1_Name;" unresolved for some suits.
+                self.current_suit = suit_display(event.get("SuitName", ""),
+                                                 event.get("SuitName_Localised"))
 
             case "Disembark":
                 if event.get("Taxi") or event.get("SRV"):
