@@ -339,7 +339,50 @@ def armory(core) -> Tab:
     return Tab("armory", "Armory", rows)
 
 
+#: On-foot consumables, by the locker's names: (group, name).
+CONSUMABLES = {
+    "healthpack": ("Healing", "Medkit"),
+    "energycell": ("Healing", "Energy Cell"),
+    "amm_grenade_frag": ("Grenades", "Frag Grenade"),
+    "amm_grenade_emp": ("Grenades", "Shield Disruptor"),
+    "amm_grenade_shield": ("Grenades", "Shield Projector"),
+    "bypass": ("Tools", "E-Breach"),
+}
+CONSUMABLE_GROUPS = ("Healing", "Grenades", "Tools", "Other")
+
+
+def consumables(core) -> Tab:
+    """On-foot consumables: what is in the ship locker and in the backpack,
+    by kind. They are bought at Pioneer Supplies and carried from the locker."""
+    s = core.state
+    locker = (getattr(s, "engineering_locker", None) or {}).get("consumables") or {}
+    pack = {str(r.get("name", "")).lower(): r
+            for r in (getattr(s, "engineering_backpack", None) or {}).get("consumables") or []}
+    keys = set(locker) | set(pack) | set(CONSUMABLES)
+    rows: list = []
+    by: dict[str, list] = {}
+    for k in keys:
+        group, name = CONSUMABLES.get(k, ("Other", ""))
+        name = name or (locker.get(k) or {}).get("name_local") or \
+            (pack.get(k) or {}).get("name_local") or k
+        by.setdefault(group, []).append(
+            (name, int((locker.get(k) or {}).get("count", 0) or 0),
+             int((pack.get(k) or {}).get("count", 0) or 0)))
+    for group in CONSUMABLE_GROUPS:
+        items = sorted(by.get(group) or [])
+        if not items:
+            continue
+        rows.append(R.hdr(group))
+        rows.append(R.table("Item", (("Locker", 6), ("Backpack", 8), ("Total", 5))))
+        for name, held, carried in items:
+            total = held + carried
+            rows.append(R.cells(name, [str(held or "—"), str(carried or "—"), str(total or "—")],
+                                "val" if total else "val health-warn"))
+    rows.append(R.text("Restocked at Pioneer Supplies.", "dim"))
+    return Tab("consumables", "Consumables", rows)
+
+
 def fleet_tabs(core) -> list[Tab]:
     from core.windows.career import carrier_log
-    return [t for t in (ships(core), modules(core), armory(core), carrier(core),
-                        squadron_carrier(core), carrier_log(core)) if t]
+    return [t for t in (ships(core), modules(core), armory(core), consumables(core),
+                        carrier(core), squadron_carrier(core), carrier_log(core)) if t]

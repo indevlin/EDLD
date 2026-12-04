@@ -9,6 +9,7 @@
     AddRecipeModal rolls of an on-foot recipe, onto a plan or a new one
     CraftModal     a technology broker unlock or a synthesis to plan
     BlueprintModal the blueprint, grade and experimental a slot's target takes
+    ExportModal    a fitting or build, opened in EDSY or Coriolis or copied as SLEF
 
 The terminal counterparts of gui/eng_dialogs.py.
 """
@@ -431,3 +432,55 @@ class BlueprintModal(_FormModal):
             return False
         self._ew.set_blueprint(self._core, self._key, slot, bp,
                                int(self.value("bp-grade") or 1), self.value("bp-eff") or "")
+
+
+class ExportModal(ModalScreen):
+    """Send the ship as fitted, or its target, to EDSY or Coriolis (opened in
+    the browser, and the link copied), or copy it as SLEF for Inara."""
+
+    BINDINGS = [Binding("escape", "dismiss", "Close")]
+
+    def __init__(self, core, key: str, choices, **kw) -> None:
+        super().__init__(**kw)
+        self._core, self._key, self._choices = core, key, list(choices)
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="eng-modal-outer", classes="eng-modal-small"):
+            yield Label(" Export build ", classes="block-title")
+            yield Select([(Text(label), which) for which, label in self._choices],
+                         id="ex-which", value=self._choices[0][0], allow_blank=False)
+            with Horizontal(classes="eng-modal-buttons"):
+                yield Button("EDSY", id="ex-edsy", variant="primary")
+                yield Button("Coriolis", id="ex-coriolis")
+                yield Button("SLEF (Inara)", id="ex-slef")
+                yield Button("Close", id="ex-close")
+            yield Label("", id="ex-status", classes="dim")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
+        bid = event.button.id
+        if bid == "ex-close":
+            self.dismiss()
+            return
+        from core import builds, clipboard
+        from core.windows import engineering as EW
+        which = self.query_one("#ex-which", Select).value
+        build = EW.export_build(self._core, self._key, which if isinstance(which, str) else "")
+        if not build:
+            return
+        if bid == "ex-slef":
+            ok, _how = clipboard.copy(builds.slef(build))
+            msg = "SLEF copied: paste it into Inara's ship import." if ok \
+                else "No clipboard here to copy to."
+        else:
+            import webbrowser
+            url = builds.edsy_url(build) if bid == "ex-edsy" else builds.coriolis_url(build)
+            ok, _how = clipboard.copy(url)
+            opened = False
+            try:
+                opened = webbrowser.open(url)
+            except Exception:
+                pass
+            msg = ("Opened in your browser" if opened else "Not opened") + \
+                (", and the link copied." if ok else ".")
+        self.query_one("#ex-status", Label).update(Text(msg))

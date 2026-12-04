@@ -9,6 +9,7 @@
     AddRecipeDialog rolls of an on-foot recipe, onto a plan or a new one
     CraftDialog     a technology broker unlock or a synthesis to plan
     BlueprintDialog the blueprint, grade and experimental a slot's target takes
+    ExportDialog    a fitting or build, opened in EDSY or Coriolis or copied as SLEF
 
 The Qt counterparts of tui/eng_modals.py.
 """
@@ -434,3 +435,62 @@ class BlueprintDialog(QDialog):
                                    int(self._grade.currentData() or 1),
                                    self._eff.currentData() or "")
         self.accept()
+
+
+class ExportDialog(QDialog):
+    """Send the ship as fitted, or its target, to EDSY or Coriolis, or copy
+    it as SLEF for Inara."""
+
+    def __init__(self, parent, core, key: str, choices, theme: str = "default") -> None:
+        super().__init__(parent)
+        self._core, self._key = core, key
+        self.setWindowTitle("Export build")
+        self.setMinimumWidth(420)
+        _dress(self, theme)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(8)
+        self._which = QComboBox()
+        for which, label in choices:
+            self._which.addItem(label, which)
+        lay.addWidget(self._which)
+        for text, slot in (("Open in EDSY", self._edsy), ("Open in Coriolis", self._coriolis),
+                           ("Copy SLEF (for Inara)", self._slef)):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _c=False, f=slot: f())
+            lay.addWidget(b)
+        self._status = QLabel("")
+        self._status.setWordWrap(True)
+        self._status.setProperty("role", "dim")
+        lay.addWidget(self._status)
+        close = QDialogButtonBox(QDialogButtonBox.Close)
+        close.rejected.connect(self.reject)
+        lay.addWidget(close)
+
+    def _build(self):
+        from core.windows import engineering as EW
+        return EW.export_build(self._core, self._key, self._which.currentData() or "")
+
+    def _open(self, url_of) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        build = self._build()
+        if build:
+            QDesktopServices.openUrl(QUrl(url_of(build), QUrl.TolerantMode))
+            self._status.setText("Opened in your browser.")
+
+    def _edsy(self) -> None:
+        from core.builds import edsy_url
+        self._open(edsy_url)
+
+    def _coriolis(self) -> None:
+        from core.builds import coriolis_url
+        self._open(coriolis_url)
+
+    def _slef(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+        from core.builds import slef
+        build = self._build()
+        if build:
+            QGuiApplication.clipboard().setText(slef(build))
+            self._status.setText("SLEF copied: paste it into Inara's ship import.")

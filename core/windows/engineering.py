@@ -29,7 +29,6 @@ GRADES = (
     ("encoded",      "Enc"),
     ("components",   "Comp"),
     ("items",        "Items"),
-    ("consumables",  "Cons"),
     ("data",         "Data"),
 )
 
@@ -52,7 +51,7 @@ def _plugin(core, name: str):
 MAT_COLUMNS = (("Have", 5), ("Required", 8), ("Short", 5), ("Surplus", 7))
 #: On-foot pages add what a bartender last paid each.
 VALUE_COLUMN = ("Value", 8)
-FOOT_PAGES = ("components", "items", "consumables", "data")
+FOOT_PAGES = ("components", "items", "data")
 
 
 def materials(core) -> Tab:
@@ -680,6 +679,39 @@ def set_blueprint(core, key: str, slot: str, bp_key: str, grade: int,
     m["engineering"] = e
     eng.set_target(key, target)
     return True
+
+
+# ── Export ───────────────────────────────────────────────────────────────────
+
+def export_choices(core, key: str) -> list[tuple[str, str]]:
+    """(which, label) for what Export can send: the fitting, the target."""
+    eng = _plugin(core, "engineering")
+    kind, _, ident = (key or "").partition(":")
+    out = []
+    if kind == "ship" and current_fit(core, ident):
+        out.append(("current", "Current fitting"))
+    if eng is not None and eng.target(key):
+        out.append(("target", "Build" if kind == "plan" else "Target build"))
+    return out
+
+
+def export_build(core, key: str, which: str) -> Optional[dict]:
+    """The build Export sends: the ship as fitted, or its target."""
+    eng = _plugin(core, "engineering")
+    kind, _, ident = (key or "").partition(":")
+    if which == "target":
+        return eng.target(key) if eng is not None else None
+    if kind != "ship":
+        return None
+    ship = next((s for s in owned_ships(core) if str(s["ship_id"]) == ident), {})
+    mods = current_fit(core, ident)
+    if not mods:
+        return None
+    return {"ship": str(ship.get("type") or "").lower(), "name": str(ship.get("name") or ""),
+            "ident": str(ship.get("ident") or ""),
+            "modules": [{"slot": m.get("slot"), "item": _item(m).lower(),
+                         "on": m.get("on", True), "priority": m.get("priority", 0),
+                         "engineering": m.get("engineering") or {}} for m in mods]}
 
 
 def work_rows(steps, db) -> list:

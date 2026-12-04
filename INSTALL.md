@@ -102,7 +102,7 @@ console it was started from, or in a dialog when there is none.
 
 ### Updating
 
-When a new release is out, the binary offers it: **Restart and update**
+When a new release is out, the binary offers it: **Update and restart**
 downloads it, checks its signature and checksum against the signed release
 manifest ([docs/SIGNING.md](docs/SIGNING.md)), puts it in place of the copy
 you are running and starts it again. **Skip this version** stops the offer

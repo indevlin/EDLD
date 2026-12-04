@@ -64,6 +64,10 @@ class EngineeringBlock(GuiBlock):
                   self._apply_btn, self._delete_btn):
             bar.addWidget(w, 0)
         bar.addStretch(1)
+        self._export_btn = self._button("Export…", self._on_export,
+                                        "Open this fitting or build in EDSY or Coriolis, "
+                                        "or copy it for Inara")
+        bar.addWidget(self._export_btn, 0)
         self._shop_btn = self._button("Shopping list…", self._on_shop,
                                       "Trades that cover what is short, and the nearest traders")
         bar.addWidget(self._shop_btn, 0)
@@ -205,6 +209,7 @@ class EngineeringBlock(GuiBlock):
         self._target_btn.setEnabled(bool(v.key))
         self._clear_btn.setVisible(v.has_target and not planned)
         self._bp_btn.setVisible(bool(v.key) and (v.has_target or not planned))
+        self._export_btn.setVisible(bool(EW.export_choices(self.core, v.key)) if v.key else False)
         for w in (self._apply_lbl, self._apply, self._apply_btn, self._delete_btn):
             w.setVisible(planned)
         self._apply.clear()
@@ -458,6 +463,12 @@ class EngineeringBlock(GuiBlock):
             self._craft_status.setText(f"Took back one {what}." if what
                                        else "Nothing to take back.")
             self.refresh_data()
+
+    def _on_export(self) -> None:
+        from gui.eng_dialogs import ExportDialog
+        choices = EW.export_choices(self.core, self._key)
+        if choices:
+            ExportDialog(self.window(), self.core, self._key, choices, theme=self.theme).exec()
 
     def _on_blueprint(self) -> None:
         from gui.eng_dialogs import BlueprintDialog

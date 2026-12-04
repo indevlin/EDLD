@@ -199,3 +199,64 @@ def test_a_blueprint_makes_a_target_from_the_fitting(monkeypatch):
                                   "ExperimentalEffect": "special_fsd_heavy"}
     pp = next(m for m in t["modules"] if m["slot"] == "PowerPlant")
     assert pp["engineering"]["Level"] == 3
+
+
+# ── export ────────────────────────────────────────────────────────────────────
+
+BUILD = {"ship": "python", "name": "Fossor", "ident": "FS-01", "modules": [
+    {"slot": "FrameShiftDrive", "item": "int_hyperdrive_size5_class5", "on": True,
+     "priority": 0, "engineering": {"BlueprintName": "FSD_LongRange", "Level": 5,
+                                    "Quality": 1.0, "ExperimentalEffect": "special_fsd_heavy"}},
+    {"slot": "Slot01_Size6", "item": "int_cargorack_size6_class1", "on": True, "priority": 1}]}
+
+
+def test_edsy_and_coriolis_links_read_back_as_the_same_build():
+    from core import builds as B
+    for url in (B.edsy_url(BUILD), B.coriolis_url(BUILD)):
+        got, _warn = B.parse(url)
+        assert got["ship"] == "python" and got["ident"] == "FS-01"
+        assert [m["slot"] for m in got["modules"]] == ["FrameShiftDrive", "Slot01_Size6"]
+        assert got["modules"][0]["engineering"]["ExperimentalEffect"] == "special_fsd_heavy"
+    assert B.edsy_url(BUILD).startswith("https://edsy.org/#/I=")
+    assert B.coriolis_url(BUILD).startswith("https://coriolis.io/import?data=")
+
+
+def test_slef_carries_a_loadout_under_edlds_header():
+    from core import builds as B
+    (entry,) = json.loads(B.slef(BUILD))
+    assert entry["header"]["appName"] == "EDLD"
+    assert entry["data"]["event"] == "Loadout" and entry["data"]["Ship"] == "python"
+    assert B.parse(B.slef(BUILD))[0]["modules"][1]["item"] == "int_cargorack_size6_class1"
+
+
+def test_export_offers_the_fitting_and_the_target(monkeypatch):
+    fit = [{"slot": "PowerPlant", "name_internal": "int_powerplant_size5_class5",
+            "engineering": {"BlueprintName": "PowerPlant_Boosted", "Level": 3, "Quality": 0.5,
+                            "Modifiers": [{"Label": "PowerCapacity", "Value": 30.1}]}}]
+    monkeypatch.setattr(EW, "current_fit", lambda core, sid: fit)
+    monkeypatch.setattr(EW, "owned_ships",
+                        lambda core: [{"ship_id": 7, "type": "Python", "name": "Fossor"}])
+    eng = _Eng()
+    core = SimpleNamespace(state=SimpleNamespace(), _plugins={"engineering": eng})
+    assert EW.export_choices(core, "ship:7") == [("current", "Current fitting")]
+    eng.targets["ship:7"] = BUILD
+    assert [w for w, _l in EW.export_choices(core, "ship:7")] == ["current", "target"]
+    from core.builds import to_loadout
+    lo = to_loadout(EW.export_build(core, "ship:7", "current"))
+    assert lo["Ship"] == "python" and lo["Modules"][0]["Engineering"]["Modifiers"]
+
+
+# ── consumables ───────────────────────────────────────────────────────────────
+
+def test_consumables_are_an_assets_tab_not_a_material_page():
+    from core.windows import commander as CW
+    s = SimpleNamespace(
+        engineering_locker={"consumables": {"healthpack": {"count": 4, "name_local": "Medkit"}}},
+        engineering_backpack={"consumables": [{"name": "energycell", "count": 2}]})
+    tab = CW.consumables(SimpleNamespace(state=s, _plugins={}))
+    rows = {r[1]: r[2] for r in tab.rows if r[0] == "cells"}
+    assert rows["Medkit"] == ["4", "—", "4"] and rows["Energy Cell"] == ["—", "2", "2"]
+    assert rows["E-Breach"] == ["—", "—", "—"]
+    assert "consumables" not in dict(EW.GRADES)
+    assert any(t.id == "consumables" for t in CW.fleet_tabs(SimpleNamespace(
+        state=SimpleNamespace(**vars(s)), _plugins={})))

@@ -38,6 +38,7 @@ class EngineeringBlock(TuiBlock):
                     yield Static(">> Target", id="eng-target-btn", classes="footer-lbl")
                     yield Static(">> Blueprint", id="eng-bp-btn", classes="footer-lbl")
                     yield Static(">> Clear", id="eng-clear-btn", classes="footer-lbl")
+                    yield Static(">> Export", id="eng-export-btn", classes="footer-lbl")
                     yield Static(">> Shopping list", id="eng-shop-btn", classes="footer-lbl")
                 with Horizontal(id="eng-plan-bar"):
                     yield Select([], id="eng-apply", prompt="Apply to", allow_blank=True)
@@ -94,6 +95,7 @@ class EngineeringBlock(TuiBlock):
         self._show("#eng-target-btn", bool(v.key), ">> Build" if v.planned else ">> Target")
         self._show("#eng-clear-btn", v.has_target and not v.planned)
         self._show("#eng-bp-btn", bool(v.key) and (v.has_target or not v.planned))
+        self._show("#eng-export-btn", bool(v.key) and bool(EW.export_choices(self.core, v.key)))
         self._show("#eng-shop-btn", v.short > 0)
         try:
             self.query_one("#eng-plan-bar").display = v.planned
@@ -310,6 +312,13 @@ class EngineeringBlock(TuiBlock):
         if wid.startswith("eng-craft-") and wid.endswith("-btn"):
             event.stop()
             self._craft_click(wid)
+            return
+        if wid == "eng-export-btn":
+            event.stop()
+            from tui.eng_modals import ExportModal
+            choices = EW.export_choices(self.core, self._key)
+            if choices:
+                self.app.push_screen(ExportModal(self.core, self._key, choices))
             return
         if wid == "eng-bp-btn":
             event.stop()

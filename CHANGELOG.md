@@ -9,7 +9,7 @@ Last updated: 20261128
 ### Added: updating in place
 
 A new release no longer means a trip to the releases page. When one is out,
-the binary offers it with its release notes: Restart and update downloads it,
+the binary offers it with its release notes: Update and restart downloads it,
 checks the signature on the release's checksum manifest against the release
 keys EDLD carries and the archive against the manifest, puts it in place of
 the running copy and starts it again; nothing is replaced unless both checks
@@ -24,6 +24,23 @@ the command line, for servers and scripts. A copy that cannot replace itself
 (run from source, from a folder it cannot write, or on macOS straight from
 Downloads) says why and links to the release as before. Options → Updates
 turns the offer off.
+
+### Added: export to EDSY, Coriolis and Inara
+
+Export… on Fitting sends the ship as it is fitted, or the build planned for
+it, to EDSY or Coriolis, opened in the browser, or copies it as SLEF to paste
+into Inara. Engineering comes along: blueprint, grade, experimental and, for
+a fitted ship, the rolled values. EDSY links of that kind (#/I=…) can be
+imported as well.
+
+### Changed: Consumables moved to the Fleet window
+
+Medkits, energy cells, grenades and E-Breaches are never part of an
+engineering plan, so they left Materials for a Consumables tab in the Fleet
+window, after Armory: what is in the ship locker, what is in the backpack and
+the total, by kind, so it is plain what to restock at Pioneer Supplies. The
+locker follows the game's ShipLocker.json, and the backpack its Backpack.json,
+as they change.
 
 ### Added: technology broker and synthesis plans
 

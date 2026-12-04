@@ -1,6 +1,6 @@
 """tui/update_modal.py — a new release, offered in place (core/selfupdate.py).
 
-The terminal counterpart of gui/update_dialog.py: Restart and update
+The terminal counterpart of gui/update_dialog.py: Update and restart
 downloads and checks the release on a worker thread, puts it in place and
 quits; the new copy starts in the same terminal as this one exits.
 """
@@ -32,7 +32,7 @@ class UpdateModal(ModalScreen):
                 yield Static("Reading the release notes…", id="update-notes-text")
             yield Label("", id="update-status", classes="dim")
             with Horizontal(classes="eng-modal-buttons"):
-                yield Button("Restart and update", id="update-go", variant="primary",
+                yield Button("Update and restart", id="update-go", variant="primary",
                              disabled=True)
                 yield Button("Skip this version", id="update-skip")
                 yield Button("Later", id="update-later")

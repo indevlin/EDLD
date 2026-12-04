@@ -1,6 +1,6 @@
 """gui/update_dialog.py — a new release, offered in place (core/selfupdate.py).
 
-Restart and update downloads the release on a worker thread, checks its
+Update and restart downloads the release on a worker thread, checks its
 signature and checksum, puts it in place of this copy and closes the window;
 the new copy starts as this one exits. Later closes the dialog; Skip this
 version stops it being offered until a newer one is out.
@@ -45,7 +45,7 @@ class UpdateDialog(QDialog):
         self._status.setProperty("role", "dim")
         lay.addWidget(self._status)
         self._buttons = QDialogButtonBox()
-        self._go = QPushButton("Restart and update")
+        self._go = QPushButton("Update and restart")
         self._go.setDefault(True)
         self._later = QPushButton("Later")
         self._skip = QPushButton("Skip this version")

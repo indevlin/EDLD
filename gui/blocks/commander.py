@@ -73,6 +73,8 @@ class CommanderBlock(GuiBlock):
         self.fleet_tabs.addTab(self._modules, "Modules")
         self._armory = RowScroll()
         self.fleet_tabs.addTab(self._armory, "Armory")
+        self._consumables = RowScroll()
+        self.fleet_tabs.addTab(self._consumables, "Consumables")
 
         # ── Fleet Carrier ─────────────────────────────────────────────────────
         # Rebuilt on every refresh rather than a fixed row set: which rows
@@ -149,6 +151,7 @@ class CommanderBlock(GuiBlock):
         self._ships.set_rows(self.render_rows(W.ships(self.core).rows))
         self._modules.set_rows(self.render_rows(W.modules(self.core).rows))
         self._armory.set_rows(self.render_rows(W.armory(self.core).rows))
+        self._consumables.set_rows(self.render_rows(W.consumables(self.core).rows))
         self._show_tab(self._carrier, "Carrier", "_carrier_added", W.carrier(self.core))
         self._show_tab(self._sqcarrier, "S. Carrier", "_sqcarrier_added",
                        W.squadron_carrier(self.core))

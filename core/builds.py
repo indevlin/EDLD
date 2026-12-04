@@ -1,6 +1,6 @@
 """core/builds.py — ship builds read from wherever they are kept.
 
-    EDSY        https://edsy.org/#/L=…  and its short links, edsy.org/s/…
+    EDSY        https://edsy.org/#/L=… or #/I=…, and its short links, edsy.org/s/…
     Coriolis    https://coriolis.io/import?data=…  and sh.orbis.zone/… links
     EDOMH       https://link.edomh.nl/…  and the edomh://ship/?… it leads to
     SLEF        the JSON EDSY and Coriolis export, and EDSX writes
@@ -12,6 +12,9 @@ Every one becomes the same thing, a build:
      "modules": [{"slot", "item", "on", "priority",
                   "engineering": {"BlueprintName", "Level", "Quality",
                                   "ExperimentalEffect"}}]}
+
+EDSY's and Coriolis's links are written from a build too (edsy_url,
+coriolis_url: a Loadout event, gzipped), and SLEF for Inara (slef).
 
 Short links are followed with ``fetch(url)``, which returns the address the
 link redirects to. EDSY hashes and EDOMH ships need the tables in
@@ -69,6 +72,12 @@ def _from_url(url: str, fetch, db, warnings, hops: int) -> dict:
         m = re.search(r"(?:^|/)L=([^/&]+)", frag)
         if m:
             build = from_edsy_hash(urllib.parse.unquote(m.group(1)), db, warnings)
+            build["url"] = url
+            return build
+        m = re.search(r"(?:^|/)I=([^/&]+)", frag)
+        if m:
+            build = _from_json(decode_coriolis(m.group(1)), db, warnings)
+            build["source"] = "EDSY"
             build["url"] = url
             return build
         if parsed.path.startswith("/s/"):
@@ -190,6 +199,58 @@ def from_loadout(ev: dict, source: str = "Loadout") -> dict:
     return {"ship": ship, "name": str(ev.get("ShipName") or ""),
             "ident": str(ev.get("ShipIdent") or ""), "source": source, "url": "",
             "modules": mods}
+
+
+# ── Export ───────────────────────────────────────────────────────────────────
+#
+# EDSY and Coriolis read a Loadout event, gzipped and base64'd, from a link;
+# Inara and most other tools take SLEF, pasted.
+
+def to_loadout(build: dict) -> dict:
+    """A build as the journal's Loadout event."""
+    mods = []
+    for m in build.get("modules") or []:
+        item = str(m.get("item") or m.get("name_internal") or "")
+        if not m.get("slot") or not item:
+            continue
+        row = {"Slot": str(m["slot"]), "Item": item.lower(), "On": bool(m.get("on", True)),
+               "Priority": int(m.get("priority") or 0)}
+        eng = m.get("engineering") or {}
+        if eng.get("BlueprintName"):
+            e = {"BlueprintName": str(eng["BlueprintName"]),
+                 "Level": int(eng.get("Level") or 1),
+                 "Quality": float(eng.get("Quality") if eng.get("Quality") is not None else 1)}
+            if eng.get("ExperimentalEffect"):
+                e["ExperimentalEffect"] = str(eng["ExperimentalEffect"])
+            if eng.get("Modifiers"):
+                e["Modifiers"] = list(eng["Modifiers"])
+            row["Engineering"] = e
+        mods.append(row)
+    return {"event": "Loadout", "Ship": str(build.get("ship") or "").lower(),
+            "ShipName": str(build.get("name") or ""), "ShipIdent": str(build.get("ident") or ""),
+            "Modules": mods}
+
+
+def _packed(build: dict) -> str:
+    raw = json.dumps(to_loadout(build), ensure_ascii=False, sort_keys=True,
+                     separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(gzip.compress(raw)).decode().replace("=", "%3D")
+
+
+def edsy_url(build: dict) -> str:
+    return "https://edsy.org/#/I=" + _packed(build)
+
+
+def coriolis_url(build: dict) -> str:
+    return "https://coriolis.io/import?data=" + _packed(build)
+
+
+def slef(build: dict) -> str:
+    """SLEF, for Inara and the tools that take it pasted."""
+    from core.state import GITHUB_REPO, VERSION
+    return json.dumps([{"header": {"appName": "EDLD", "appVersion": VERSION,
+                                   "appURL": f"https://github.com/{GITHUB_REPO}"},
+                        "data": to_loadout(build)}], ensure_ascii=False)
 
 
 def decode_coriolis(data: str) -> Any:

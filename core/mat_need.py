@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 #: Materials tab pages, and the kinds that fill them.
 SHIP_PAGE = {"raw": "raw", "mfc": "manufactured", "enc": "encoded"}
 FOOT_PAGE = {"goods": "items", "data": "data", "component": "components"}
-_LOCKER = ("components", "items", "consumables", "data")
+_LOCKER = ("components", "items", "data")
 
 
 def norm(s) -> str:

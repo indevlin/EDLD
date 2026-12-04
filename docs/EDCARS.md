@@ -210,9 +210,16 @@ hold beyond what is required, exactly, for you to trade or sell as you
 judge. The on-foot pages add **Value**, what a bartender last paid you for one.
 
 **Blueprint…** on Fitting sets the blueprint, grade and experimental a slot's
-target takes; a ship without a target gets one from its fitting.
+target takes; a ship without a target gets one from its fitting. **Export…**
+sends the ship as fitted, or its target, to EDSY or Coriolis (opened in the
+browser), or copies it as SLEF to paste into Inara.
 
 ### Assets and Session
+
+The Fleet window holds **Ships**, **Modules** (stored), **Armory** (suits and
+weapons, their class and mods, and the loadouts that carry them) and
+**Consumables** (medkits, energy cells, grenades and E-Breaches, in the ship
+locker and the backpack, restocked at Pioneer Supplies), then the carriers.
 
 **Carrier Log** is the carriers' lifetime figures — bank, travel and services
 rendered — from your journals, the fleet carrier and the squadron carrier side

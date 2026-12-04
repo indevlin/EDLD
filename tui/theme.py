@@ -504,7 +504,7 @@ SellModal { align: center middle; }
 .eng-slot { color: $dim; }
 .eng-mod { width: 1fr; padding: 0 1; }
 TargetModal, NewPlanModal, ShoppingModal, OnFootImportModal, PickModal,
-AddRecipeModal, CraftModal, BlueprintModal, UpdateModal {
+AddRecipeModal, CraftModal, BlueprintModal, UpdateModal, ExportModal {
     align: center middle;
 }
 #eng-modal-outer {

@@ -65,7 +65,8 @@ class EngineeringPlugin(BasePlugin):
         "ScientificResearch",   # Materials given to research
         # Odyssey ShipLocker
         "ShipLocker",
-        "BackpackChange", "BuyMicroResources", "SellMicroResources",           # Full snapshot of on-foot inventory
+        # Odyssey backpack
+        "Backpack", "BackpackChange", "BuyMicroResources", "SellMicroResources",
     ]
 
     def on_load(self, core) -> None:
@@ -249,8 +250,18 @@ class EngineeringPlugin(BasePlugin):
                 if gq: gq.put(("plugin_refresh", "engineering"))
 
             case "ShipLocker":
-                state.engineering_locker = _parse_shiplocker(event)
+                if "Items" in event:
+                    state.engineering_locker = _parse_shiplocker(event)
+                else:
+                    # A bare event: the game wrote ShipLocker.json instead.
+                    self._read_shiplocker_json(core)
                 if gq: gq.put(("plugin_refresh", "engineering"))
+                if gq: gq.put(("plugin_refresh", "commander"))
+
+            case "Backpack" | "BackpackChange":
+                # The game rewrites Backpack.json with each.
+                state.engineering_backpack = _read_backpack_json(core.journal_dir) or {}
+                if gq: gq.put(("plugin_refresh", "commander"))
 
     # ── Builds ────────────────────────────────────────────────────────────────
 
