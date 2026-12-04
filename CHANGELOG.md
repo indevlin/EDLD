@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261204
+Last updated: 20261128
 
 ---
 
-## Released in 20261204
+## Unreleased
 
 ### Added: updating in place
 
@@ -66,6 +66,23 @@ The Comp, Items, Cons and Data pages add a Value column: what a bartender
 last paid you for one, from your own sales in the journal. Published prices
 disagree with what bartenders pay by as much as twenty times, so EDLD shows
 only what it has seen.
+
+### Changed: On foot shows one plan at a time
+
+On foot works as Fitting does: a list picks the plan to show, and Delete plan
+forgets it. Pinned first, All Plan Materials is the materials of every plan
+together, and only those. A plan's materials, and All Plan Materials, are
+laid out as the Materials tab's: Have, Required, Short, Surplus and Value, by
+kind, with Surplus still what is left beyond everything every plan and
+unlock requires.
+
+New plan…, last in the list, makes a plan for any suit or weapon model, owned
+or not: the class it is, the class wanted and the mods to add. It is filed
+against the one you own of that model, or against the model, and the work
+done on any of that model counts off it, so a plan made before buying the
+suit or weapon counts from when you do. An EDOMH loadout entry for a model
+you own several of, or none, is filed against the model too, rather than
+overall.
 
 ### Added: on-foot engineering plans
 

@@ -185,15 +185,21 @@ EDSY links and EDOMH ships are read with the tables EDLD ships with,
 against them, and where the two differ the journal's recipe is used and the
 difference logged.
 
-**On foot** is every on-foot plan imported from EDOMH (**Import…** takes a
-wishlist or loadout link, or EDOMH's text export of a wishlist) or picked here
-(**Add recipe…**). A loadout
+**On foot** shows one on-foot plan at a time, picked as Fitting picks a ship.
+**All Plan Materials**, pinned first, is every plan's materials together, and
+only those. **New plan…**, last in the list, makes a plan for any suit or
+weapon model, owned or not: the class it is, the class wanted and the mods to
+add. Plans also come from EDOMH (**Import…** takes a wishlist or loadout link,
+or EDOMH's text export of a wishlist) or from **Add recipe…**. A loadout
 becomes a plan for each suit or weapon in it, filed against the one you own of
-that model or overall. Each plan lists the rolls still to do of each recipe,
-who does them and what of their materials is short. Class upgrades and mods
-are counted off as the journal shows them, the plan filed against that item
-first; press a recipe to mark a roll done by hand, and **Undo** takes the
-last one back.
+that model, or the model when you own several or none. A plan lists the rolls
+still to do of each recipe and who does them, then its materials as the
+Materials tab shows them: Have, Required (by this plan), Short, Surplus
+(beyond what every plan and unlock requires) and Value. Class upgrades and
+mods are counted off as the journal shows them: the plan filed against that
+item first, then its model's, then an overall one. Press a recipe to mark a
+roll done by hand; **Undo** takes the last one back, and **Delete plan**
+forgets the plan showing.
 
 **Crafting** is the technology broker unlocks and syntheses planned
 (**Add…**): how many are left, counted off as the journal shows them, and

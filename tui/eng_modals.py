@@ -7,6 +7,7 @@
                    filed overall or against an owned suit or weapon
     PickModal      one of a list
     AddRecipeModal rolls of an on-foot recipe, onto a plan or a new one
+    NewFootPlanModal  a plan for a suit or weapon model, owned or not
     CraftModal     a technology broker unlock or a synthesis to plan
     BlueprintModal the blueprint, grade and experimental a slot's target takes
     ExportModal    a fitting or build, opened in EDSY or Coriolis or copied as SLEF
@@ -23,7 +24,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, Select, TextArea
+from textual.widgets import Button, Input, Label, Select, SelectionList, TextArea
 
 from core.windows.engineering import FOOT_HINT, IMPORT_HINT
 
@@ -484,3 +485,43 @@ class ExportModal(ModalScreen):
             msg = ("Opened in your browser" if opened else "Not opened") + \
                 (", and the link copied." if ok else ".")
         self.query_one("#ex-status", Label).update(Text(msg))
+
+
+class NewFootPlanModal(_FormModal):
+    """A plan for a suit or weapon model, owned or not: the class it is, the
+    class wanted, and the mods to add."""
+
+    TITLE_TEXT = "New on-foot plan"
+
+    def __init__(self, plugin, on_done, **kw) -> None:
+        super().__init__(on_done, **kw)
+        self._plugin = plugin
+
+    def fields(self):
+        from components.onfoot import MODELS, model_name
+        yield Select([(Text(model_name(b)), b) for b in MODELS], id="nf-model",
+                     value=MODELS[0], allow_blank=False)
+        yield Input("", id="nf-name", placeholder="Name (the model's when blank)")
+        grades = [(Text(f"G{g}"), g) for g in range(1, 6)]
+        yield Select(grades, id="nf-have", value=1, allow_blank=False, prompt="Class now")
+        yield Select(grades, id="nf-want", value=5, allow_blank=False, prompt="Class wanted")
+        yield SelectionList(*[(label, r) for r, label in self._plugin.mod_choices(MODELS[0])],
+                            id="nf-mods")
+        yield Label("", id="nf-note", classes="dim")
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        event.stop()
+        if event.select.id == "nf-model" and isinstance(event.value, str):
+            mods = self.query_one("#nf-mods", SelectionList)
+            mods.clear_options()
+            mods.add_options([(label, r) for r, label in self._plugin.mod_choices(event.value)])
+
+    def apply(self):
+        pid = self._plugin.new_plan(self.query_one("#nf-name", Input).value.strip(),
+                                    self.value("nf-model"), int(self.value("nf-have") or 1),
+                                    int(self.value("nf-want") or 5),
+                                    list(self.query_one("#nf-mods", SelectionList).selected))
+        if not pid:
+            self.query_one("#nf-note", Label).update(
+                Text("Nothing to do: pick a higher class or a mod."))
+            return False
