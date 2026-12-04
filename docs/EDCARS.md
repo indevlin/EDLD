@@ -186,13 +186,18 @@ against them, and where the two differ the journal's recipe is used and the
 difference logged.
 
 **On foot** is every on-foot plan imported from EDOMH (**Import…** takes a
-wishlist or loadout link, or EDOMH's text export of a wishlist). A loadout
+wishlist or loadout link, or EDOMH's text export of a wishlist) or picked here
+(**Add recipe…**). A loadout
 becomes a plan for each suit or weapon in it, filed against the one you own of
 that model or overall. Each plan lists the rolls still to do of each recipe,
 who does them and what of their materials is short. Class upgrades and mods
 are counted off as the journal shows them, the plan filed against that item
 first; press a recipe to mark a roll done by hand, and **Undo** takes the
 last one back.
+
+**Crafting** is the technology broker unlocks and syntheses planned
+(**Add…**): how many are left, counted off as the journal shows them, and
+what of their materials and commodities is short.
 
 **Unlocks** is every engineer, ship and on foot, not yet unlocked, with the
 requirements still open and how much you hold against each.
@@ -202,7 +207,10 @@ ship rather than the one you are in. Each kind is a table of **Have**,
 **Required** (the work left in your ship builds and on-foot plans, and what
 unlocking the remaining engineers takes), **Short** and **Surplus**: what you
 hold beyond what is required, exactly, for you to trade or sell as you
-judge.
+judge. The on-foot pages add **Value**, what a bartender last paid you for one.
+
+**Blueprint…** on Fitting sets the blueprint, grade and experimental a slot's
+target takes; a ship without a target gets one from its fitting.
 
 ### Assets and Session
 

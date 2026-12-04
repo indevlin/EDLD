@@ -191,7 +191,9 @@ class EdldWindow(QMainWindow):
         self._notice.setObjectName("updateNotice")
         self._notice.setVisible(False)
         self._notice.setTextFormat(Qt.RichText)
-        self._notice.setOpenExternalLinks(True)
+        self._notice.setOpenExternalLinks(False)
+        self._notice.linkActivated.connect(self._on_notice_link)
+        self._offered: set[str] = set()
         outer.addWidget(self._notice)
 
         # EDCARS's rail and sections (gui/edcars.py).
@@ -424,9 +426,35 @@ class EdldWindow(QMainWindow):
             msg = f"⬆ v{value} available"
         else:
             msg = f"⬆ {value} new commit(s) on main"
+        upd = self._core._plugins.get("updater")
+        install = ""
+        if kind == "release" and upd is not None and not upd.blocked():
+            install = (f' — <a href="edld:update:{value}" style="color:{c["accent"]}">'
+                       f'Install now</a>')
         self._notice.setText(
-            f'{msg} — <a href="{url}" style="color:{c["accent"]}">{url}</a>')
+            f'{msg}{install} — <a href="{url}" style="color:{c["accent"]}">{url}</a>')
         self._notice.setVisible(True)
+        if kind == "release" and upd is not None and upd.offer(value) \
+                and value not in self._offered:
+            self._offered.add(value)
+            self._offer_update(value)
+
+    def _on_notice_link(self, href: str) -> None:
+        if href.startswith("edld:update:"):
+            self._offer_update(href.split(":", 2)[2])
+            return
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(href))
+
+    def _offer_update(self, version: str) -> None:
+        """The new release, offered in place (gui/update_dialog.py)."""
+        upd = self._core._plugins.get("updater")
+        if upd is None:
+            return
+        from gui.update_dialog import UpdateDialog
+        UpdateDialog(self, self._github_repo, version, upd, theme=self._theme,
+                     on_installed=self.close).open()
 
     def _on_ksw_status(self, symbol: str) -> None:
         """Embed the session status indicator in the window title."""

@@ -6,6 +6,50 @@ Last updated: 20261128
 
 ## Unreleased
 
+### Added: updating in place
+
+A new release no longer means a trip to the releases page. When one is out,
+the binary offers it with its release notes: Restart and update downloads it,
+checks the signature on the release's checksum manifest against the release
+keys EDLD carries and the archive against the manifest, puts it in place of
+the running copy and starts it again; nothing is replaced unless both checks
+pass. Later asks again next time, Skip this version waits for a newer one,
+and the notice bar keeps an Install now link.
+
+On Linux the binary is replaced in place, on Windows the running EDLD.exe is
+moved aside, and on macOS the app is swapped whole. The previous copy is kept
+as .old until the start after next: Options → Updates → Put back the previous
+copy, or --rollback, restores it. --update installs the latest release from
+the command line, for servers and scripts. A copy that cannot replace itself
+(run from source, from a folder it cannot write, or on macOS straight from
+Downloads) says why and links to the release as before. Options → Updates
+turns the offer off.
+
+### Added: technology broker and synthesis plans
+
+The Engineering window gains a Crafting tab. Add… plans a technology broker
+unlock, Guardian or human, or any number of syntheses at a grade. Each counts
+off when the journal shows it done (matched by the materials it took), or by
+pressing it; Undo takes back the last. Their materials count in Required on
+the Materials tab, and the tab lists what is short, commodities against what
+is in the hold. A synthesis the journal records with other materials than the
+table's is learned and used from then on.
+
+### Added: planning without EDOMH or EDSY
+
+- On foot: Add recipe… puts rolls of any class upgrade or mod on a plan, new
+  or existing, overall or for one suit or weapon.
+- Fitting: Blueprint… sets the blueprint, grade and experimental a slot's
+  target takes. A ship with no target gets one from its fitting, so one
+  module can be planned without importing a build.
+
+### Added: what on-foot items sell for
+
+The Comp, Items, Cons and Data pages add a Value column: what a bartender
+last paid you for one, from your own sales in the journal. Published prices
+disagree with what bartenders pay by as much as twenty times, so EDLD shows
+only what it has seen.
+
 ### Added: on-foot engineering plans
 
 The Engineering window gains an On foot tab, the counterpart of Fitting for

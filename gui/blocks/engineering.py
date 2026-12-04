@@ -57,7 +57,10 @@ class EngineeringBlock(GuiBlock):
         self._apply_btn = self._button("Apply", self._on_apply,
                                        "Make this the chosen ship's target and drop the plan")
         self._delete_btn = self._button("Delete plan", self._on_delete, "Forget this planned build")
-        for w in (self._target_btn, self._clear_btn, self._apply_lbl, self._apply,
+        self._bp_btn = self._button("Blueprint…", self._on_blueprint,
+                                    "Set the blueprint, grade and experimental a slot's "
+                                    "target takes")
+        for w in (self._target_btn, self._bp_btn, self._clear_btn, self._apply_lbl, self._apply,
                   self._apply_btn, self._delete_btn):
             bar.addWidget(w, 0)
         bar.addStretch(1)
@@ -113,6 +116,8 @@ class EngineeringBlock(GuiBlock):
         fbar.setSpacing(6)
         for w in (self._button("Import…", self._on_foot_import,
                                "Add the plans in an EDOMH on-foot wishlist or loadout"),
+                  self._button("Add recipe…", self._on_foot_add,
+                               "Add rolls of a class upgrade or mod to a plan"),
                   self._button("Remove plan…", self._on_foot_remove, "Forget an on-foot plan"),
                   self._button("Undo", self._on_foot_undo,
                                "Take back the last roll marked done by hand")):
@@ -126,6 +131,30 @@ class EngineeringBlock(GuiBlock):
         self._foot = RowScroll()
         fv.addWidget(self._foot, 1)
         self._tabs.addTab(foot, "On foot")
+
+        # ── Crafting ─────────────────────────────────────────────────────────
+        craft = QWidget()
+        cv = QVBoxLayout(craft)
+        cv.setContentsMargins(0, 4, 0, 0)
+        cv.setSpacing(4)
+        cbar = QHBoxLayout()
+        cbar.setContentsMargins(6, 0, 6, 0)
+        cbar.setSpacing(6)
+        for w in (self._button("Add…", self._on_craft_add,
+                               "Plan a technology broker unlock or a synthesis"),
+                  self._button("Remove…", self._on_craft_remove, "Forget a plan"),
+                  self._button("Undo", self._on_craft_undo,
+                               "Take back the last one marked done by hand")):
+            cbar.addWidget(w, 0)
+        cbar.addStretch(1)
+        cv.addLayout(cbar)
+        self._craft_status = QLabel("Press a plan to mark one done.")
+        self._craft_status.setProperty("role", "dim")
+        self._craft_status.setContentsMargins(6, 0, 6, 0)
+        cv.addWidget(self._craft_status)
+        self._craft = RowScroll()
+        cv.addWidget(self._craft, 1)
+        self._tabs.addTab(craft, "Crafting")
 
         # ── Unlocks ──────────────────────────────────────────────────────────
         self._unlocks = RowScroll()
@@ -159,6 +188,7 @@ class EngineeringBlock(GuiBlock):
 
     def refresh_data(self) -> None:
         self._foot.set_rows(self.render_rows(EW.onfoot_tab(self.core).rows))
+        self._craft.set_rows(self.render_rows(EW.crafting_tab(self.core).rows))
         self._unlocks.set_rows(self.render_rows(EW.unlocks_tab(self.core).rows))
         for page in EW.materials(self.core).pages:
             scroll = self._scrolls.get(page.id)
@@ -174,6 +204,7 @@ class EngineeringBlock(GuiBlock):
         self._target_btn.setText("Build…" if planned else "Target…")
         self._target_btn.setEnabled(bool(v.key))
         self._clear_btn.setVisible(v.has_target and not planned)
+        self._bp_btn.setVisible(bool(v.key) and (v.has_target or not planned))
         for w in (self._apply_lbl, self._apply, self._apply_btn, self._delete_btn):
             w.setVisible(planned)
         self._apply.clear()
@@ -372,6 +403,12 @@ class EngineeringBlock(GuiBlock):
         return self.core._plugins.get("onfoot")
 
     def row_action(self, action: str) -> None:
+        if action.startswith(EW.CRAFT_ACTION):
+            craft = self.core._plugins.get("crafting")
+            if craft is not None and craft.mark(action[len(EW.CRAFT_ACTION):]):
+                self._craft_status.setText("One marked done.")
+            self.refresh_data()
+            return
         plug = self._foot_plugin()
         if plug is None or not action.startswith(EW.ROLL_ACTION):
             return
@@ -387,6 +424,47 @@ class EngineeringBlock(GuiBlock):
         if plug is not None:
             OnFootImportDialog(self.window(), plug, theme=self.theme).exec()
             self.refresh_data()
+
+    def _on_foot_add(self) -> None:
+        from gui.eng_dialogs import AddRecipeDialog
+        plug = self._foot_plugin()
+        if plug is not None:
+            AddRecipeDialog(self.window(), plug, theme=self.theme).exec()
+            self.refresh_data()
+
+    def _on_craft_add(self) -> None:
+        from gui.eng_dialogs import CraftDialog
+        craft = self.core._plugins.get("crafting")
+        if craft is not None:
+            CraftDialog(self.window(), craft, EW.crafting_choices(), theme=self.theme).exec()
+            self.refresh_data()
+
+    def _on_craft_remove(self) -> None:
+        from gui.eng_dialogs import PickDialog
+        craft = self.core._plugins.get("crafting")
+        plans = craft.plans() if craft is not None else []
+        if not plans:
+            return
+        dlg = PickDialog(self.window(), "Remove plan", "Which plan?",
+                         [(pid, craft.label(p)) for pid, p in plans], theme=self.theme)
+        if dlg.exec() and dlg.key:
+            craft.remove(dlg.key)
+            self.refresh_data()
+
+    def _on_craft_undo(self) -> None:
+        craft = self.core._plugins.get("crafting")
+        if craft is not None:
+            what = craft.undo()
+            self._craft_status.setText(f"Took back one {what}." if what
+                                       else "Nothing to take back.")
+            self.refresh_data()
+
+    def _on_blueprint(self) -> None:
+        from gui.eng_dialogs import BlueprintDialog
+        if not self._key or not EW.blueprint_slots(self.core, self._key):
+            return
+        BlueprintDialog(self.window(), self.core, self._key, theme=self.theme).exec()
+        self._refresh_fitting()
 
     def _on_foot_remove(self) -> None:
         from gui.eng_dialogs import PickDialog

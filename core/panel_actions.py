@@ -7,6 +7,7 @@
     surface.surface    the surface survey's own (surface_actions, surface_action)
     role.view          what the Role slot shows, and the ship's role (components/roles.py)
     engineering.onfoot Import (an EDOMH link) · Undo · roll:<plan>:<recipe> (row: a recipe)
+    engineering.crafting  Undo · craft:<plan> (row: a broker unlock or synthesis)
 
 Set Target and Set Home take a search: the first press sends the text and
 gets back what matched, the second sends the one chosen.
@@ -52,6 +53,12 @@ def actions(core, panel_id: str) -> list[dict]:
             out += [{"id": f"{ROLL_ACTION}{pid}:{r}", "label": "Mark one roll done", "row": True}
                     for r in p.get("recipes") or {} if plug.left(p, r) > 0]
         return out
+    if panel_id == "engineering.crafting" and plugins.get("crafting") is not None:
+        from core.windows.engineering import CRAFT_ACTION
+        plug = plugins["crafting"]
+        return [{"id": "undo", "label": "Undo"}] + [
+            {"id": f"{CRAFT_ACTION}{pid}", "label": "Mark one done", "row": True}
+            for pid, p in plug.plans() if plug.left(p) > 0]
     if panel_id == "colonisation.colonisation" and plugins.get("colonisation") is not None:
         return [{"id": f"clear:{site.get('market_id')}",
                  "label": f"Clear {site.get('station') or site.get('system') or 'site'}",
@@ -91,6 +98,14 @@ def run(core, panel_id: str, action_id: str, *, device: str = "",
         return {"ok": not str(msg).startswith("no "), "message": msg}
     if panel_id == "engineering.onfoot":
         return _onfoot(plugins["onfoot"], action_id, text)
+    if panel_id == "engineering.crafting":
+        plug = plugins["crafting"]
+        if action_id == "undo":
+            what = plug.undo()
+            return {"ok": bool(what), "message": f"Took back one {what}." if what
+                    else "Nothing to take back."}
+        ok = plug.mark(action_id.split(":", 1)[1])
+        return {"ok": ok, "message": "One marked done." if ok else "Nothing left to mark."}
     if panel_id == "colonisation.colonisation" and action_id.startswith("clear:"):
         ok = plugins["colonisation"].clear_site(int(action_id.split(":", 1)[1]))
         return {"ok": ok, "message": "Site cleared." if ok else "Not tracked."}

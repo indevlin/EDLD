@@ -1,0 +1,200 @@
+"""
+Updating in place: a release is trusted only when its manifest carries an
+OpenSSH signature from a key EDLD lists and the archive's digest is the one
+the manifest gives; the swap keeps the old copy for one start and can be
+rolled back; a copy that cannot replace itself says why.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import struct
+import tarfile
+from pathlib import Path
+
+import pytest
+
+from core import selfupdate as S
+
+#: Made by ssh-keygen -Y sign -n edld.release over b"hello\n".
+REAL_KEY = "AAAAC3NzaC1lZDI1NTE5AAAAIJMsnkNmgoRJFJvz5+lF5LgMhIy9c7i8dE01omzrBmM/"
+REAL_SIG = b"""-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgkyyeQ2aChEkUm/Pn6UXkuAyEjL
+1zuLx0TTWibOsGYz8AAAAMZWRsZC5yZWxlYXNlAAAAAAAAAAZzaGE1MTIAAABTAAAAC3Nz
+aC1lZDI1NTE5AAAAQL5fr9eZo9SkwZn7zBrpnwUQxRP7HFCP88XPUuXPd/9uUcu4J8pjlz
+686Yrl6U8WdzAt9ZChmfhs1PMdphY2pwk=
+-----END SSH SIGNATURE-----
+"""
+
+
+def _pack(b: bytes) -> bytes:
+    return struct.pack(">I", len(b)) + b
+
+
+def _signer():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    key = Ed25519PrivateKey.generate()
+    raw = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    pub = _pack(b"ssh-ed25519") + _pack(raw)
+
+    def sign(message: bytes, ns: bytes = b"edld.release") -> bytes:
+        signed = (b"SSHSIG" + _pack(ns) + _pack(b"") + _pack(b"sha512")
+                  + _pack(hashlib.sha512(message).digest()))
+        sig = _pack(b"ssh-ed25519") + _pack(key.sign(signed))
+        blob = (b"SSHSIG" + struct.pack(">I", 1) + _pack(pub) + _pack(ns) + _pack(b"")
+                + _pack(b"sha512") + _pack(sig))
+        return (b"-----BEGIN SSH SIGNATURE-----\n" + base64.b64encode(blob)
+                + b"\n-----END SSH SIGNATURE-----\n")
+    return base64.b64encode(pub).decode(), sign
+
+
+# ── signatures ────────────────────────────────────────────────────────────────
+
+def test_a_signature_made_by_ssh_keygen_checks():
+    S.verify(b"hello\n", REAL_SIG, keys=(REAL_KEY,))
+
+
+def test_a_changed_message_or_untrusted_key_is_refused():
+    with pytest.raises(S.UpdateError, match="does not match"):
+        S.verify(b"hellx\n", REAL_SIG, keys=(REAL_KEY,))
+    with pytest.raises(S.UpdateError, match="does not trust"):
+        S.verify(b"hello\n", REAL_SIG)
+
+
+def test_another_namespace_is_refused():
+    key, sign = _signer()
+    with pytest.raises(S.UpdateError, match="something else"):
+        S.verify(b"x", sign(b"x", b"file"), keys=(key,))
+
+
+def test_trusted_keys_are_the_allowed_signers():
+    here = Path(__file__).resolve().parents[1] / "signing" / "allowed_signers"
+    listed = {line.split()[3] for line in here.read_text().splitlines()
+              if line.strip() and not line.startswith("#")}
+    assert listed == set(S.TRUSTED_KEYS)
+
+
+def test_the_manifest_gives_each_files_digest():
+    m = b"abc123  EDLD-1-linux.tar.gz\ndef456 *EDLD-1-windows.zip\n"
+    assert S.digest_in(m, "EDLD-1-windows.zip") == "def456"
+    with pytest.raises(S.UpdateError):
+        S.digest_in(m, "EDLD-1-macos.zip")
+
+
+# ── the swap, on Linux ────────────────────────────────────────────────────────
+
+class _Resp(io.BytesIO):
+    def __init__(self, data: bytes):
+        super().__init__(data)
+        self.headers = {"Content-Length": str(len(data))}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+@pytest.fixture
+def install_dir(tmp_path, monkeypatch):
+    exe = tmp_path / "EDLD"
+    exe.write_bytes(b"old program")
+    exe.chmod(0o755)
+    monkeypatch.setattr(S, "frozen", lambda: True)
+    monkeypatch.setattr(S, "target", lambda: exe)
+    monkeypatch.setattr(S, "platform_name", lambda: "linux")
+    monkeypatch.setattr(S.sys, "executable", str(exe))
+    return exe
+
+
+def _release(version: str, program: bytes, tamper: bool = False):
+    key, sign = _signer()
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        info = tarfile.TarInfo("EDLD")
+        info.size = len(program)
+        info.mode = 0o755
+        tf.addfile(info, io.BytesIO(program))
+        lic = tarfile.TarInfo("LICENSE")
+        lic.size = 3
+        tf.addfile(lic, io.BytesIO(b"MIT"))
+    archive = buf.getvalue()
+    name = f"EDLD-{version}-linux.tar.gz"
+    manifest = f"{hashlib.sha256(archive).hexdigest()}  {name}\n".encode()
+    files = {name: archive + (b"x" if tamper else b""),
+             f"EDLD-{version}.sha256": manifest,
+             f"EDLD-{version}.sha256.sig": sign(manifest)}
+    info = {"tag": version, "version": version, "notes": "",
+            "assets": {n: f"https://x/{n}" for n in files}}
+    return key, info, lambda req, timeout=0: _Resp(files[req.full_url.rsplit("/", 1)[1]])
+
+
+def test_a_signed_release_replaces_the_binary_and_keeps_the_old(install_dir, monkeypatch):
+    key, info, opener = _release("20270101", b"new program")
+    monkeypatch.setattr(S, "TRUSTED_KEYS", (key,))
+    staged = S.prepare(info, opener=opener)
+    program = S.install(staged)
+    assert program == install_dir and install_dir.read_bytes() == b"new program"
+    assert (install_dir.parent / "EDLD.old").read_bytes() == b"old program"
+    assert not staged.folder.exists()
+    marker = json.loads((install_dir.parent / S.MARKER).read_text())
+    assert marker["to"] == "20270101"
+
+
+def test_a_download_that_does_not_match_is_not_installed(install_dir, monkeypatch):
+    key, info, opener = _release("20270101", b"new program", tamper=True)
+    monkeypatch.setattr(S, "TRUSTED_KEYS", (key,))
+    with pytest.raises(S.UpdateError, match="does not match"):
+        S.prepare(info, opener=opener)
+    assert install_dir.read_bytes() == b"old program"
+    assert not list(install_dir.parent.glob(".edld-update-*"))
+
+
+def test_a_release_signed_by_another_key_is_not_installed(install_dir):
+    _key, info, opener = _release("20270101", b"new program")
+    with pytest.raises(S.UpdateError, match="does not trust"):
+        S.prepare(info, opener=opener)
+    assert install_dir.read_bytes() == b"old program"
+
+
+def test_old_is_kept_one_start_then_removed_and_rollback_puts_it_back(install_dir, monkeypatch):
+    key, info, opener = _release("20270101", b"new program")
+    monkeypatch.setattr(S, "TRUSTED_KEYS", (key,))
+    S.install(S.prepare(info, opener=opener))
+    monkeypatch.setattr(S.atexit, "register", lambda fn: None)
+    S.on_start()
+    assert (install_dir.parent / "EDLD.old").exists()
+    assert S.rollback().startswith("Put back")
+    assert install_dir.read_bytes() == b"old program"
+    S.install(S.prepare(info, opener=opener))
+    S.on_start()
+    S.on_start()
+    assert not (install_dir.parent / "EDLD.old").exists()
+    assert not (install_dir.parent / S.MARKER).exists()
+    assert S.rollback() == "No earlier copy is kept."
+
+
+def test_running_from_source_is_left_alone(monkeypatch):
+    monkeypatch.setattr(S, "frozen", lambda: False)
+    assert "source" in S.blocked()
+    assert "source" in S.rollback()
+
+
+def test_the_child_starts_clean_of_this_copys_unpacked_files(monkeypatch):
+    monkeypatch.setenv("_MEIPASS2", "/tmp/_MEI1")
+    env = S._child_env(True)
+    assert "_MEIPASS2" not in env and env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert env[S.WAIT_ENV].isdigit()
+
+
+def test_asset_names_follow_the_release_workflow(monkeypatch):
+    monkeypatch.setattr(S, "platform_name", lambda: "windows")
+    assert S.asset_name("20270101") == "EDLD-20270101-windows.zip"
+    import core.build_info as B
+    monkeypatch.setattr(B, "is_server_build", lambda: True)
+    monkeypatch.setattr(S, "platform_name", lambda: "linux")
+    assert S.asset_name("20270101") == "EDLD-server-20270101-linux.tar.gz"
+

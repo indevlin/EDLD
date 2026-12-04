@@ -99,6 +99,13 @@ list, so compare against something you did not download alongside it — this
 page on the primary server, git.indevlin.com. `scripts/verify_release.sh`
 carries the same list and checks it for you.
 
+EDLD checks the same signature before it updates itself (core/selfupdate.py),
+against the keys it carries in `TRUSTED_KEYS`. Those must be the keys in
+`signing/allowed_signers`; a test fails when they are not. A copy only trusts
+the keys it was built with, so a new key reaches existing installs by being
+listed in a release still signed by the old one: add the new key to
+`allowed_signers` and `TRUSTED_KEYS`, release, and only then sign with it.
+
 `indevlin-vcs@indevlin.com` is a label, not an address anything is sent to or
 checked against. An SSH signature records a key and a namespace and nothing
 about a person, which is also why relabelling a key — as happened when EDLD

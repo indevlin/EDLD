@@ -36,6 +36,7 @@ class EngineeringBlock(TuiBlock):
                 yield Select([], id="eng-ship", prompt="Ship", allow_blank=True)
                 with Horizontal(id="eng-actions"):
                     yield Static(">> Target", id="eng-target-btn", classes="footer-lbl")
+                    yield Static(">> Blueprint", id="eng-bp-btn", classes="footer-lbl")
                     yield Static(">> Clear", id="eng-clear-btn", classes="footer-lbl")
                     yield Static(">> Shopping list", id="eng-shop-btn", classes="footer-lbl")
                 with Horizontal(id="eng-plan-bar"):
@@ -51,12 +52,21 @@ class EngineeringBlock(TuiBlock):
             with TabPane("On foot", id="eng-pane-onfoot"):
                 with Horizontal(id="eng-foot-actions"):
                     yield Static(">> Import", id="eng-foot-import-btn", classes="footer-lbl")
+                    yield Static(">> Add recipe", id="eng-foot-add-btn", classes="footer-lbl")
                     yield Static(">> Remove plan", id="eng-foot-remove-btn",
                                  classes="footer-lbl")
                     yield Static(">> Undo", id="eng-foot-undo-btn", classes="footer-lbl")
                 yield Label("Click a recipe to mark one roll done.", id="eng-foot-status",
                             classes="dim")
                 yield VerticalScroll(id="eng-foot")
+            with TabPane("Crafting", id="eng-pane-crafting"):
+                with Horizontal(id="eng-craft-actions"):
+                    yield Static(">> Add", id="eng-craft-add-btn", classes="footer-lbl")
+                    yield Static(">> Remove", id="eng-craft-remove-btn", classes="footer-lbl")
+                    yield Static(">> Undo", id="eng-craft-undo-btn", classes="footer-lbl")
+                yield Label("Click a plan to mark one done.", id="eng-craft-status",
+                            classes="dim")
+                yield VerticalScroll(id="eng-craft")
             with TabPane("Unlocks", id="eng-pane-unlocks"):
                 yield VerticalScroll(id="eng-unlocks")
             with TabPane("Materials", id="eng-pane-materials"):
@@ -69,6 +79,7 @@ class EngineeringBlock(TuiBlock):
 
     def refresh_data(self) -> None:
         self._fill("#eng-foot", EW.onfoot_tab(self.core).rows)
+        self._fill("#eng-craft", EW.crafting_tab(self.core).rows)
         self._fill("#eng-unlocks", EW.unlocks_tab(self.core).rows)
         for page in EW.materials(self.core).pages:
             self._fill(f"#eng-mat-{page.id}", page.rows)
@@ -82,6 +93,7 @@ class EngineeringBlock(TuiBlock):
                           v.apply_to[0][0] if v.apply_to else None, "_apply_shown")
         self._show("#eng-target-btn", bool(v.key), ">> Build" if v.planned else ">> Target")
         self._show("#eng-clear-btn", v.has_target and not v.planned)
+        self._show("#eng-bp-btn", bool(v.key) and (v.has_target or not v.planned))
         self._show("#eng-shop-btn", v.short > 0)
         try:
             self.query_one("#eng-plan-bar").display = v.planned
@@ -221,13 +233,41 @@ class EngineeringBlock(TuiBlock):
         title = f"Build for {v.label}" if v.planned else f"Target build for {v.label}"
         self.app.push_screen(TargetModal(title, read, got, current=v.target_url))
 
-    def _foot_status(self, text: str) -> None:
+    def _label(self, selector: str, text: str) -> None:
         try:
-            self.query_one("#eng-foot-status", Label).update(text)
+            self.query_one(selector, Label).update(text)
         except Exception:
             pass
 
+    def _foot_status(self, text: str) -> None:
+        self._label("#eng-foot-status", text)
+
+    def _craft_click(self, wid: str) -> None:
+        from tui.eng_modals import CraftModal, PickModal
+        craft = self.core._plugins.get("crafting")
+        if craft is None:
+            return
+        if wid == "eng-craft-add-btn":
+            self.app.push_screen(CraftModal(craft, EW.crafting_choices(), self.refresh_data))
+        elif wid == "eng-craft-remove-btn":
+            plans = craft.plans()
+            if plans:
+                self.app.push_screen(PickModal(
+                    "Remove plan", "Which plan?", [(pid, craft.label(p)) for pid, p in plans],
+                    lambda pid: (craft.remove(pid), self.refresh_data())))
+        elif wid == "eng-craft-undo-btn":
+            what = craft.undo()
+            self._label("#eng-craft-status", f"Took back one {what}." if what
+                        else "Nothing to take back.")
+            self.refresh_data()
+
     def row_action(self, action: str) -> None:
+        if action.startswith(EW.CRAFT_ACTION):
+            craft = self.core._plugins.get("crafting")
+            if craft is not None and craft.mark(action[len(EW.CRAFT_ACTION):]):
+                self._label("#eng-craft-status", "One marked done.")
+            self.refresh_data()
+            return
         plug = self.core._plugins.get("onfoot")
         if plug is None or not action.startswith(EW.ROLL_ACTION):
             return
@@ -244,6 +284,9 @@ class EngineeringBlock(TuiBlock):
             return
         if wid == "eng-foot-import-btn":
             self.app.push_screen(OnFootImportModal(plug, self.refresh_data))
+        elif wid == "eng-foot-add-btn":
+            from tui.eng_modals import AddRecipeModal
+            self.app.push_screen(AddRecipeModal(plug, self.refresh_data))
         elif wid == "eng-foot-remove-btn":
             plans = plug.plans()
             if plans:
@@ -263,6 +306,17 @@ class EngineeringBlock(TuiBlock):
         if wid.startswith("eng-foot-") and wid.endswith("-btn"):
             event.stop()
             self._foot_click(wid)
+            return
+        if wid.startswith("eng-craft-") and wid.endswith("-btn"):
+            event.stop()
+            self._craft_click(wid)
+            return
+        if wid == "eng-bp-btn":
+            event.stop()
+            from tui.eng_modals import BlueprintModal
+            if self._key and EW.blueprint_slots(self.core, self._key):
+                self.app.push_screen(BlueprintModal(self.core, self._key,
+                                                    self._refresh_fitting))
             return
         eng = self._plugin()
         if eng is None or not wid.startswith("eng-") or not wid.endswith("-btn"):

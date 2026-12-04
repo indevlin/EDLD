@@ -412,6 +412,13 @@ class EdldTui(App):
             bar.styles.height = 1   # make visible — Textual doesn't support :not(:empty)
         except Exception:
             pass
+        upd = self._core._plugins.get("updater") if hasattr(self, "_core") else None
+        offered = self.__dict__.setdefault("_offered", set())
+        if kind == "release" and upd is not None and upd.offer(value) and value not in offered:
+            offered.add(value)
+            from core.state import GITHUB_REPO
+            from tui.update_modal import UpdateModal
+            self.push_screen(UpdateModal(GITHUB_REPO, value, upd))
 
     def _on_ksw_status(self, symbol: str) -> None:
         """Embed the session status indicator in the header title string."""

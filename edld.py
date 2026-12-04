@@ -95,6 +95,10 @@ parser.add_argument("--remove-shortcuts", action="store_true",
 
 parser.add_argument("--version", action="store_true",
                     help="Print the version and exit")
+parser.add_argument("--update", action="store_true",
+                    help="Download, check and install the latest release, then exit")
+parser.add_argument("--rollback", action="store_true",
+                    help="Put back the copy the last update replaced, then exit")
 parser.add_argument("--selftest", action="store_true",
                     help="Report whether each interface, the server and the radio load, then exit")
 parser.add_argument("--overlay-renderer", action="store_true",
@@ -119,6 +123,24 @@ except Exception:
     pass
 
 args = parser.parse_args()
+
+# ── Updating in place (core/selfupdate.py) ────────────────────────────────────
+# First of the exit handlers, so the restart after an update runs last.
+from core import selfupdate as _selfupdate
+_selfupdate.on_start()
+if args.update or args.rollback:
+    try:
+        if args.rollback:
+            print(_selfupdate.rollback())
+        else:
+            from core.state import VERSION as _V, GITHUB_REPO as _R
+            why = _selfupdate.blocked()
+            print(why or _selfupdate.update_now(_R, _V))
+    except Exception as _e:
+        print(f"Update failed: {_e}")
+        sys.exit(1)
+    sys.exit(0)
+
 if args.mode in _modes.RETIRED:
     args.mode = _modes.RETIRED[args.mode]
 if args.mode == _modes.HEADLESS or args.mode_flag == _modes.HEADLESS:

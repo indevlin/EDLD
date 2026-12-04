@@ -573,7 +573,7 @@ the desktop's tab order.
 | `status` | `status`: hull, shields, fuel (not drawn by EDCARS) | — |
 | `vessel` | `ship`: the vessel's name and type; `cargo`, the hold priced as the Ship window prices it | Ship |
 | `ship` | `ship.stats`: jump range, fuel and how long it lasts, mass, hull, shields, pips and rebuy; `ship.modules`: each module's health, with its engineering under it | Ship |
-| `engineering` | `engineering.fitting`: the ship chosen on the desktop, each slot fitted and planned, the work left and its materials; `engineering.onfoot`: the on-foot plans and the rolls left (actions: Import, Undo, and a recipe row marks a roll done); `engineering.unlocks`: the engineers still to unlock; `engineering.materials`, its seven inner tabs as `pages` | Engineering |
+| `engineering` | `engineering.fitting`: the ship chosen on the desktop, each slot fitted and planned, the work left and its materials; `engineering.onfoot`: the on-foot plans and the rolls left (actions: Import, Undo, and a recipe row marks a roll done); `engineering.crafting`: broker unlocks and syntheses planned (actions: Undo, and a plan's row marks one done); `engineering.unlocks`: the engineers still to unlock; `engineering.materials`, its seven inner tabs as `pages` | Engineering |
 | `alerts` | `alerts`: the Alerts pane | Alerts |
 | `commander` | `commander.info` (Crew / SLF, the NPC crew and fighter, under it), `.ranks`, `.wallet` | Commander |
 | `fleet` | `commander.ships`, `.stored-modules`, `.armory`, `.carrier`, `.squadron-carrier`, `.carrier-log` | Fleet (Assets) |

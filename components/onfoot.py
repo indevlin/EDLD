@@ -5,7 +5,8 @@ journal, and the on-foot plans imported from EDOMH (core/onfoot_import.py),
 stored as onfoot.plans.json:
 
     {"plans":    {"<id>": plan},
-     "seen":     {item key: {"cls", "mods"}}}   # the gear when last counted
+     "seen":     {item key: {"cls", "mods"}},   # the gear when last counted
+     "prices":   {item: {"each", "when"}}}      # what a bartender last paid
 
     plan = {"name", "source", "link", "imported", "scope": "all" | item key,
             "recipes": {recipe: count}, "materials": {name: count},
@@ -35,7 +36,7 @@ class OnFootPlugin(BasePlugin):
     PLUGIN_VERSION     = "1.0.0"
     PLUGIN_DESCRIPTION = "Suits, weapons and loadouts, and on-foot engineering plans."
 
-    SUBSCRIBED_EVENTS = list(armory.EVENTS)
+    SUBSCRIBED_EVENTS = list(armory.EVENTS) + ["SellMicroResources"]
 
     def on_load(self, core) -> None:
         super().on_load(core)
@@ -79,9 +80,10 @@ class OnFootPlugin(BasePlugin):
             from core.journal_index import index_for
             jdir = getattr(self.core, "journal_dir", None)
             if jdir:
-                for _f, ev in index_for(jdir).events(armory.EVENTS):
+                for _f, ev in index_for(jdir).events(self.SUBSCRIBED_EVENTS):
                     with self._lock:
-                        self.gear.apply(ev)
+                        if not self.gear.apply(ev):
+                            self._price(ev)
         except Exception as exc:
             from core import debug
             debug.log(f"  [onfoot] gear not read: {type(exc).__name__}: {exc}", level="WARN")
@@ -92,12 +94,38 @@ class OnFootPlugin(BasePlugin):
 
     def on_event(self, event: dict, state) -> None:
         with self._lock:
+            if event.get("event") == "SellMicroResources":
+                if self._price(event):
+                    self._save()
+                return
             if not self.gear.apply(event) or not self._ready:
                 return
             if getattr(state, "in_preload", False):
                 return
             self._count_work()
         self._refresh()
+
+    # ── bartender prices ──────────────────────────────────────────────────────
+
+    def _price(self, ev: dict) -> bool:
+        """What a bartender paid each, from a sale of one kind of item."""
+        if ev.get("event") != "SellMicroResources":
+            return False
+        rows = [r for r in ev.get("MicroResources") or [] if r.get("Name")]
+        count = sum(int(r.get("Count", 0) or 0) for r in rows)
+        if len(rows) != 1 or count <= 0 or not ev.get("Price"):
+            return False
+        from core.mat_need import norm
+        name = rows[0].get("Name_Localised") or rows[0]["Name"]
+        self._store().setdefault("prices", {})[norm(name)] = {
+            "each": round(int(ev["Price"]) / count), "when": str(ev.get("timestamp", ""))}
+        return True
+
+    def price(self, name: str) -> int | None:
+        """What a bartender last paid for one ``name``, if a sale was seen."""
+        from core.mat_need import norm
+        p = (self._store().get("prices") or {}).get(norm(name))
+        return int(p["each"]) if p else None
 
     def _count_work(self) -> None:
         """Credit the work done since the gear was last counted."""
@@ -148,6 +176,32 @@ class OnFootPlugin(BasePlugin):
                           "done": {}, "adjust": {}}
             self._save()
             return pid
+
+    def add_recipe(self, pid: str | None, recipe: str, count: int = 1,
+                   name: str = "", scope: str = "all") -> str:
+        """``count`` rolls of ``recipe`` onto plan ``pid``, or a new plan."""
+        from data.onfoot_recipes import RECIPES
+        if recipe not in RECIPES or count < 1:
+            return ""
+        if not pid or self.plan(pid) is None:
+            return self.add({"name": name or "My plan", "source": "picked",
+                             "recipes": {recipe: count}}, scope)
+        with self._lock:
+            p = self.plan(pid)
+            p.setdefault("recipes", {})[recipe] = int(p["recipes"].get(recipe, 0)) + count
+            self._save()
+            return str(pid)
+
+    @staticmethod
+    def recipe_choices() -> list[tuple[str, str]]:
+        """(recipe, label) for every class upgrade and mod, upgrades first."""
+        from data.onfoot_recipes import RECIPES
+        order = {"upgrade": 0, "suitmod": 1, "weaponmod": 2}
+        kind = {"upgrade": "Upgrade", "suitmod": "Suit mod", "weaponmod": "Weapon mod"}
+        return [(r, f"{kind.get(v.get('cat'), '')}: {armory.recipe_label(r)}")
+                for r, v in sorted(RECIPES.items(),
+                                   key=lambda kv: (order.get(kv[1].get("cat"), 3),
+                                                   armory.recipe_label(kv[0])))]
 
     def remove(self, pid: str) -> None:
         with self._lock:

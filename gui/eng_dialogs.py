@@ -6,6 +6,9 @@
     OnFootImportDialog  paste an EDOMH on-foot link; each plan it holds is
                     filed overall or against an owned suit or weapon
     PickDialog      one of a list
+    AddRecipeDialog rolls of an on-foot recipe, onto a plan or a new one
+    CraftDialog     a technology broker unlock or a synthesis to plan
+    BlueprintDialog the blueprint, grade and experimental a slot's target takes
 
 The Qt counterparts of tui/eng_modals.py.
 """
@@ -16,8 +19,8 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QPlainTextEdit, QPushButton,
-    QVBoxLayout,
+    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
+    QPushButton, QSpinBox, QVBoxLayout,
 )
 
 from gui.theme import stylesheet
@@ -289,4 +292,145 @@ class PickDialog(QDialog):
 
     def _ok(self) -> None:
         self.key = self._combo.currentData()
+        self.accept()
+
+
+def _form_dialog(dlg: QDialog, title: str, theme: str) -> QFormLayout:
+    dlg.setWindowTitle(title)
+    dlg.setMinimumWidth(460)
+    _dress(dlg, theme)
+    lay = QVBoxLayout(dlg)
+    lay.setContentsMargins(12, 12, 12, 12)
+    form = QFormLayout()
+    lay.addLayout(form)
+    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    buttons.accepted.connect(dlg._ok)
+    buttons.rejected.connect(dlg.reject)
+    lay.addWidget(buttons)
+    return form
+
+
+class AddRecipeDialog(QDialog):
+    """Rolls of a recipe onto an on-foot plan, or a new one. ``plugin`` is
+    components/onfoot.py's."""
+
+    def __init__(self, parent, plugin, theme: str = "default") -> None:
+        super().__init__(parent)
+        self._plugin = plugin
+        form = _form_dialog(self, "Add on-foot recipe", theme)
+        self._plan = QComboBox()
+        self._plan.addItem("New plan", "")
+        for pid, p in plugin.plans():
+            self._plan.addItem(f"{p.get('name', '')} · {plugin.scope_label(p.get('scope', 'all'))}",
+                               pid)
+        self._name = QLineEdit("My plan")
+        self._scope = QComboBox()
+        for scope, label in plugin.candidates(None):
+            self._scope.addItem(label, scope)
+        self._recipe = QComboBox()
+        for r, label in plugin.recipe_choices():
+            self._recipe.addItem(label, r)
+        self._count = QSpinBox()
+        self._count.setRange(1, 99)
+        form.addRow("Plan", self._plan)
+        form.addRow("Name", self._name)
+        form.addRow("For", self._scope)
+        form.addRow("Recipe", self._recipe)
+        form.addRow("Rolls", self._count)
+        self._plan.currentIndexChanged.connect(self._new_or_not)
+
+    def _new_or_not(self) -> None:
+        new = not self._plan.currentData()
+        self._name.setEnabled(new)
+        self._scope.setEnabled(new)
+
+    def _ok(self) -> None:
+        self._plugin.add_recipe(self._plan.currentData() or None, self._recipe.currentData(),
+                                self._count.value(), self._name.text().strip(),
+                                self._scope.currentData() or "all")
+        self.accept()
+
+
+class CraftDialog(QDialog):
+    """A technology broker unlock or a synthesis to plan. ``plugin`` is
+    components/crafting.py's."""
+
+    def __init__(self, parent, plugin, choices, theme: str = "default") -> None:
+        super().__init__(parent)
+        self._plugin = plugin
+        form = _form_dialog(self, "Plan broker unlock or synthesis", theme)
+        self._what = QComboBox()
+        for kind, key, label in choices:
+            self._what.addItem(label, (kind, key))
+        self._grade = QComboBox()
+        self._count = QSpinBox()
+        self._count.setRange(1, 999)
+        form.addRow("What", self._what)
+        form.addRow("Grade", self._grade)
+        form.addRow("How many", self._count)
+        self._what.currentIndexChanged.connect(self._fill)
+        self._fill()
+
+    def _fill(self) -> None:
+        kind, key = self._what.currentData()
+        self._grade.clear()
+        for g in (self._plugin.grades(key) if kind == "synthesis" else []):
+            self._grade.addItem(g, g)
+        self._grade.setEnabled(kind == "synthesis")
+        self._count.setEnabled(kind == "synthesis")
+
+    def _ok(self) -> None:
+        kind, key = self._what.currentData()
+        self._plugin.add(kind, key, self._grade.currentData() or "", self._count.value())
+        self.accept()
+
+
+class BlueprintDialog(QDialog):
+    """The blueprint, grade and experimental a slot's target takes."""
+
+    def __init__(self, parent, core, key: str, theme: str = "default") -> None:
+        from core.windows import engineering as EW
+        super().__init__(parent)
+        self._core, self._key, self._ew = core, key, EW
+        form = _form_dialog(self, "Blueprint", theme)
+        self._slot = QComboBox()
+        for slot, label in EW.blueprint_slots(core, key):
+            self._slot.addItem(label, slot)
+        self._bp = QComboBox()
+        self._grade = QComboBox()
+        self._eff = QComboBox()
+        form.addRow("Slot", self._slot)
+        form.addRow("Blueprint", self._bp)
+        form.addRow("Grade", self._grade)
+        form.addRow("Experimental", self._eff)
+        self._slot.currentIndexChanged.connect(self._fill)
+        self._bp.currentIndexChanged.connect(self._grades)
+        self._fill()
+
+    def _fill(self) -> None:
+        bps, effs, now = self._ew.blueprint_options(self._core, self._key,
+                                                    self._slot.currentData() or "")
+        self._bp.blockSignals(True)
+        self._bp.clear()
+        for k, name, top in bps:
+            self._bp.addItem(name, (k, top))
+        self._bp.blockSignals(False)
+        self._eff.clear()
+        self._eff.addItem("None", "")
+        for k, name in effs:
+            self._eff.addItem(name, k)
+        self._grades()
+
+    def _grades(self) -> None:
+        self._grade.clear()
+        data = self._bp.currentData()
+        for g in range(int(data[1]) if data else 0, 0, -1):
+            self._grade.addItem(f"G{g}", g)
+
+    def _ok(self) -> None:
+        data = self._bp.currentData()
+        if data and self._slot.currentData():
+            self._ew.set_blueprint(self._core, self._key, self._slot.currentData(), data[0],
+                                   int(self._grade.currentData() or 1),
+                                   self._eff.currentData() or "")
         self.accept()

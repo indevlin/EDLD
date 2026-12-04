@@ -4,8 +4,8 @@
     vessel       cargo (the vessel's name, panel "ship",    Ship
                  comes from its overlay panel)
     ship         ship.stats, ship.modules                   Ship
-    engineering  engineering.fitting, .onfoot, .unlocks,    Engineering (Assets)
-                 .materials (pages)
+    engineering  engineering.fitting, .onfoot, .crafting,   Engineering (Assets)
+                 .unlocks, .materials (pages)
     commander    commander.info (Crew / SLF under it),      Commander
                  .ranks, .wallet
     fleet        commander.ships (a fold per ship),         Fleet (Assets)
@@ -70,8 +70,8 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
         out.append(panel(f"ship.{t.id}", t.title, "ship", t, 1002))
 
     order = 1250
-    for fn in (engineering.fitting_tab, engineering.onfoot_tab, engineering.unlocks_tab,
-               engineering.materials):
+    for fn in (engineering.fitting_tab, engineering.onfoot_tab, engineering.crafting_tab,
+               engineering.unlocks_tab, engineering.materials):
         t = _safe(fault, "engineering", fn, core)
         if t is not None:
             out.append(panel(f"engineering.{t.id}", t.title, "engineering", t, order))

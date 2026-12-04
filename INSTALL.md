@@ -100,6 +100,28 @@ is printed at startup — or in Options → General. When EDLD cannot start, for
 want of journals or because the config does not parse, it says why: in the
 console it was started from, or in a dialog when there is none.
 
+### Updating
+
+When a new release is out, the binary offers it: **Restart and update**
+downloads it, checks its signature and checksum against the signed release
+manifest ([docs/SIGNING.md](docs/SIGNING.md)), puts it in place of the copy
+you are running and starts it again. **Skip this version** stops the offer
+until a newer one is out; **Later** asks again at the next start. The notice
+bar keeps an **Install now** link meanwhile.
+
+The copy it replaces is kept beside it (`EDLD.old`, `EDLD.exe.old` or
+`EDLD.app.old`) until the start after next. **Options → Updates → Put back the
+previous copy**, or `--rollback`, restores it. `--update` installs the latest
+release without opening a window, for a server or a script; `EDLD-server`
+updates itself the same way.
+
+It needs to be able to write to the folder the binary is in, so keep it
+somewhere of your own (your home folder, `%LOCALAPPDATA%`, Applications)
+rather than a system folder. On macOS, move EDLD to Applications before its
+first run: an app run straight from Downloads runs from a read-only copy.
+Where it cannot update itself, it says so and links to the release instead.
+Turn the offer off in **Options → Updates**.
+
 ### From source
 
 ```bash
@@ -108,6 +130,9 @@ cd EDLD
 pip install -r requirements.txt
 python edld.py
 ```
+
+A copy run from source is told of new releases and left alone: update it with
+`git pull`.
 
 ---
 

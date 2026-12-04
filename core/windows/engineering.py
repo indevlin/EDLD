@@ -5,8 +5,9 @@ Fitting   one ship at a time, owned or planned: what is fitted beside the build
           planned for it, the work still to do, and the materials that work
           takes against what is held. Planned builds are for hulls not yet
           owned, and can be moved onto an owned hull of the same type.
-On foot   every on-foot plan imported from EDOMH, the rolls still to do and
-          what of their materials is short.
+On foot   every on-foot plan, imported from EDOMH or picked here, the rolls
+          still to do and what of their materials is short.
+Crafting  technology broker unlocks and syntheses planned.
 Unlocks   every engineer not yet unlocked and what is left to do for each.
 Materials every material held or required, by kind, with what the plans
           and remaining unlocks require of it, what is short and what is
@@ -49,6 +50,9 @@ def _plugin(core, name: str):
 
 #: The Materials table's columns: (title, width in characters).
 MAT_COLUMNS = (("Have", 5), ("Required", 8), ("Short", 5), ("Surplus", 7))
+#: On-foot pages add what a bartender last paid each.
+VALUE_COLUMN = ("Value", 8)
+FOOT_PAGES = ("components", "items", "consumables", "data")
 
 
 def materials(core) -> Tab:
@@ -57,18 +61,26 @@ def materials(core) -> Tab:
     what is short and what is surplus."""
     from core import mat_need
     pages_rows = mat_need.table(core)
+    plug = _plugin(core, "onfoot")
     pages = []
     for key, label in GRADES:
         items = pages_rows.get(key) or []
+        foot = key in FOOT_PAGES and plug is not None
         if not items:
             rows = [R.text("— none —", "dim")]
         else:
-            rows = [R.table("Material", MAT_COLUMNS)]
+            rows = [R.table("Material", MAT_COLUMNS + ((VALUE_COLUMN,) if foot else ()))]
             for r in items:
                 cls = ("val health-crit" if r.short
                        else "val health-good" if r.required else "val")
-                rows.append(R.cells(r.name, [str(r.have), str(r.required or "—"),
-                                             str(r.short or "—"), str(r.surplus or "—")], cls))
+                vals = [str(r.have), str(r.required or "—"), str(r.short or "—"),
+                        str(r.surplus or "—")]
+                if foot:
+                    each = plug.price(r.name)
+                    vals.append(f"{each:,}" if each else "—")
+                rows.append(R.cells(r.name, vals, cls))
+            if foot:
+                rows.append(R.note("Value: what a bartender last paid you for one.", "", "dim"))
         pages.append(Tab(key, label, rows))
     return Tab("materials", "Materials", pages=pages)
 
@@ -138,6 +150,79 @@ def onfoot_tab(core) -> Tab:
             rows.append(R.text(f"Imported {p['imported']} from EDOMH {p.get('source', '')}",
                                "dim"))
     return Tab("onfoot", "On foot", rows)
+
+
+# ── Broker & synthesis ───────────────────────────────────────────────────────
+
+#: Row action: one of a crafting plan done by hand ("craft:<plan id>").
+CRAFT_ACTION = "craft:"
+CRAFT_COLUMNS = (("Left", 4), ("Of", 4))
+
+
+def _mat_name(db, key: str) -> str:
+    m = db.material(key) if db else None
+    return m.name if m else key
+
+
+def crafting_tab(core) -> Tab:
+    """Technology broker unlocks and syntheses planned: how many are left,
+    and what of their materials and commodities is short."""
+    from core import eddb, mat_need
+    plug = _plugin(core, "crafting")
+    if plug is None:
+        return Tab("crafting", "Crafting", [R.text("Broker & synthesis planning is off.", "dim")])
+    plans = plug.plans()
+    if not plans:
+        return Tab("crafting", "Crafting",
+                   [R.text("No technology broker unlocks or syntheses planned. "
+                           "Add… plans one.", "dim")])
+    db = eddb.load()
+    rows: list = []
+    for kind, title in (("broker", "Technology broker"), ("synthesis", "Synthesis")):
+        mine = [(pid, p) for pid, p in plans if p.get("kind") == kind]
+        if not mine:
+            continue
+        rows.append(R.hdr(title))
+        rows.append(R.table("Plan", CRAFT_COLUMNS))
+        for pid, p in mine:
+            n = plug.left(p)
+            rows.append(R.cells(plug.label(p), [str(n or "—"), str(p.get("count", 0))],
+                                "val" if n else "val dim",
+                                f"{CRAFT_ACTION}{pid}" if n else None))
+            if kind == "synthesis":
+                from data.crafting import SYNTHESIS
+                eff = ((SYNTHESIS.get(p["key"]) or {}).get(p.get("grade")) or {}).get("effect")
+                if eff:
+                    rows.append(R.note(eff, "  "))
+    mats, comms = plug.needs()
+    held = mat_need.held(core, db)
+    short = []
+    for k, n in sorted(mats.items(), key=lambda kv: _mat_name(db, kv[0])):
+        r = held.get(("ship", k))
+        gap = n - (r.have if r else 0)
+        if gap > 0:
+            short.append(f"{gap}× {_mat_name(db, k)}")
+    cargo = getattr(core.state, "cargo_items", None) or {}
+    for name, n in sorted(comms.items()):
+        want = mat_need.norm(name).rstrip("s")
+        have = sum(int(d.get("count", 0) or 0) for k, d in cargo.items()
+                   if mat_need.norm(k).rstrip("s") == want
+                   or mat_need.norm((d or {}).get("name_local")).rstrip("s") == want)
+        if n > have:
+            short.append(f"{n - have}× {name} (cargo)")
+    if mats or comms:
+        rows.append(R.kv("Materials", f"{len(short)} short" if short else "all held",
+                         "val health-crit" if short else "val health-good"))
+        rows += [R.note(x, "  ", "health-crit") for x in short]
+    return Tab("crafting", "Crafting", rows)
+
+
+def crafting_choices() -> list[tuple[str, str, str]]:
+    """(kind, key, label) for every unlock and recipe the Add dialog offers."""
+    from data.crafting import BROKER, SYNTHESIS
+    out = [("broker", k, f"Broker: {k}") for k in sorted(BROKER)]
+    out += [("synthesis", k, f"Synthesis: {k}") for k in sorted(SYNTHESIS)]
+    return out
 
 
 # ── Unlocks ──────────────────────────────────────────────────────────────────
@@ -518,6 +603,85 @@ def fitting(core, key: Optional[str] = None) -> FittingView:
     return view
 
 
+# ── Picking a blueprint ──────────────────────────────────────────────────────
+
+def _build_modules(core, key: str) -> list[dict]:
+    """The modules a blueprint is set on: the target's, else what is fitted."""
+    eng = _plugin(core, "engineering")
+    target = eng.target(key) if eng is not None else None
+    if target:
+        return fitted(target.get("modules"))
+    kind, _, ident = key.partition(":")
+    if kind != "ship":
+        return []
+    return [{"slot": str(m.get("slot")), "item": _item(m).lower(),
+             "on": bool(m.get("on", True)), "priority": int(m.get("priority") or 0),
+             **({"engineering": {k: v for k, v in (m.get("engineering") or {}).items()
+                                 if k in ("BlueprintName", "Level", "Quality",
+                                          "ExperimentalEffect") and v}}
+                if (m.get("engineering") or {}).get("BlueprintName") else {})}
+            for m in fitted(current_fit(core, ident))]
+
+
+def blueprint_slots(core, key: str) -> list[tuple[str, str]]:
+    """(slot, label) for every slot whose module takes a blueprint."""
+    from core import eddb
+    db = eddb.load()
+    out = []
+    for m in sorted(_build_modules(core, key), key=lambda m: slot_order(m["slot"])):
+        mod = db.module(m["item"]) if db else None
+        if mod and (db.mtypes.get(mod.mtype) or {}).get("blueprints"):
+            out.append((m["slot"], f"{slot_label(m['slot'])}: {module_name(m['item'])}"))
+    return out
+
+
+def blueprint_options(core, key: str, slot: str):
+    """(blueprints [(key, name, max grade)], experimentals [(key, name)],
+    the slot's engineering now) for ``slot``."""
+    from core import eddb
+    db = eddb.load()
+    m = next((m for m in _build_modules(core, key) if m["slot"] == slot), None)
+    mod = db.module(m["item"]) if db and m else None
+    if mod is None:
+        return [], [], {}
+    mt = db.mtypes.get(mod.mtype) or {}
+    bps = [(k, db.blueprints[k].name, db.blueprints[k].maxgrade)
+           for k in mt.get("blueprints", []) if k in db.blueprints]
+    effs = [(k, db.effects[k].name) for k in mt.get("expeffects", []) if k in db.effects]
+    return bps, effs, dict(m.get("engineering") or {})
+
+
+def set_blueprint(core, key: str, slot: str, bp_key: str, grade: int,
+                  effect_key: str = "") -> bool:
+    """Make ``slot``'s target ``bp_key`` at ``grade`` (fully rolled), with an
+    experimental or none; a ship without a target gets one from its fitting."""
+    from core import eddb
+    import copy
+    db = eddb.load()
+    eng = _plugin(core, "engineering")
+    if db is None or eng is None or bp_key not in db.blueprints:
+        return False
+    target = copy.deepcopy(eng.target(key)) if eng.target(key) else None
+    if target is None:
+        kind, _, ident = key.partition(":")
+        ship = next((s for s in owned_ships(core) if str(s["ship_id"]) == ident), None)
+        if kind != "ship" or ship is None:
+            return False
+        target = {"ship": str(ship.get("type") or "").lower(), "name": "", "ident": "",
+                  "source": "EDLD", "url": "", "modules": _build_modules(core, key)}
+    m = next((m for m in target.get("modules") or [] if m.get("slot") == slot), None)
+    if m is None:
+        return False
+    bp = db.blueprints[bp_key]
+    e = {"BlueprintName": bp.fdname, "Level": max(1, min(int(grade), bp.maxgrade)),
+         "Quality": 1.0}
+    if effect_key and effect_key in db.effects:
+        e["ExperimentalEffect"] = db.effects[effect_key].fdname
+    m["engineering"] = e
+    eng.set_target(key, target)
+    return True
+
+
 def work_rows(steps, db) -> list:
     from core import eng_plan as P
     rows: list = []
@@ -660,4 +824,5 @@ def head_rows(v: FittingView) -> list:
 
 
 def tabs(core) -> list[Tab]:
-    return [fitting_tab(core), onfoot_tab(core), unlocks_tab(core), materials(core)]
+    return [fitting_tab(core), onfoot_tab(core), crafting_tab(core), unlocks_tab(core),
+            materials(core)]

@@ -6,6 +6,9 @@
     OnFootImportModal  paste an EDOMH on-foot link; each plan it holds is
                    filed overall or against an owned suit or weapon
     PickModal      one of a list
+    AddRecipeModal rolls of an on-foot recipe, onto a plan or a new one
+    CraftModal     a technology broker unlock or a synthesis to plan
+    BlueprintModal the blueprint, grade and experimental a slot's target takes
 
 The terminal counterparts of gui/eng_dialogs.py.
 """
@@ -19,7 +22,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Label, Select, TextArea
+from textual.widgets import Button, Input, Label, Select, TextArea
 
 from core.windows.engineering import FOOT_HINT, IMPORT_HINT
 
@@ -292,3 +295,139 @@ class PickModal(ModalScreen):
         self.dismiss()
         if event.button.id == "pick-ok" and isinstance(value, str):
             self._on_choice(value)
+
+
+class _FormModal(ModalScreen):
+    BINDINGS = [Binding("escape", "dismiss", "Cancel")]
+    TITLE_TEXT = ""
+
+    def __init__(self, on_done: Callable[[], None], **kw) -> None:
+        super().__init__(**kw)
+        self._on_done = on_done
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="eng-modal-outer", classes="eng-modal-small"):
+            yield Label(f" {self.TITLE_TEXT} ", classes="block-title")
+            yield from self.fields()
+            with Horizontal(classes="eng-modal-buttons"):
+                yield Button("OK", id="form-ok", variant="primary")
+                yield Button("Cancel", id="form-cancel")
+
+    def fields(self):
+        return
+        yield
+
+    def value(self, wid: str):
+        v = self.query_one(f"#{wid}", Select).value
+        return None if v is Select.BLANK else v
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
+        if event.button.id == "form-ok" and self.apply() is False:
+            return
+        self.dismiss()
+        if event.button.id == "form-ok":
+            self._on_done()
+
+    def apply(self):
+        return None
+
+
+class AddRecipeModal(_FormModal):
+    TITLE_TEXT = "Add on-foot recipe"
+
+    def __init__(self, plugin, on_done, **kw) -> None:
+        super().__init__(on_done, **kw)
+        self._plugin = plugin
+
+    def fields(self):
+        p = self._plugin
+        yield Select([(Text("New plan"), "")] + [
+            (Text(f"{x.get('name', '')} · {p.scope_label(x.get('scope', 'all'))}"), pid)
+            for pid, x in p.plans()], id="ar-plan", value="", allow_blank=False)
+        yield Input("My plan", id="ar-name", placeholder="Name of a new plan")
+        yield Select([(Text(label), scope) for scope, label in p.candidates(None)],
+                     id="ar-scope", value="all", allow_blank=False)
+        yield Select([(Text(label), r) for r, label in p.recipe_choices()], id="ar-recipe",
+                     prompt="Recipe")
+        yield Input("1", id="ar-count", placeholder="Rolls", type="integer")
+
+    def apply(self):
+        recipe = self.value("ar-recipe")
+        if not recipe:
+            return False
+        try:
+            n = max(1, int(self.query_one("#ar-count", Input).value or 1))
+        except ValueError:
+            n = 1
+        self._plugin.add_recipe(self.value("ar-plan") or None, recipe, n,
+                                self.query_one("#ar-name", Input).value.strip(),
+                                self.value("ar-scope") or "all")
+
+
+class CraftModal(_FormModal):
+    TITLE_TEXT = "Plan broker unlock or synthesis"
+
+    def __init__(self, plugin, choices, on_done, **kw) -> None:
+        super().__init__(on_done, **kw)
+        self._plugin = plugin
+        self._choices = choices
+
+    def fields(self):
+        yield Select([(Text(label), f"{kind}|{key}") for kind, key, label in self._choices],
+                     id="cr-what", prompt="What")
+        yield Select([(Text(g), g) for g in ("Basic", "Standard", "Premium")], id="cr-grade",
+                     value="Basic", allow_blank=False)
+        yield Input("1", id="cr-count", placeholder="How many", type="integer")
+
+    def apply(self):
+        what = self.value("cr-what")
+        if not what:
+            return False
+        kind, _, key = what.partition("|")
+        grade = ""
+        if kind == "synthesis":
+            have = self._plugin.grades(key)
+            grade = self.value("cr-grade") if self.value("cr-grade") in have else have[0]
+        try:
+            n = max(1, int(self.query_one("#cr-count", Input).value or 1))
+        except ValueError:
+            n = 1
+        self._plugin.add(kind, key, grade, n)
+
+
+class BlueprintModal(_FormModal):
+    TITLE_TEXT = "Blueprint"
+
+    def __init__(self, core, key: str, on_done, **kw) -> None:
+        from core.windows import engineering as EW
+        super().__init__(on_done, **kw)
+        self._core, self._key, self._ew = core, key, EW
+
+    def fields(self):
+        yield Select([(Text(label), slot)
+                      for slot, label in self._ew.blueprint_slots(self._core, self._key)],
+                     id="bp-slot", prompt="Slot")
+        yield Select([], id="bp-bp", prompt="Blueprint")
+        yield Select([], id="bp-grade", prompt="Grade")
+        yield Select([], id="bp-eff", prompt="Experimental (none)")
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        event.stop()
+        if event.select.id == "bp-slot":
+            bps, effs, _now = self._ew.blueprint_options(self._core, self._key,
+                                                         self.value("bp-slot") or "")
+            self._top = {k: top for k, _n, top in bps}
+            self.query_one("#bp-bp", Select).set_options([(Text(n), k) for k, n, _t in bps])
+            self.query_one("#bp-eff", Select).set_options([(Text(n), k) for k, n in effs])
+        elif event.select.id == "bp-bp":
+            top = getattr(self, "_top", {}).get(self.value("bp-bp"), 0)
+            self.query_one("#bp-grade", Select).set_options(
+                [(Text(f"G{g}"), g) for g in range(top, 0, -1)])
+
+    def apply(self):
+        slot, bp = self.value("bp-slot"), self.value("bp-bp")
+        if not slot or not bp:
+            return False
+        self._ew.set_blueprint(self._core, self._key, slot, bp,
+                               int(self.value("bp-grade") or 1), self.value("bp-eff") or "")

@@ -1,7 +1,8 @@
 """core/mat_need.py — every material held beside what the plans require of it.
 
 Required is the sum of every ship build planned (owned ships' targets and
-planned hulls), every on-foot plan and the engineers not yet unlocked. Short
+planned hulls), every technology broker unlock and synthesis planned, every
+on-foot plan and the engineers not yet unlocked. Short
 is what Required lacks; Surplus is what is held beyond it, exactly.
 
 A requirement that takes any mix of several items (sell 15 of three kinds of
@@ -96,13 +97,16 @@ def unlock_demand(state) -> Demand:
     return d
 
 
-def foot_demands(core) -> list[Demand]:
-    plugin = _plugin(core, "onfoot")
-    fn = getattr(plugin, "demands", None)
+def plugin_demands(core, name: str) -> list[Demand]:
+    fn = getattr(_plugin(core, name), "demands", None)
     try:
         return list(fn()) if fn else []
     except Exception:
         return []
+
+
+def foot_demands(core) -> list[Demand]:
+    return plugin_demands(core, "onfoot")
 
 
 def demands(core) -> list[Demand]:
@@ -111,7 +115,7 @@ def demands(core) -> list[Demand]:
     u = unlock_demand(core.state)
     if u.ship or u.foot or u.groups:
         out.append(u)
-    return out + foot_demands(core)
+    return out + plugin_demands(core, "crafting") + foot_demands(core)
 
 
 def held(core, db) -> dict[tuple[str, str], Row]:
