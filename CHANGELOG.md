@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261128
+Last updated: 20261204
 
 ---
 
-## Unreleased
+## Released in 20261204
 
 ### Added: updating in place
 
