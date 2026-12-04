@@ -291,7 +291,55 @@ def identity_tabs(core) -> list[Tab]:
     return [info(core), ranks(core), wallet(core)]
 
 
+def armory(core) -> Tab:
+    """Suits and weapons with their class and mods, and the loadouts that
+    carry them."""
+    from core import armory as A
+    plug = (getattr(core, "_plugins", None) or {}).get("onfoot")
+    if plug is None:
+        return Tab("armory", "Armory", [R.text("On-foot engineering is off.", "dim")])
+    with plug._lock:
+        items = dict(plug.gear.items)
+        loadouts = dict(plug.gear.loadouts)
+        ready = plug._ready
+    if not items:
+        return Tab("armory", "Armory",
+                   [R.text("Reading the journals…" if not ready else "No suits or weapons.",
+                           "dim")])
+    used: dict[str, list[str]] = {}
+    for lo in loadouts.values():
+        for key in [f"suit:{lo.get('suit')}", *lo.get("slots", {}).values()]:
+            used.setdefault(key, []).append(lo.get("name") or "—")
+    rows: list = []
+    for kind, title in (("suit", "Suits"), ("weapon", "Weapons")):
+        mine = sorted(((k, v) for k, v in items.items() if v["kind"] == kind),
+                      key=lambda kv: (A.item_name(kv[1]), -kv[1]["cls"]))
+        if not mine:
+            continue
+        rows.append(R.hdr(f"{title} · {len(mine)}"))
+        rows.append(R.table(title[:-1], (("Class", 5),)))
+        for key, it in mine:
+            rows.append(R.cells(A.item_name(it), [f"G{it['cls']}"],
+                                "val health-good" if it["cls"] >= 5 else "val"))
+            name = A.item_name(it)
+            if it["mods"]:
+                rows.append(R.note(", ".join(sorted(A.mod_name(m) for m in it["mods"])), name))
+            if used.get(key):
+                rows.append(R.note("In " + ", ".join(sorted(set(used[key]))), name, "dim"))
+    if loadouts:
+        rows.append(R.hdr(f"Loadouts · {len(loadouts)}"))
+        for lo in sorted(loadouts.values(), key=lambda lo: lo.get("name", "")):
+            suit = items.get(f"suit:{lo.get('suit')}")
+            rows.append(R.kv(lo.get("name") or "—",
+                             f"{A.item_name(suit)} G{suit['cls']}" if suit else "—"))
+            for slot, key in sorted(lo.get("slots", {}).items()):
+                it = items.get(key)
+                if it:
+                    rows.append(R.note(f"{A.item_name(it)} G{it['cls']}", lo.get("name") or "—"))
+    return Tab("armory", "Armory", rows)
+
+
 def fleet_tabs(core) -> list[Tab]:
     from core.windows.career import carrier_log
-    return [t for t in (ships(core), modules(core), carrier(core), squadron_carrier(core),
-                        carrier_log(core)) if t]
+    return [t for t in (ships(core), modules(core), armory(core), carrier(core),
+                        squadron_carrier(core), carrier_log(core)) if t]

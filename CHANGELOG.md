@@ -4,6 +4,55 @@ Last updated: 20261128
 
 ---
 
+## Unreleased
+
+### Added: on-foot engineering plans
+
+The Engineering window gains an On foot tab, the counterpart of Fitting for
+suits and weapons. Import… takes an EDOMH on-foot wishlist or loadout link
+(short or long), or EDOMH's text export of a wishlist. A wishlist is one
+plan; a loadout is a plan for each suit or weapon in it, filed against the
+one you own of that model, or overall when you own several or none, and you
+choose which in the import dialog. Each plan lists the rolls still to do of
+each recipe, who does them (Pioneer Supplies for class upgrades), and what of
+their materials is short.
+
+Class upgrades and mods are counted off as the journal shows them: a suit
+or weapon that gains a class or a mod is one roll of that recipe, taken off
+the plan filed against it first, then off an overall plan. Work the journals
+cannot show, such as rolls done before the import, is marked by pressing the
+recipe; Undo takes the last one back. EDAM can import, mark and undo too.
+
+### Added: Unlocks, the engineers still to unlock
+
+A built-in plan, Remaining Unlocks, on its own tab in the Engineering
+window: every ship and on-foot engineer not yet unlocked, by the progress
+the game sends at login, with each requirement still open: the referral, the
+invitation and the hand-in, and how much of a material, good or commodity you
+hold against it.
+
+### Added: the Armory
+
+The Fleet window has an Armory tab after Modules: every suit and weapon you
+own with its class and mods, the loadouts each is in, and each loadout's
+suit and weapons, kept from the journals.
+
+### Changed: Materials says what you need and what you can spare
+
+Each kind of material is a table of Have, Required, Short and Surplus.
+Required counts the work left in every ship build planned, every on-foot
+plan, and the materials, goods and data that unlocking the remaining
+engineers takes, whether or not you have planned work with them. Surplus is
+what you hold beyond that, exactly, with no margin kept back: what to trade or
+sell is your call.
+
+### Changed: Fleet is Assets on the rail
+
+The section holds the fleet, the armory and engineering, so the rail calls
+it Assets. Its windows keep their names; Ctrl+7 still reaches it.
+
+---
+
 ## Released in 20261202
 
 ### Fixed: "$Tacticalsuit Class1 Name;" in the session summary

@@ -1,4 +1,5 @@
-"""gui/blocks/engineering.py — Engineering window (Qt): Fitting and Materials.
+"""gui/blocks/engineering.py — Engineering window (Qt): Fitting, On foot,
+Unlocks and Materials.
 
 Fitting draws core/windows/engineering.py's view: the ship list, the slots
 fitted and planned side by side, the work left and the materials it takes.
@@ -102,6 +103,34 @@ class EngineeringBlock(GuiBlock):
         fl.addLayout(lower, 2)
         self._tabs.addTab(fit, "Fitting")
 
+        # ── On foot ──────────────────────────────────────────────────────────
+        foot = QWidget()
+        fv = QVBoxLayout(foot)
+        fv.setContentsMargins(0, 4, 0, 0)
+        fv.setSpacing(4)
+        fbar = QHBoxLayout()
+        fbar.setContentsMargins(6, 0, 6, 0)
+        fbar.setSpacing(6)
+        for w in (self._button("Import…", self._on_foot_import,
+                               "Add the plans in an EDOMH on-foot wishlist or loadout"),
+                  self._button("Remove plan…", self._on_foot_remove, "Forget an on-foot plan"),
+                  self._button("Undo", self._on_foot_undo,
+                               "Take back the last roll marked done by hand")):
+            fbar.addWidget(w, 0)
+        fbar.addStretch(1)
+        fv.addLayout(fbar)
+        self._foot_status = QLabel("Press a recipe to mark one roll done.")
+        self._foot_status.setProperty("role", "dim")
+        self._foot_status.setContentsMargins(6, 0, 6, 0)
+        fv.addWidget(self._foot_status)
+        self._foot = RowScroll()
+        fv.addWidget(self._foot, 1)
+        self._tabs.addTab(foot, "On foot")
+
+        # ── Unlocks ──────────────────────────────────────────────────────────
+        self._unlocks = RowScroll()
+        self._tabs.addTab(self._unlocks, "Unlocks")
+
         # ── Materials ────────────────────────────────────────────────────────
         self._mat_tabs = QTabWidget()
         self._mat_tabs.setDocumentMode(True)
@@ -129,6 +158,8 @@ class EngineeringBlock(GuiBlock):
     # ── Refresh ───────────────────────────────────────────────────────────────
 
     def refresh_data(self) -> None:
+        self._foot.set_rows(self.render_rows(EW.onfoot_tab(self.core).rows))
+        self._unlocks.set_rows(self.render_rows(EW.unlocks_tab(self.core).rows))
         for page in EW.materials(self.core).pages:
             scroll = self._scrolls.get(page.id)
             if scroll is not None:
@@ -334,6 +365,49 @@ class EngineeringBlock(GuiBlock):
         if ok == QMessageBox.Yes:
             eng.delete_plan(self._key)
             self._refresh_fitting()
+
+    # ── On foot ───────────────────────────────────────────────────────────────
+
+    def _foot_plugin(self):
+        return self.core._plugins.get("onfoot")
+
+    def row_action(self, action: str) -> None:
+        plug = self._foot_plugin()
+        if plug is None or not action.startswith(EW.ROLL_ACTION):
+            return
+        pid, _, recipe = action[len(EW.ROLL_ACTION):].partition(":")
+        if plug.mark(pid, recipe):
+            from core.armory import recipe_label
+            self._foot_status.setText(f"One roll of {recipe_label(recipe)} marked done.")
+        self.refresh_data()
+
+    def _on_foot_import(self) -> None:
+        from gui.eng_dialogs import OnFootImportDialog
+        plug = self._foot_plugin()
+        if plug is not None:
+            OnFootImportDialog(self.window(), plug, theme=self.theme).exec()
+            self.refresh_data()
+
+    def _on_foot_remove(self) -> None:
+        from gui.eng_dialogs import PickDialog
+        plug = self._foot_plugin()
+        plans = plug.plans() if plug is not None else []
+        if not plans:
+            return
+        dlg = PickDialog(self.window(), "Remove plan", "Which on-foot plan?",
+                         [(pid, f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}")
+                          for pid, p in plans], theme=self.theme)
+        if dlg.exec() and dlg.key:
+            plug.remove(dlg.key)
+            self.refresh_data()
+
+    def _on_foot_undo(self) -> None:
+        plug = self._foot_plugin()
+        if plug is not None:
+            what = plug.undo()
+            self._foot_status.setText(f"Took back one roll of {what}." if what
+                                      else "Nothing to take back.")
+            self.refresh_data()
 
     def _on_shop(self) -> None:
         from gui.eng_dialogs import ShoppingDialog

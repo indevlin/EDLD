@@ -174,7 +174,7 @@ class Section:
     #: Wire groups whose panels belong here on EDAM.
     groups: tuple[str, ...] = ()
     #: Panel-id prefixes that belong here whatever their group — how the
-    #: Commander group's fleet panels reach the Fleet section.
+    #: Commander group's fleet panels reach the Assets section.
     panels: tuple[str, ...] = ()
     #: Column widths, relative, left to right.
     columns: tuple[int, ...] = (1,)
@@ -183,7 +183,7 @@ class Section:
     when: str = ""
 
 
-#: The Commander window's tabs EDCARS moves to the Fleet section.
+#: The Commander window's tabs EDCARS moves to the Assets section.
 FLEET_TABS = ("Ships", "Modules", "Carrier", "S. Carrier", "Carrier Log")
 
 #: Squad Goals: only for a commander signed in to Frontier and in a squadron.
@@ -242,14 +242,14 @@ SECTIONS: tuple[Section, ...] = (
         groups=("navigation",),
     ),
     Section(
-        "fleet", "Fleet",
+        "fleet", "Assets",
         parts=(Part("commander", "fleet", column=0, title="Fleet", groups=("fleet",),
-                    panels=("commander.ships", "commander.stored-modules",
+                    panels=("commander.ships", "commander.stored-modules", "commander.armory",
                             "commander.carrier", "commander.squadron-carrier",
                             "commander.carrier-log")),
                Part("engineering", column=1, title="Engineering", groups=("engineering",))),
         groups=("fleet", "engineering"),
-        panels=("commander.ships", "commander.stored-modules",
+        panels=("commander.ships", "commander.stored-modules", "commander.armory",
                 "commander.carrier", "commander.squadron-carrier", "commander.carrier-log"),
         columns=(40, 60),
     ),

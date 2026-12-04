@@ -6,6 +6,7 @@
     colonisation.colonisation  clear:<market id> (row: Stop tracking)
     surface.surface    the surface survey's own (surface_actions, surface_action)
     role.view          what the Role slot shows, and the ship's role (components/roles.py)
+    engineering.onfoot Import (an EDOMH link) · Undo · roll:<plan>:<recipe> (row: a recipe)
 
 Set Target and Set Home take a search: the first press sends the text and
 gets back what matched, the second sends the one chosen.
@@ -42,6 +43,15 @@ def actions(core, panel_id: str) -> list[dict]:
         return list(fn()) if fn is not None else []
     if panel_id == "role.view" and plugins.get("roles") is not None:
         return list(plugins["roles"].role_actions())
+    if panel_id == "engineering.onfoot" and plugins.get("onfoot") is not None:
+        from core.windows.engineering import ROLL_ACTION
+        plug = plugins["onfoot"]
+        out = [{"id": "import", "label": "Import", "input": "EDOMH on-foot link…"},
+               {"id": "undo", "label": "Undo"}]
+        for pid, p in plug.plans():
+            out += [{"id": f"{ROLL_ACTION}{pid}:{r}", "label": "Mark one roll done", "row": True}
+                    for r in p.get("recipes") or {} if plug.left(p, r) > 0]
+        return out
     if panel_id == "colonisation.colonisation" and plugins.get("colonisation") is not None:
         return [{"id": f"clear:{site.get('market_id')}",
                  "label": f"Clear {site.get('station') or site.get('system') or 'site'}",
@@ -79,6 +89,8 @@ def run(core, panel_id: str, action_id: str, *, device: str = "",
     if panel_id == "role.view":
         msg = plugins["roles"].role_action(action_id)
         return {"ok": not str(msg).startswith("no "), "message": msg}
+    if panel_id == "engineering.onfoot":
+        return _onfoot(plugins["onfoot"], action_id, text)
     if panel_id == "colonisation.colonisation" and action_id.startswith("clear:"):
         ok = plugins["colonisation"].clear_site(int(action_id.split(":", 1)[1]))
         return {"ok": ok, "message": "Site cleared." if ok else "Not tracked."}
@@ -122,6 +134,24 @@ def run(core, panel_id: str, action_id: str, *, device: str = "",
     plugins["commander"].set_home_location(r.get("name", ""), r.get("system", ""),
                                            r.get("star_pos"))
     return {"ok": True, "message": f"Home: {r.get('name', '')}"}
+
+
+def _onfoot(plug, action_id: str, text: str | None) -> dict:
+    from core.armory import recipe_label
+    from core.windows.engineering import ROLL_ACTION
+    if action_id == "undo":
+        what = plug.undo()
+        return {"ok": bool(what), "message": f"Took back one roll of {what}." if what
+                else "Nothing to take back."}
+    if action_id == "import":
+        if not (text or "").strip():
+            return {"ok": False, "message": "Paste an EDOMH link."}
+        ids, msg = plug.import_text(text)
+        return {"ok": bool(ids), "message": msg}
+    pid, _, recipe = action_id[len(ROLL_ACTION):].partition(":")
+    ok = plug.mark(pid, recipe)
+    return {"ok": ok, "message": f"One roll of {recipe_label(recipe)} marked done." if ok
+            else "Nothing left to mark."}
 
 
 def _choice_label(action_id: str, r: dict) -> str:

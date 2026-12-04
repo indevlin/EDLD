@@ -3,6 +3,9 @@
     TargetModal    paste a link or SLEF; the build is read on a worker thread
     NewPlanModal   the hull a planned build is for
     ShoppingModal  trades that cover what is short, and where to make them
+    OnFootImportModal  paste an EDOMH on-foot link; each plan it holds is
+                   filed overall or against an owned suit or weapon
+    PickModal      one of a list
 
 The terminal counterparts of gui/eng_dialogs.py.
 """
@@ -18,7 +21,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, Select, TextArea
 
-from core.windows.engineering import IMPORT_HINT
+from core.windows.engineering import FOOT_HINT, IMPORT_HINT
 
 
 class TargetModal(ModalScreen):
@@ -177,3 +180,115 @@ class ShoppingModal(ModalScreen):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()
         self.dismiss()
+
+
+class OnFootImportModal(ModalScreen):
+    """Read an EDOMH paste on a worker thread, then file each plan in it;
+    ``on_done()`` once imported."""
+
+    BINDINGS = [Binding("escape", "dismiss", "Cancel")]
+
+    def __init__(self, plugin, on_done: Callable[[], None], **kw) -> None:
+        super().__init__(**kw)
+        self._plugin = plugin
+        self._on_done = on_done
+        self._drafts: list[dict] = []
+        self._link = ""
+        self._busy = False
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="eng-modal-outer"):
+            yield Label(" Import on-foot plan ", classes="block-title")
+            yield Label(FOOT_HINT, classes="dim eng-modal-hint")
+            yield TextArea("", id="foot-import-text")
+            yield VerticalScroll(id="foot-import-scopes")
+            yield Label("", id="foot-import-status", classes="dim")
+            with Horizontal(classes="eng-modal-buttons"):
+                yield Button("Read", id="foot-import-ok", variant="primary")
+                yield Button("Close", id="foot-import-cancel")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
+        if event.button.id == "foot-import-cancel":
+            self.dismiss()
+            return
+        if self._busy:
+            return
+        if self._drafts:
+            for i, d in enumerate(self._drafts):
+                scope = self.query_one(f"#foot-scope-{i}", Select).value
+                self._plugin.add(d, scope if isinstance(scope, str) else "all", self._link)
+            self.dismiss()
+            self._on_done()
+            return
+        text = self.query_one("#foot-import-text", TextArea).text.strip()
+        if not text:
+            self._status("Nothing to import.")
+            return
+        self._busy = True
+        self._link = text.split()[0]
+        self._status("Reading…")
+        threading.Thread(target=self._work, args=(text,), daemon=True,
+                         name="onfoot-import").start()
+
+    def _work(self, text: str) -> None:
+        from core import onfoot_import
+        from core.builds import redirect_target
+        try:
+            drafts = onfoot_import.drafts(text, fetch=redirect_target)
+            self.app.call_from_thread(self._read, drafts, None)
+        except Exception as exc:
+            self.app.call_from_thread(self._read, None, str(exc) or type(exc).__name__)
+
+    def _read(self, drafts, error) -> None:
+        self._busy = False
+        if error:
+            self._status(Text(error))
+            return
+        self._drafts = drafts
+        box = self.query_one("#foot-import-scopes", VerticalScroll)
+        widgets = []
+        for i, d in enumerate(drafts):
+            widgets.append(Label(Text(f"{d['name']} — {d['summary']}")))
+            guess = self._plugin.guess_scope(d.get("item"))
+            widgets.append(Select([(Text(label), scope)
+                                   for scope, label in self._plugin.candidates(d.get("item"))],
+                                  id=f"foot-scope-{i}", value=guess, allow_blank=False))
+        box.mount(*widgets)
+        self.query_one("#foot-import-ok", Button).label = "Import"
+        self._status("File each plan overall, or against the suit or weapon it is for.")
+
+    def _status(self, text) -> None:
+        try:
+            self.query_one("#foot-import-status", Label).update(text)
+        except Exception:
+            pass
+
+
+class PickModal(ModalScreen):
+    """Choose one of ``choices`` ([(key, label)]); ``on_choice(key)``."""
+
+    BINDINGS = [Binding("escape", "dismiss", "Cancel")]
+
+    def __init__(self, title: str, prompt: str, choices, on_choice: Callable[[str], None],
+                 **kw) -> None:
+        super().__init__(**kw)
+        self._title, self._prompt, self._choices = title, prompt, list(choices)
+        self._on_choice = on_choice
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="eng-modal-outer", classes="eng-modal-small"):
+            yield Label(f" {self._title} ", classes="block-title")
+            yield Label(self._prompt, classes="dim")
+            yield Select([(Text(label), key) for key, label in self._choices], id="pick-choice",
+                         prompt="—")
+            with Horizontal(classes="eng-modal-buttons"):
+                yield Button("OK", id="pick-ok", variant="primary")
+                yield Button("Cancel", id="pick-cancel")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
+        value = self.query_one("#pick-choice", Select).value
+        self.dismiss()
+        if event.button.id == "pick-ok" and isinstance(value, str):
+            self._on_choice(value)

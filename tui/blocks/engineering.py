@@ -1,4 +1,5 @@
-"""tui/blocks/engineering.py — Engineering window (Textual): Fitting and Materials.
+"""tui/blocks/engineering.py — Engineering window (Textual): Fitting, On foot,
+Unlocks and Materials.
 
 Fitting draws core/windows/engineering.py's view in two equal halves: each
 slot and what is fitted on the left, the target on the right, and below them
@@ -47,6 +48,17 @@ class EngineeringBlock(TuiBlock):
                 with Horizontal(id="eng-lower"):
                     yield VerticalScroll(id="eng-work", classes="eng-half")
                     yield VerticalScroll(id="eng-needs", classes="eng-half")
+            with TabPane("On foot", id="eng-pane-onfoot"):
+                with Horizontal(id="eng-foot-actions"):
+                    yield Static(">> Import", id="eng-foot-import-btn", classes="footer-lbl")
+                    yield Static(">> Remove plan", id="eng-foot-remove-btn",
+                                 classes="footer-lbl")
+                    yield Static(">> Undo", id="eng-foot-undo-btn", classes="footer-lbl")
+                yield Label("Click a recipe to mark one roll done.", id="eng-foot-status",
+                            classes="dim")
+                yield VerticalScroll(id="eng-foot")
+            with TabPane("Unlocks", id="eng-pane-unlocks"):
+                yield VerticalScroll(id="eng-unlocks")
             with TabPane("Materials", id="eng-pane-materials"):
                 with TabbedContent(id="eng-mat-tabs"):
                     for key, label in EW.GRADES:
@@ -56,6 +68,8 @@ class EngineeringBlock(TuiBlock):
     # ── Refresh ───────────────────────────────────────────────────────────────
 
     def refresh_data(self) -> None:
+        self._fill("#eng-foot", EW.onfoot_tab(self.core).rows)
+        self._fill("#eng-unlocks", EW.unlocks_tab(self.core).rows)
         for page in EW.materials(self.core).pages:
             self._fill(f"#eng-mat-{page.id}", page.rows)
         self._refresh_fitting()
@@ -207,8 +221,49 @@ class EngineeringBlock(TuiBlock):
         title = f"Build for {v.label}" if v.planned else f"Target build for {v.label}"
         self.app.push_screen(TargetModal(title, read, got, current=v.target_url))
 
+    def _foot_status(self, text: str) -> None:
+        try:
+            self.query_one("#eng-foot-status", Label).update(text)
+        except Exception:
+            pass
+
+    def row_action(self, action: str) -> None:
+        plug = self.core._plugins.get("onfoot")
+        if plug is None or not action.startswith(EW.ROLL_ACTION):
+            return
+        pid, _, recipe = action[len(EW.ROLL_ACTION):].partition(":")
+        if plug.mark(pid, recipe):
+            from core.armory import recipe_label
+            self._foot_status(f"One roll of {recipe_label(recipe)} marked done.")
+        self.refresh_data()
+
+    def _foot_click(self, wid: str) -> None:
+        from tui.eng_modals import OnFootImportModal, PickModal
+        plug = self.core._plugins.get("onfoot")
+        if plug is None:
+            return
+        if wid == "eng-foot-import-btn":
+            self.app.push_screen(OnFootImportModal(plug, self.refresh_data))
+        elif wid == "eng-foot-remove-btn":
+            plans = plug.plans()
+            if plans:
+                self.app.push_screen(PickModal(
+                    "Remove plan", "Which on-foot plan?",
+                    [(pid, f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}")
+                     for pid, p in plans],
+                    lambda pid: (plug.remove(pid), self.refresh_data())))
+        elif wid == "eng-foot-undo-btn":
+            what = plug.undo()
+            self._foot_status(f"Took back one roll of {what}." if what
+                              else "Nothing to take back.")
+            self.refresh_data()
+
     def on_click(self, event) -> None:
         wid = str(getattr(event.widget, "id", ""))
+        if wid.startswith("eng-foot-") and wid.endswith("-btn"):
+            event.stop()
+            self._foot_click(wid)
+            return
         eng = self._plugin()
         if eng is None or not wid.startswith("eng-") or not wid.endswith("-btn"):
             return

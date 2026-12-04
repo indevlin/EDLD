@@ -486,8 +486,10 @@ SellModal { align: center middle; }
 
 /* ── Engineering window and its dialogs ────────────────────────────────────── */
 #eng-ship  { width: 100%; max-width: 70; }
-#eng-actions, #eng-plan-actions { height: 1; width: 100%; }
-#eng-actions .footer-lbl, #eng-plan-actions .footer-lbl { width: auto; margin-right: 2; }
+#eng-actions, #eng-plan-actions, #eng-foot-actions { height: 1; width: 100%; }
+#eng-actions .footer-lbl, #eng-plan-actions .footer-lbl,
+#eng-foot-actions .footer-lbl { width: auto; margin-right: 2; }
+#eng-foot-status { width: 100%; height: 1; }
 #eng-plan-bar { height: auto; width: 100%; layout: vertical; }
 #eng-apply { width: 100%; max-width: 70; }
 #eng-fit { height: 3fr; }
@@ -499,7 +501,9 @@ SellModal { align: center middle; }
 .eng-line { height: 1; width: 100%; padding: 0 0 0 1; }
 .eng-slot { color: $dim; }
 .eng-mod { width: 1fr; padding: 0 1; }
-TargetModal, NewPlanModal, ShoppingModal { align: center middle; }
+TargetModal, NewPlanModal, ShoppingModal, OnFootImportModal, PickModal {
+    align: center middle;
+}
 #eng-modal-outer {
     width: 76%;
     height: 76%;
@@ -509,7 +513,9 @@ TargetModal, NewPlanModal, ShoppingModal { align: center middle; }
 }
 #eng-modal-outer.eng-modal-small { height: auto; width: 60; }
 .eng-modal-hint { width: 100%; margin-bottom: 1; }
-#eng-import-text { height: 1fr; }
+#eng-import-text, #foot-import-text { height: 1fr; }
+#foot-import-scopes { height: auto; max-height: 12; }
+#foot-import-status { width: 100%; height: auto; max-height: 8; }
 #eng-import-status { width: 100%; height: auto; max-height: 8; }
 #eng-shop-rows { height: 1fr; }
 .eng-modal-buttons { height: 3; width: 100%; align: right middle; }

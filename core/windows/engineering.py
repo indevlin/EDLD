@@ -1,11 +1,17 @@
-"""core/windows/engineering.py — the Engineering window: Fitting and Materials.
+"""core/windows/engineering.py — the Engineering window: Fitting, On foot,
+Unlocks and Materials.
 
 Fitting   one ship at a time, owned or planned: what is fitted beside the build
           planned for it, the work still to do, and the materials that work
           takes against what is held. Planned builds are for hulls not yet
           owned, and can be moved onto an owned hull of the same type.
-Materials every material held, by kind: they travel with every ship, so they
-          are not the Ship window's.
+On foot   every on-foot plan imported from EDOMH, the rolls still to do and
+          what of their materials is short.
+Unlocks   every engineer not yet unlocked and what is left to do for each.
+Materials every material held or required, by kind, with what the plans
+          and remaining unlocks require of it, what is short and what is
+          surplus: they travel with every ship, so they are not the Ship
+          window's.
 """
 from __future__ import annotations
 
@@ -41,29 +47,152 @@ def _plugin(core, name: str):
 
 # ── Materials ────────────────────────────────────────────────────────────────
 
+#: The Materials table's columns: (title, width in characters).
+MAT_COLUMNS = (("Have", 5), ("Required", 8), ("Short", 5), ("Surplus", 7))
+
+
 def materials(core) -> Tab:
-    s = core.state
-    lk = getattr(s, "engineering_locker", {}) or {}
-    buckets = {
-        "raw":          getattr(s, "materials_raw", {}) or {},
-        "manufactured": getattr(s, "materials_manufactured", {}) or {},
-        "encoded":      getattr(s, "materials_encoded", {}) or {},
-        "components":   lk.get("components", {}) or {},
-        "items":        lk.get("items", {}) or {},
-        "consumables":  lk.get("consumables", {}) or {},
-        "data":         lk.get("data", {}) or {},
-    }
+    """Every material held or required, by kind: what is held, what the
+    builds, on-foot plans and remaining unlocks require (core/mat_need.py),
+    what is short and what is surplus."""
+    from core import mat_need
+    pages_rows = mat_need.table(core)
     pages = []
     for key, label in GRADES:
-        items = buckets[key]
+        items = pages_rows.get(key) or []
         if not items:
             rows = [R.text("— none —", "dim")]
         else:
-            rows = [R.kv(d.get("name_local", ""), str(d.get("count", 0)))
-                    for _k, d in sorted(items.items(),
-                                        key=lambda kv: kv[1].get("name_local", kv[0]).lower())]
+            rows = [R.table("Material", MAT_COLUMNS)]
+            for r in items:
+                cls = ("val health-crit" if r.short
+                       else "val health-good" if r.required else "val")
+                rows.append(R.cells(r.name, [str(r.have), str(r.required or "—"),
+                                             str(r.short or "—"), str(r.surplus or "—")], cls))
         pages.append(Tab(key, label, rows))
     return Tab("materials", "Materials", pages=pages)
+
+
+# ── On foot ──────────────────────────────────────────────────────────────────
+
+#: The On foot tab's columns.
+FOOT_COLUMNS = (("Left", 4), ("Rolls", 5))
+#: Row action: one roll of a recipe done by hand ("roll:<plan id>:<recipe>").
+ROLL_ACTION = "roll:"
+FOOT_HINT = ("Paste an EDOMH on-foot wishlist or loadout link (https://link.edomh.nl/… "
+             "or edomh://…), or EDOMH's text export of a wishlist.")
+
+
+def onfoot_tab(core) -> Tab:
+    """Every on-foot plan: the rolls of each recipe still to do, who does
+    them, and what of their materials is short. Pressing a recipe marks one
+    roll done; class steps and mods gained in game are counted off as they
+    happen."""
+    from core import armory, mat_need
+    from data.onfoot_recipes import RECIPES
+    plug = _plugin(core, "onfoot")
+    if plug is None:
+        return Tab("onfoot", "On foot", [R.text("On-foot engineering is off.", "dim")])
+    plans = plug.plans()
+    if not plans:
+        return Tab("onfoot", "On foot", [R.text("No on-foot plans. " + FOOT_HINT, "dim")])
+    held = mat_need.held(core, None)
+    rows: list = []
+    for pid, p in plans:
+        recipes = p.get("recipes") or {}
+        total = sum(int(n) for n in recipes.values())
+        left = sum(plug.left(p, r) for r in recipes)
+        head = f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}"
+        rows.append(R.hdr(head))
+        if recipes:
+            rows.append(R.kv("Rolls left", f"{left} of {total}",
+                             "val health-good" if not left else "val"))
+            rows.append(R.table("Recipe", FOOT_COLUMNS))
+            for r in sorted(recipes, key=lambda r: (plug.left(p, r) == 0, armory.recipe_label(r))):
+                n = plug.left(p, r)
+                rec = RECIPES.get(r) or {}
+                eng = ("Pioneer Supplies" if rec.get("cat") == "upgrade"
+                       else ", ".join(rec.get("engineers") or []) or "—")
+                label = armory.recipe_label(r)
+                rows.append(R.cells(label, [str(n or "—"), str(recipes[r])],
+                                    "val dim" if not n else "val",
+                                    f"{ROLL_ACTION}{pid}:{r}" if n else None))
+                rows.append(R.note(eng, "  "))
+        need: dict[str, int] = {}
+        for r in recipes:
+            for m, c in ((RECIPES.get(r) or {}).get("mats") or {}).items():
+                need[m] = need.get(m, 0) + c * plug.left(p, r)
+        for m, c in (p.get("materials") or {}).items():
+            need[m] = need.get(m, 0) + int(c)
+        short = []
+        for m, c in sorted(need.items()):
+            have = held.get(("foot", mat_need.norm(m)))
+            gap = c - (have.have if have else 0)
+            if gap > 0:
+                short.append(f"{gap}× {m}")
+        if need:
+            rows.append(R.kv("Materials", f"{len(short)} short" if short else "all held",
+                             "val health-crit" if short else "val health-good"))
+            rows += [R.note(x, "  ", "health-crit") for x in short]
+        if p.get("imported"):
+            rows.append(R.text(f"Imported {p['imported']} from EDOMH {p.get('source', '')}",
+                               "dim"))
+    return Tab("onfoot", "On foot", rows)
+
+
+# ── Unlocks ──────────────────────────────────────────────────────────────────
+
+def _need_have(core, need) -> int | None:
+    """How much of a countable requirement is held."""
+    from core import mat_need
+    s = core.state
+    if need.kind == "mat":
+        for attr in ("materials_raw", "materials_manufactured", "materials_encoded"):
+            d = (getattr(s, attr, None) or {}).get(need.items[0] if need.items else "")
+            if d:
+                return int(d.get("count", 0) or 0)
+        return 0
+    if need.kind == "onfoot":
+        held = mat_need.held(core, None)
+        return sum(held[("foot", mat_need.norm(n))].have for n in need.items
+                   if ("foot", mat_need.norm(n)) in held)
+    if need.kind == "commodity":
+        cargo = getattr(s, "cargo_items", None) or {}
+        want = {mat_need.norm(n).rstrip("s") for n in need.items}
+        return sum(int(d.get("count", 0) or 0) for k, d in cargo.items()
+                   if mat_need.norm(k).rstrip("s") in want
+                   or mat_need.norm((d or {}).get("name_local")).rstrip("s") in want)
+    return None
+
+
+def unlocks_tab(core) -> Tab:
+    """Remaining Unlocks: every engineer not yet unlocked, ship and on foot,
+    with the requirements still open and how much of each is held. Their
+    materials count as required on the Materials tab."""
+    from core import unlocks
+    left = unlocks.remaining(core.state)
+    if not unlocks.progress(core.state):
+        return Tab("unlocks", "Unlocks",
+                   [R.text("Waiting for the game's engineer progress (sent at login).", "dim")])
+    if not left:
+        return Tab("unlocks", "Unlocks", [R.text("Every engineer unlocked.", "health-good")])
+    rows: list = []
+    kind = None
+    for e in left:
+        if e.engineer.kind != kind:
+            kind = e.engineer.kind
+            rows.append(R.hdr("Ship engineers" if kind == "ship" else "On-foot engineers"))
+        rows.append(R.kv(e.engineer.name, e.progress or "Not discovered", "val dim"))
+        rows.append(R.note(f"{e.engineer.system} · {e.engineer.base}", "  "))
+        for n in e.needs:
+            have = _need_have(core, n) if n.count else None
+            text = n.text
+            if have is None:
+                rows.append(R.note("• " + text, "  ", "val"))
+            else:
+                cls = "health-good" if have >= n.count else "val"
+                rows.append(R.note(f"• {text} — {min(have, n.count)}/{n.count}", "  ", cls))
+    return Tab("unlocks", "Unlocks", rows)
 
 
 # ── Ships ────────────────────────────────────────────────────────────────────
@@ -531,4 +660,4 @@ def head_rows(v: FittingView) -> list:
 
 
 def tabs(core) -> list[Tab]:
-    return [fitting_tab(core), materials(core)]
+    return [fitting_tab(core), onfoot_tab(core), unlocks_tab(core), materials(core)]

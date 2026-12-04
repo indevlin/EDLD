@@ -1,0 +1,253 @@
+"""components/onfoot.py — on-foot engineering plans and the armory.
+
+Keeps the commander's suits, weapons and loadouts (core/armory.py) from every
+journal, and the on-foot plans imported from EDOMH (core/onfoot_import.py),
+stored as onfoot.plans.json:
+
+    {"plans":    {"<id>": plan},
+     "seen":     {item key: {"cls", "mods"}}}   # the gear when last counted
+
+    plan = {"name", "source", "link", "imported", "scope": "all" | item key,
+            "recipes": {recipe: count}, "materials": {name: count},
+            "done": {recipe: n}, "adjust": {recipe: n}}
+
+Work is counted from the gear: every class step and new mod an item gains is
+one roll of its recipe, taken off the plan filed against that item first,
+then off an overall plan. ``adjust`` holds what was marked by hand.
+"""
+from __future__ import annotations
+
+import threading
+import time
+
+from core.plugin_loader import BasePlugin
+from core import armory
+
+
+def step_free(it: dict) -> bool:
+    """An item that takes no engineering (the flight suit)."""
+    return it.get("kind") == "suit" and it.get("base") not in armory.SUIT_FAMILY
+
+
+class OnFootPlugin(BasePlugin):
+    PLUGIN_NAME        = "onfoot"
+    PLUGIN_DISPLAY     = "On-foot engineering"
+    PLUGIN_VERSION     = "1.0.0"
+    PLUGIN_DESCRIPTION = "Suits, weapons and loadouts, and on-foot engineering plans."
+
+    SUBSCRIBED_EVENTS = list(armory.EVENTS)
+
+    def on_load(self, core) -> None:
+        super().on_load(core)
+        self._lock = threading.Lock()
+        self.gear = armory.Gear()
+        self._ready = False
+        self._data = None
+        self._last: list[tuple[str, str]] = []     # rolls marked by hand, newest last
+        threading.Thread(target=self._bootstrap, daemon=True, name="onfoot").start()
+
+    # ── storage ───────────────────────────────────────────────────────────────
+
+    def _store(self) -> dict:
+        if self._data is None:
+            try:
+                data = self.storage.read_json("plans") or {}
+            except Exception:
+                data = {}
+            data.setdefault("plans", {})
+            self._data = data
+        return self._data
+
+    def _save(self) -> None:
+        try:
+            self.storage.write_json(self._store(), "plans")
+        except Exception as exc:
+            from core import debug
+            debug.log(f"  [onfoot] plans not saved: {type(exc).__name__}: {exc}", level="WARN")
+        self._refresh()
+
+    def _refresh(self) -> None:
+        gq = getattr(self.core, "gui_queue", None)
+        if gq:
+            gq.put(("plugin_refresh", "commander"))
+            gq.put(("plugin_refresh", "engineering"))
+
+    # ── the gear ──────────────────────────────────────────────────────────────
+
+    def _bootstrap(self) -> None:
+        try:
+            from core.journal_index import index_for
+            jdir = getattr(self.core, "journal_dir", None)
+            if jdir:
+                for _f, ev in index_for(jdir).events(armory.EVENTS):
+                    with self._lock:
+                        self.gear.apply(ev)
+        except Exception as exc:
+            from core import debug
+            debug.log(f"  [onfoot] gear not read: {type(exc).__name__}: {exc}", level="WARN")
+        with self._lock:
+            self._ready = True
+            self._count_work()
+        self._refresh()
+
+    def on_event(self, event: dict, state) -> None:
+        with self._lock:
+            if not self.gear.apply(event) or not self._ready:
+                return
+            if getattr(state, "in_preload", False):
+                return
+            self._count_work()
+        self._refresh()
+
+    def _count_work(self) -> None:
+        """Credit the work done since the gear was last counted."""
+        data = self._store()
+        seen = data.get("seen")
+        if seen is not None:
+            for key, recipe in self.gear.work_since(seen):
+                self._credit(key, recipe)
+        data["seen"] = self.gear.snapshot()
+        self._save()
+
+    def _credit(self, key: str, recipe: str) -> None:
+        plans = self._store()["plans"]
+        order = sorted(plans.items(), key=lambda kv: (kv[1].get("scope") != key, kv[0]))
+        for _pid, p in order:
+            if p.get("scope") not in (key, "all"):
+                continue
+            if self.left(p, recipe) > 0:
+                p.setdefault("done", {})[recipe] = p["done"].get(recipe, 0) + 1
+                return
+
+    # ── plans ─────────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def left(plan: dict, recipe: str) -> int:
+        q = int((plan.get("recipes") or {}).get(recipe, 0))
+        return max(0, q - int((plan.get("done") or {}).get(recipe, 0))
+                   - int((plan.get("adjust") or {}).get(recipe, 0)))
+
+    def plans(self) -> list[tuple[str, dict]]:
+        with self._lock:
+            return sorted(self._store()["plans"].items(), key=lambda kv: int(kv[0]))
+
+    def plan(self, pid: str) -> dict | None:
+        return self._store()["plans"].get(str(pid))
+
+    def add(self, draft: dict, scope: str = "all", link: str = "") -> str:
+        with self._lock:
+            plans = self._store()["plans"]
+            pid = str(1 + max([int(k) for k in plans if str(k).isdigit()] or [0]))
+            plans[pid] = {"name": draft.get("name") or "EDOMH plan",
+                          "source": draft.get("source", ""),
+                          "link": link if link.startswith(("http", "edomh")) else "",
+                          "imported": time.strftime("%Y-%m-%d %H:%M"),
+                          "scope": scope or "all",
+                          "recipes": dict(draft.get("recipes") or {}),
+                          "materials": dict(draft.get("materials") or {}),
+                          "done": {}, "adjust": {}}
+            self._save()
+            return pid
+
+    def remove(self, pid: str) -> None:
+        with self._lock:
+            data = self._store()
+            if data["plans"].pop(str(pid), None) is not None:
+                self._last = [m for m in self._last if m[0] != str(pid)]
+                self._save()
+
+    def mark(self, pid: str, recipe: str) -> bool:
+        """One roll of ``recipe`` done by hand."""
+        with self._lock:
+            p = self.plan(pid)
+            if p is None or self.left(p, recipe) <= 0:
+                return False
+            adj = p.setdefault("adjust", {})
+            adj[recipe] = adj.get(recipe, 0) + 1
+            self._last.append((str(pid), recipe))
+            self._save()
+            return True
+
+    def undo(self) -> str:
+        """Take back the last roll marked by hand; what it was, or ""."""
+        with self._lock:
+            while self._last:
+                pid, recipe = self._last.pop()
+                p = self.plan(pid)
+                adj = (p or {}).get("adjust") or {}
+                if adj.get(recipe):
+                    adj[recipe] -= 1
+                    if not adj[recipe]:
+                        del adj[recipe]
+                    self._save()
+                    return armory.recipe_label(recipe)
+            return ""
+
+    def import_text(self, text: str, choose=None) -> tuple[list[str], str]:
+        """Import a paste: (ids added, message). ``choose(draft, guess)``
+        picks a loadout entry's scope; without it the one owned item of that
+        model, else overall."""
+        from core import onfoot_import
+        from core.builds import redirect_target
+        try:
+            drafts = onfoot_import.drafts(text, fetch=redirect_target)
+        except Exception as exc:
+            return [], str(exc)
+        link = (text or "").strip().split()[0] if (text or "").strip() else ""
+        ids = []
+        for d in drafts:
+            guess = self.guess_scope(d.get("item"))
+            scope = choose(d, guess) if choose else guess
+            if scope is None:
+                continue
+            ids.append(self.add(d, scope, link))
+        return ids, (f"Imported {len(ids)} plan{'s' if len(ids) != 1 else ''}."
+                     if ids else "Nothing imported.")
+
+    def candidates(self, item: dict | None) -> list[tuple[str, str]]:
+        """(scope, label) to file a plan under: overall, then each owned item,
+        those of the draft's model first."""
+        out = [("all", "All on-foot plans (overall)")]
+        base = (item or {}).get("base")
+        with self._lock:
+            items = sorted(self.gear.items.items(),
+                           key=lambda kv: (kv[1].get("base") != base, kv[1]["kind"],
+                                           armory.item_name(kv[1])))
+        for key, it in items:
+            if step_free(it):
+                continue
+            mods = ", ".join(armory.mod_name(m) for m in it["mods"]) or "no mods"
+            out.append((key, f"{armory.item_name(it)} G{it['cls']} — {mods}"))
+        return out
+
+    def guess_scope(self, item: dict | None) -> str:
+        """The owned item a loadout entry is for when only one matches."""
+        if not item:
+            return "all"
+        with self._lock:
+            match = [k for k, it in self.gear.items.items() if it.get("base") == item.get("base")]
+        return match[0] if len(match) == 1 else "all"
+
+    def scope_label(self, scope: str) -> str:
+        if scope == "all":
+            return "overall"
+        it = self.gear.items.get(scope)
+        return f"{armory.item_name(it)} G{it['cls']}" if it else "an item no longer owned"
+
+    def demands(self):
+        """core/mat_need.Demand per plan: what its rolls still to do take."""
+        from core.mat_need import Demand
+        from data.onfoot_recipes import RECIPES
+        out = []
+        for _pid, p in self.plans():
+            d = Demand(f"On foot: {p.get('name', '')}")
+            for r in p.get("recipes") or {}:
+                n = self.left(p, r)
+                for mat, c in ((RECIPES.get(r) or {}).get("mats") or {}).items():
+                    d.foot[mat] = d.foot.get(mat, 0) + c * n
+            for mat, c in (p.get("materials") or {}).items():
+                d.foot[mat] = d.foot.get(mat, 0) + int(c)
+            d.foot = {k: v for k, v in d.foot.items() if v}
+            if d.foot:
+                out.append(d)
+        return out

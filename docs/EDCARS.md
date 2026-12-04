@@ -153,7 +153,7 @@ community goals you have signed up for.
 
 ### Engineering
 
-Engineering sits beside the fleet in the Fleet section.
+Engineering sits beside the fleet in the Assets section.
 
 
 **Fitting** shows one ship at a time, chosen from the list at its top: every
@@ -185,10 +185,26 @@ EDSY links and EDOMH ships are read with the tables EDLD ships with,
 against them, and where the two differ the journal's recipe is used and the
 difference logged.
 
-**Materials** is the materials you hold, by kind: they travel with every
-ship rather than the one you are in.
+**On foot** is every on-foot plan imported from EDOMH (**Import…** takes a
+wishlist or loadout link, or EDOMH's text export of a wishlist). A loadout
+becomes a plan for each suit or weapon in it, filed against the one you own of
+that model or overall. Each plan lists the rolls still to do of each recipe,
+who does them and what of their materials is short. Class upgrades and mods
+are counted off as the journal shows them, the plan filed against that item
+first; press a recipe to mark a roll done by hand, and **Undo** takes the
+last one back.
 
-### Fleet and Session
+**Unlocks** is every engineer, ship and on foot, not yet unlocked, with the
+requirements still open and how much you hold against each.
+
+**Materials** is the materials you hold, by kind: they travel with every
+ship rather than the one you are in. Each kind is a table of **Have**,
+**Required** (the work left in your ship builds and on-foot plans, and what
+unlocking the remaining engineers takes), **Short** and **Surplus**: what you
+hold beyond what is required, exactly, for you to trade or sell as you
+judge.
+
+### Assets and Session
 
 **Carrier Log** is the carriers' lifetime figures — bank, travel and services
 rendered — from your journals, the fleet carrier and the squadron carrier side
@@ -220,7 +236,7 @@ bound to nothing EDLD can press — is grayed, and its tooltip says why. See
 <details>
 <summary>The other sections</summary>
 <p align="center">
-<img src="../images/edcars-fleet.png" alt="EDCARS, Fleet section" width="900"/><br><em>Fleet</em><br><br>
+<img src="../images/edcars-fleet.png" alt="EDCARS, Assets section" width="900"/><br><em>Assets</em><br><br>
 <img src="../images/edcars-objectives.png" alt="EDCARS, Objectives section" width="900"/><br><em>Objectives</em><br><br>
 <img src="../images/edcars-career.png" alt="EDCARS, Career section" width="900"/><br><em>Career, before it became Session</em>
 </p>

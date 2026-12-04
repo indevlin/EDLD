@@ -488,8 +488,8 @@ so a device offers the same choice without spelling a name itself.
                                "groups":["role","surface","mining","exploration","trade"],
                                "panels":[],"tabs":true,"header":"role.view","tools":false}],
                      "view":"mining","view_groups":["role","mining"]},
-                    {"id":"fleet","label":"Fleet","groups":["fleet","engineering"],
-                     "panels":["commander.ships","commander.stored-modules",
+                    {"id":"fleet","label":"Assets","groups":["fleet","engineering"],
+                     "panels":["commander.ships","commander.stored-modules","commander.armory",
                                "commander.carrier","commander.squadron-carrier",
                                "commander.carrier-log"]}],
         "strip":[{"id":"cmdr","label":"CMDR","value":"MERRICK CALBRUIN"},
@@ -573,10 +573,10 @@ the desktop's tab order.
 | `status` | `status`: hull, shields, fuel (not drawn by EDCARS) | — |
 | `vessel` | `ship`: the vessel's name and type; `cargo`, the hold priced as the Ship window prices it | Ship |
 | `ship` | `ship.stats`: jump range, fuel and how long it lasts, mass, hull, shields, pips and rebuy; `ship.modules`: each module's health, with its engineering under it | Ship |
-| `engineering` | `engineering.fitting`: the ship chosen on the desktop, each slot fitted and planned, the work left and its materials; `engineering.materials`, its seven inner tabs as `pages` | Engineering |
+| `engineering` | `engineering.fitting`: the ship chosen on the desktop, each slot fitted and planned, the work left and its materials; `engineering.onfoot`: the on-foot plans and the rolls left (actions: Import, Undo, and a recipe row marks a roll done); `engineering.unlocks`: the engineers still to unlock; `engineering.materials`, its seven inner tabs as `pages` | Engineering |
 | `alerts` | `alerts`: the Alerts pane | Alerts |
 | `commander` | `commander.info` (Crew / SLF, the NPC crew and fighter, under it), `.ranks`, `.wallet` | Commander |
-| `fleet` | `commander.ships`, `.stored-modules`, `.carrier`, `.squadron-carrier`, `.carrier-log` | Fleet |
+| `fleet` | `commander.ships`, `.stored-modules`, `.armory`, `.carrier`, `.squadron-carrier`, `.carrier-log` | Fleet (Assets) |
 | `exploration` | `exploration.system`: the current system, its bodies and their biology | Role: Exploration |
 | `navigation` | `navigation.route`: the followed route and the next legs | Navigation |
 | `missions`, `colonisation` | `missions.missions`, `colonisation.colonisation` | Objectives |
