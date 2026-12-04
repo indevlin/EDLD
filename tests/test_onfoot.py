@@ -234,9 +234,10 @@ def test_a_loadout_entry_is_filed_against_the_one_item_of_its_model():
     p = _plugin([BUY_GUN])
     assert p.guess_scope({"base": "wpn_m_assaultrifle_laser_fauto"}) == "weapon:21"
     p.gear.apply(dict(BUY_GUN, SuitModuleID=22))
-    assert p.guess_scope({"base": "wpn_m_assaultrifle_laser_fauto"}) == "all"
+    model = "model:wpn_m_assaultrifle_laser_fauto"
+    assert p.guess_scope({"base": "wpn_m_assaultrifle_laser_fauto"}) == model
     scopes = [s for s, _l in p.candidates({"base": "wpn_m_assaultrifle_laser_fauto"})]
-    assert scopes[0] == "all" and set(scopes[1:3]) == {"weapon:21", "weapon:22"}
+    assert scopes[:2] == ["all", model] and set(scopes[2:4]) == {"weapon:21", "weapon:22"}
 
 
 def test_demands_price_the_rolls_left():
@@ -344,3 +345,55 @@ def test_edam_can_import_and_mark_rolls():
     (pid, _plan), = p.plans()
     assert panel_actions.run(core, "engineering.onfoot", f"roll:{pid}:SCOPE")["ok"]
     assert panel_actions.run(core, "engineering.onfoot", "undo")["ok"]
+
+
+# ── one plan at a time, and plans for models ──────────────────────────────────
+
+def test_a_plan_for_a_model_not_owned_is_credited_once_one_is():
+    p = _plugin()
+    pid = p.new_plan("", "tacticalsuit", 3, 5, ["EXTRA_AMMO_CAPACITY"])
+    assert p.plan(pid)["scope"] == "model:tacticalsuit"
+    assert p.plan(pid)["recipes"] == {"DOMINATOR_SUIT_GRADE_3_4": 1,
+                                      "DOMINATOR_SUIT_GRADE_4_5": 1, "EXTRA_AMMO_CAPACITY": 1}
+    assert p.scope_label("model:tacticalsuit") == "any Dominator Suit (not owned)"
+    assert p.new_plan("", "tacticalsuit", 5, 5) == ""
+    p.on_event({"event": "BuySuit", "Name": "TacticalSuit_Class3", "SuitID": 31,
+                "SuitMods": []}, p.core.state)
+    p.on_event({"event": "UpgradeSuit", "Name": "tacticalsuit_class4", "SuitID": 31,
+                "Class": 4}, p.core.state)
+    assert p.left(p.plan(pid), "DOMINATOR_SUIT_GRADE_3_4") == 0
+    assert p.scope_label("model:tacticalsuit") == "any Dominator Suit"
+
+
+def test_mods_offered_fit_the_model():
+    p = _plugin()
+    gun = dict(p.mod_choices("wpn_m_assaultrifle_laser_fauto"))
+    assert "GREATER_RANGE_LASER" in gun and "GREATER_RANGE_KINETIC" not in gun
+    assert "EXTRA_AMMO_CAPACITY" in dict(p.mod_choices("tacticalsuit"))
+    assert "GREATER_RANGE_LASER" not in dict(p.mod_choices("tacticalsuit"))
+
+
+def test_the_tab_shows_one_plan_or_every_plans_materials():
+    p = _plugin([BUY_SUIT])
+    a = p.add({"name": "Mav", "recipes": {"MAVERICK_SUIT_GRADE_2_3": 1}}, "suit:11")
+    b = p.add({"name": "Scope", "recipes": {"SCOPE": 1}})
+    core = _core()
+    core._plugins["onfoot"] = p
+    assert [k for k, _l in EW.foot_choices(core)] == ["all", a, b]
+    assert p.selected() == b
+    tab = EW.onfoot_tab(core)
+    assert tab.rows[0][1].startswith("Scope")
+    named = {r[1] for r in tab.rows if r[0] == "cells"}
+    assert named >= set(RECIPES["SCOPE"]["mats"])
+    assert not named & (set(RECIPES["MAVERICK_SUIT_GRADE_2_3"]["mats"])
+                        - set(RECIPES["SCOPE"]["mats"]))
+    p.select("all")
+    rows = EW.onfoot_tab(core).rows
+    assert rows[0] == ("hdr", "All Plan Materials · 2 plans")
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    want = dict(RECIPES["SCOPE"]["mats"])
+    for m, c in RECIPES["MAVERICK_SUIT_GRADE_2_3"]["mats"].items():
+        want[m] = want.get(m, 0) + c
+    assert set(cells) == set(want)
+    some = next(iter(want))
+    assert cells[some][:3] == ["0", str(want[some]), str(want[some])]

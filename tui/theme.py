@@ -504,7 +504,7 @@ SellModal { align: center middle; }
 .eng-slot { color: $dim; }
 .eng-mod { width: 1fr; padding: 0 1; }
 TargetModal, NewPlanModal, ShoppingModal, OnFootImportModal, PickModal,
-AddRecipeModal, CraftModal, BlueprintModal, UpdateModal, ExportModal {
+AddRecipeModal, CraftModal, BlueprintModal, UpdateModal, ExportModal, NewFootPlanModal {
     align: center middle;
 }
 #eng-modal-outer {
@@ -519,6 +519,7 @@ AddRecipeModal, CraftModal, BlueprintModal, UpdateModal, ExportModal {
 #eng-import-text, #foot-import-text { height: 1fr; }
 #foot-import-scopes { height: auto; max-height: 12; }
 #update-notes { height: 1fr; }
+#nf-mods { height: 10; }
 #update-status { width: 100%; height: auto; }
 #foot-import-status { width: 100%; height: auto; max-height: 8; }
 #eng-import-status { width: 100%; height: auto; max-height: 8; }

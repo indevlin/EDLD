@@ -6,15 +6,18 @@ stored as onfoot.plans.json:
 
     {"plans":    {"<id>": plan},
      "seen":     {item key: {"cls", "mods"}},   # the gear when last counted
-     "prices":   {item: {"each", "when"}}}      # what a bartender last paid
+     "prices":   {item: {"each", "when"}},      # what a bartender last paid
+     "selected": "all" | "<id>"}                # what the On foot tab shows
 
-    plan = {"name", "source", "link", "imported", "scope": "all" | item key,
+    plan = {"name", "source", "link", "imported",
+            "scope": "all" | item key | "model:<model>",
             "recipes": {recipe: count}, "materials": {name: count},
             "done": {recipe: n}, "adjust": {recipe: n}}
 
 Work is counted from the gear: every class step and new mod an item gains is
 one roll of its recipe, taken off the plan filed against that item first,
-then off an overall plan. ``adjust`` holds what was marked by hand.
+then one filed against its model, then an overall plan. A plan for a model
+can be made for one not yet owned. ``adjust`` holds what was marked by hand.
 """
 from __future__ import annotations
 
@@ -25,9 +28,22 @@ from core.plugin_loader import BasePlugin
 from core import armory
 
 
+#: A plan for a model, owned or not: "model:<journal model name>".
+MODEL = "model:"
+
+
 def step_free(it: dict) -> bool:
     """An item that takes no engineering (the flight suit)."""
     return it.get("kind") == "suit" and it.get("base") not in armory.SUIT_FAMILY
+
+
+#: Every model a plan can be for: suits, then weapons.
+MODELS = tuple(armory.SUIT_FAMILY) + tuple(armory.WEAPON_NAMES)
+
+
+def model_name(base: str) -> str:
+    kind = "suit" if base in armory.SUIT_FAMILY else "weapon"
+    return armory.item_name({"kind": kind, "base": base})
 
 
 class OnFootPlugin(BasePlugin):
@@ -139,9 +155,11 @@ class OnFootPlugin(BasePlugin):
 
     def _credit(self, key: str, recipe: str) -> None:
         plans = self._store()["plans"]
-        order = sorted(plans.items(), key=lambda kv: (kv[1].get("scope") != key, kv[0]))
+        model = MODEL + str((self.gear.items.get(key) or {}).get("base", ""))
+        rank = {key: 0, model: 1, "all": 2}
+        order = sorted(plans.items(), key=lambda kv: (rank.get(kv[1].get("scope"), 3), kv[0]))
         for _pid, p in order:
-            if p.get("scope") not in (key, "all"):
+            if p.get("scope") not in rank:
                 continue
             if self.left(p, recipe) > 0:
                 p.setdefault("done", {})[recipe] = p["done"].get(recipe, 0) + 1
@@ -174,8 +192,68 @@ class OnFootPlugin(BasePlugin):
                           "recipes": dict(draft.get("recipes") or {}),
                           "materials": dict(draft.get("materials") or {}),
                           "done": {}, "adjust": {}}
+            self._store()["selected"] = pid
             self._save()
             return pid
+
+    def selected(self) -> str:
+        """The plan the On foot tab shows, or "all" for every plan's materials."""
+        sel = str(self._store().get("selected") or "all")
+        return sel if sel == "all" or sel in self._store()["plans"] else "all"
+
+    def select(self, pid: str) -> None:
+        if str(pid) != self.selected():
+            self._store()["selected"] = str(pid)
+            self._save()
+
+    @staticmethod
+    def mod_choices(base: str) -> list[tuple[str, str]]:
+        """(recipe, label) for every mod a model can take."""
+        from data.onfoot_recipes import RECIPES
+        suit = base in armory.SUIT_FAMILY
+        dmg = armory.weapon_family(base)[1] if not suit else ""
+        out = []
+        for r, v in RECIPES.items():
+            if v.get("cat") != ("suitmod" if suit else "weaponmod"):
+                continue
+            typed = r.rsplit("_", 1)[-1]
+            if typed in ("KINETIC", "LASER", "PLASMA") and typed != dmg:
+                continue
+            out.append((r, armory.recipe_label(r)))
+        return sorted(out, key=lambda x: x[1])
+
+    def new_plan(self, name: str, base: str, have: int, want: int, mods=()) -> str:
+        """A plan for a model, owned or not: class ``have`` to ``want``, and
+        ``mods``. Filed against the one owned item of that model, else the
+        model."""
+        kind = "suit" if base in armory.SUIT_FAMILY else "weapon"
+        recipes: dict[str, int] = {}
+        for c in range(max(1, int(have)) + 1, min(5, int(want)) + 1):
+            r = armory.step_recipe({"kind": kind, "base": base}, c)
+            if r:
+                recipes[r] = recipes.get(r, 0) + 1
+        for r in mods:
+            recipes[r] = recipes.get(r, 0) + 1
+        if not recipes:
+            return ""
+        scope = self.guess_scope({"base": base})
+        return self.add({"name": name or model_name(base), "source": "new",
+                         "recipes": recipes}, scope)
+
+    def needs(self, pid: str | None = None) -> dict[str, int]:
+        """{material: n} the rolls left take: one plan's, or every plan's."""
+        from data.onfoot_recipes import RECIPES
+        out: dict[str, int] = {}
+        for qid, p in self.plans():
+            if pid is not None and qid != str(pid):
+                continue
+            for r in p.get("recipes") or {}:
+                n = self.left(p, r)
+                for m, c in ((RECIPES.get(r) or {}).get("mats") or {}).items():
+                    out[m] = out.get(m, 0) + c * n
+            for m, c in (p.get("materials") or {}).items():
+                out[m] = out.get(m, 0) + int(c)
+        return {k: v for k, v in out.items() if v}
 
     def add_recipe(self, pid: str | None, recipe: str, count: int = 1,
                    name: str = "", scope: str = "all") -> str:
@@ -259,10 +337,13 @@ class OnFootPlugin(BasePlugin):
                      if ids else "Nothing imported.")
 
     def candidates(self, item: dict | None) -> list[tuple[str, str]]:
-        """(scope, label) to file a plan under: overall, then each owned item,
-        those of the draft's model first."""
+        """(scope, label) to file a plan under: overall, the draft's model
+        (owned or not), each owned item, those of the draft's model first,
+        then every other model."""
         out = [("all", "All on-foot plans (overall)")]
         base = (item or {}).get("base")
+        if base:
+            out.append((MODEL + base, f"Any {model_name(base)} (owned or not)"))
         with self._lock:
             items = sorted(self.gear.items.items(),
                            key=lambda kv: (kv[1].get("base") != base, kv[1]["kind"],
@@ -272,36 +353,34 @@ class OnFootPlugin(BasePlugin):
                 continue
             mods = ", ".join(armory.mod_name(m) for m in it["mods"]) or "no mods"
             out.append((key, f"{armory.item_name(it)} G{it['cls']} — {mods}"))
+        out += [(MODEL + b, f"Any {model_name(b)} (owned or not)") for b in MODELS if b != base]
         return out
 
     def guess_scope(self, item: dict | None) -> str:
-        """The owned item a loadout entry is for when only one matches."""
-        if not item:
+        """The owned item a loadout entry is for when only one matches, else
+        its model."""
+        if not item or not item.get("base"):
             return "all"
         with self._lock:
             match = [k for k, it in self.gear.items.items() if it.get("base") == item.get("base")]
-        return match[0] if len(match) == 1 else "all"
+        return match[0] if len(match) == 1 else MODEL + item["base"]
 
     def scope_label(self, scope: str) -> str:
         if scope == "all":
             return "overall"
+        if scope.startswith(MODEL):
+            base = scope[len(MODEL):]
+            owned = sum(1 for it in self.gear.items.values() if it.get("base") == base)
+            return f"any {model_name(base)}" + ("" if owned else " (not owned)")
         it = self.gear.items.get(scope)
         return f"{armory.item_name(it)} G{it['cls']}" if it else "an item no longer owned"
 
     def demands(self):
         """core/mat_need.Demand per plan: what its rolls still to do take."""
         from core.mat_need import Demand
-        from data.onfoot_recipes import RECIPES
         out = []
-        for _pid, p in self.plans():
-            d = Demand(f"On foot: {p.get('name', '')}")
-            for r in p.get("recipes") or {}:
-                n = self.left(p, r)
-                for mat, c in ((RECIPES.get(r) or {}).get("mats") or {}).items():
-                    d.foot[mat] = d.foot.get(mat, 0) + c * n
-            for mat, c in (p.get("materials") or {}).items():
-                d.foot[mat] = d.foot.get(mat, 0) + int(c)
-            d.foot = {k: v for k, v in d.foot.items() if v}
-            if d.foot:
-                out.append(d)
+        for pid, p in self.plans():
+            need = self.needs(pid)
+            if need:
+                out.append(Demand(f"On foot: {p.get('name', '')}", foot=need))
         return out

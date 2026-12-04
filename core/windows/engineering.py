@@ -5,8 +5,9 @@ Fitting   one ship at a time, owned or planned: what is fitted beside the build
           planned for it, the work still to do, and the materials that work
           takes against what is held. Planned builds are for hulls not yet
           owned, and can be moved onto an owned hull of the same type.
-On foot   every on-foot plan, imported from EDOMH or picked here, the rolls
-          still to do and what of their materials is short.
+On foot   one on-foot plan at a time (or every plan's materials, pinned
+          first): the rolls still to do and its materials, as Materials
+          shows them.
 Crafting  technology broker unlocks and syntheses planned.
 Unlocks   every engineer not yet unlocked and what is left to do for each.
 Materials every material held or required, by kind, with what the plans
@@ -94,60 +95,103 @@ FOOT_HINT = ("Paste an EDOMH on-foot wishlist or loadout link (https://link.edom
              "or edomh://…), or EDOMH's text export of a wishlist.")
 
 
+ALL_PLANS = "all"
+ALL_PLANS_LABEL = "All Plan Materials"
+#: The kinds of on-foot material, in the Materials tab's order.
+FOOT_KINDS = (("components", "Components"), ("items", "Goods"), ("data", "Data"))
+
+
+def foot_choices(core) -> list[tuple[str, str]]:
+    """(id, label) for the On foot picker: every plan's materials, pinned
+    first, then each plan."""
+    plug = _plugin(core, "onfoot")
+    if plug is None:
+        return []
+    return [(ALL_PLANS, ALL_PLANS_LABEL)] + [
+        (pid, f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}")
+        for pid, p in plug.plans()]
+
+
+def mat_rows(core, need: dict[str, int], plug=None) -> list:
+    """``need`` ({on-foot material: n}) as the Materials tab draws it, by
+    kind: Have, Required (here, ``need``), Short, and Surplus beyond
+    everything every plan and unlock requires; materials outside ``need``
+    are left out."""
+    from core import mat_need
+    from data.onfoot_recipes import KINDS
+    every = {r.key: r for rows in mat_need.table(core).values() for r in rows
+             if r.page in dict(FOOT_KINDS)}
+    by: dict[str, list] = {}
+    for name, n in need.items():
+        g = every.get(mat_need.norm(name))
+        have = g.have if g else 0
+        by.setdefault(mat_need.FOOT_PAGE.get(KINDS.get(name, ""), "items"), []).append(
+            (g.name if g else name, have, n, max(0, n - have), g.surplus if g else 0))
+    rows: list = []
+    for page, title in FOOT_KINDS:
+        items = sorted(by.get(page) or [])
+        if not items:
+            continue
+        rows.append(R.hdr(title))
+        rows.append(R.table("Material", MAT_COLUMNS + ((VALUE_COLUMN,) if plug else ())))
+        for name, have, req, short, surplus in items:
+            vals = [str(have), str(req or "—"), str(short or "—"), str(surplus or "—")]
+            if plug:
+                each = plug.price(name)
+                vals.append(f"{each:,}" if each else "—")
+            rows.append(R.cells(name, vals, "val health-crit" if short else "val health-good"))
+    if rows:
+        rows.append(R.note("Surplus: beyond what every plan and unlock requires."
+                           + (" Value: what a bartender last paid you for one." if plug else ""),
+                           "", "dim"))
+    return rows
+
+
 def onfoot_tab(core) -> Tab:
-    """Every on-foot plan: the rolls of each recipe still to do, who does
-    them, and what of their materials is short. Pressing a recipe marks one
-    roll done; class steps and mods gained in game are counted off as they
-    happen."""
-    from core import armory, mat_need
+    """The on-foot plan picked (foot_choices): the rolls of each recipe
+    still to do, who does them, and its materials as the Materials tab shows
+    them; or, pinned first, every plan's materials together. Pressing a
+    recipe marks one roll done; class steps and mods gained in game are
+    counted off as they happen."""
+    from core import armory
     from data.onfoot_recipes import RECIPES
     plug = _plugin(core, "onfoot")
     if plug is None:
         return Tab("onfoot", "On foot", [R.text("On-foot engineering is off.", "dim")])
-    plans = plug.plans()
+    plans = dict(plug.plans())
     if not plans:
-        return Tab("onfoot", "On foot", [R.text("No on-foot plans. " + FOOT_HINT, "dim")])
-    held = mat_need.held(core, None)
-    rows: list = []
-    for pid, p in plans:
-        recipes = p.get("recipes") or {}
-        total = sum(int(n) for n in recipes.values())
-        left = sum(plug.left(p, r) for r in recipes)
-        head = f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}"
-        rows.append(R.hdr(head))
-        if recipes:
-            rows.append(R.kv("Rolls left", f"{left} of {total}",
-                             "val health-good" if not left else "val"))
-            rows.append(R.table("Recipe", FOOT_COLUMNS))
-            for r in sorted(recipes, key=lambda r: (plug.left(p, r) == 0, armory.recipe_label(r))):
-                n = plug.left(p, r)
-                rec = RECIPES.get(r) or {}
-                eng = ("Pioneer Supplies" if rec.get("cat") == "upgrade"
-                       else ", ".join(rec.get("engineers") or []) or "—")
-                label = armory.recipe_label(r)
-                rows.append(R.cells(label, [str(n or "—"), str(recipes[r])],
-                                    "val dim" if not n else "val",
-                                    f"{ROLL_ACTION}{pid}:{r}" if n else None))
-                rows.append(R.note(eng, "  "))
-        need: dict[str, int] = {}
-        for r in recipes:
-            for m, c in ((RECIPES.get(r) or {}).get("mats") or {}).items():
-                need[m] = need.get(m, 0) + c * plug.left(p, r)
-        for m, c in (p.get("materials") or {}).items():
-            need[m] = need.get(m, 0) + int(c)
-        short = []
-        for m, c in sorted(need.items()):
-            have = held.get(("foot", mat_need.norm(m)))
-            gap = c - (have.have if have else 0)
-            if gap > 0:
-                short.append(f"{gap}× {m}")
-        if need:
-            rows.append(R.kv("Materials", f"{len(short)} short" if short else "all held",
-                             "val health-crit" if short else "val health-good"))
-            rows += [R.note(x, "  ", "health-crit") for x in short]
-        if p.get("imported"):
-            rows.append(R.text(f"Imported {p['imported']} from EDOMH {p.get('source', '')}",
-                               "dim"))
+        return Tab("onfoot", "On foot",
+                   [R.text("No on-foot plans. New plan… makes one; " + FOOT_HINT, "dim")])
+    sel = plug.selected()
+    if sel == ALL_PLANS:
+        rows: list = [R.hdr(f"{ALL_PLANS_LABEL} · {len(plans)} plan"
+                            + ("s" if len(plans) != 1 else ""))]
+        need = plug.needs()
+        rows += mat_rows(core, need, plug) or [R.text("Every plan is done.", "health-good")]
+        return Tab("onfoot", "On foot", rows)
+    p = plans[sel]
+    recipes = p.get("recipes") or {}
+    total = sum(int(n) for n in recipes.values())
+    left = sum(plug.left(p, r) for r in recipes)
+    rows = [R.hdr(f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}")]
+    if recipes:
+        rows.append(R.kv("Rolls left", f"{left} of {total}",
+                         "val health-good" if not left else "val"))
+        rows.append(R.table("Recipe", FOOT_COLUMNS))
+        for r in sorted(recipes, key=lambda r: (plug.left(p, r) == 0, armory.recipe_label(r))):
+            n = plug.left(p, r)
+            rec = RECIPES.get(r) or {}
+            eng = ("Pioneer Supplies" if rec.get("cat") == "upgrade"
+                   else ", ".join(rec.get("engineers") or []) or "—")
+            rows.append(R.cells(armory.recipe_label(r), [str(n or "—"), str(recipes[r])],
+                                "val dim" if not n else "val",
+                                f"{ROLL_ACTION}{sel}:{r}" if n else None))
+            rows.append(R.note(eng, "  "))
+    rows += mat_rows(core, plug.needs(sel), plug)
+    if p.get("imported"):
+        how = {"new": "made here", "picked": "picked here"}.get(
+            p.get("source", ""), f"from EDOMH {p.get('source', '')}")
+        rows.append(R.text(f"Added {p['imported']}, {how}", "dim"))
     return Tab("onfoot", "On foot", rows)
 
 

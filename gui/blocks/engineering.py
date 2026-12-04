@@ -118,11 +118,18 @@ class EngineeringBlock(GuiBlock):
         fbar = QHBoxLayout()
         fbar.setContentsMargins(6, 0, 6, 0)
         fbar.setSpacing(6)
+        self._foot_pick = QComboBox()
+        self._foot_pick.setMinimumWidth(240)
+        self._foot_pick.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        self._foot_pick.activated.connect(self._on_foot_pick)
+        fbar.addWidget(self._foot_pick, 0)
+        self._foot_delete = self._button("Delete plan", self._on_foot_remove,
+                                         "Forget this on-foot plan")
         for w in (self._button("Import…", self._on_foot_import,
                                "Add the plans in an EDOMH on-foot wishlist or loadout"),
                   self._button("Add recipe…", self._on_foot_add,
                                "Add rolls of a class upgrade or mod to a plan"),
-                  self._button("Remove plan…", self._on_foot_remove, "Forget an on-foot plan"),
+                  self._foot_delete,
                   self._button("Undo", self._on_foot_undo,
                                "Take back the last roll marked done by hand")):
             fbar.addWidget(w, 0)
@@ -191,6 +198,7 @@ class EngineeringBlock(GuiBlock):
     # ── Refresh ───────────────────────────────────────────────────────────────
 
     def refresh_data(self) -> None:
+        self._fill_foot_pick()
         self._foot.set_rows(self.render_rows(EW.onfoot_tab(self.core).rows))
         self._craft.set_rows(self.render_rows(EW.crafting_tab(self.core).rows))
         self._unlocks.set_rows(self.render_rows(EW.unlocks_tab(self.core).rows))
@@ -477,17 +485,47 @@ class EngineeringBlock(GuiBlock):
         BlueprintDialog(self.window(), self.core, self._key, theme=self.theme).exec()
         self._refresh_fitting()
 
-    def _on_foot_remove(self) -> None:
-        from gui.eng_dialogs import PickDialog
+    def _fill_foot_pick(self) -> None:
         plug = self._foot_plugin()
-        plans = plug.plans() if plug is not None else []
-        if not plans:
+        self._foot_pick.blockSignals(True)
+        try:
+            self._foot_pick.clear()
+            for pid, label in EW.foot_choices(self.core):
+                self._foot_pick.addItem(label, pid)
+            if plug is not None:
+                self._foot_pick.addItem("New plan…", EW.NEW_PLAN)
+                i = self._foot_pick.findData(plug.selected())
+                if i >= 0:
+                    self._foot_pick.setCurrentIndex(i)
+            one = plug is not None and plug.selected() != EW.ALL_PLANS
+            self._foot_delete.setVisible(one)
+            self._foot_status.setVisible(one)
+        finally:
+            self._foot_pick.blockSignals(False)
+
+    def _on_foot_pick(self, index: int) -> None:
+        plug = self._foot_plugin()
+        pid = self._foot_pick.itemData(index)
+        if plug is None or not pid:
             return
-        dlg = PickDialog(self.window(), "Remove plan", "Which on-foot plan?",
-                         [(pid, f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}")
-                          for pid, p in plans], theme=self.theme)
-        if dlg.exec() and dlg.key:
-            plug.remove(dlg.key)
+        if pid == EW.NEW_PLAN:
+            from gui.eng_dialogs import NewFootPlanDialog
+            dlg = NewFootPlanDialog(self.window(), plug, theme=self.theme)
+            if dlg.exec() and dlg.pid:
+                plug.select(dlg.pid)
+        else:
+            plug.select(pid)
+        self.refresh_data()
+
+    def _on_foot_remove(self) -> None:
+        plug = self._foot_plugin()
+        if plug is None or plug.selected() == EW.ALL_PLANS:
+            return
+        p = plug.plan(plug.selected()) or {}
+        if QMessageBox.question(self.window(), "Delete plan",
+                                f"Forget the on-foot plan {p.get('name', '')}?") \
+                == QMessageBox.Yes:
+            plug.remove(plug.selected())
             self.refresh_data()
 
     def _on_foot_undo(self) -> None:

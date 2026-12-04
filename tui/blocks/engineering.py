@@ -28,6 +28,7 @@ class EngineeringBlock(TuiBlock):
         self._key = ""
         self._shown: list = []
         self._apply_shown: list = []
+        self._foot_shown: list = []
 
     def compose(self) -> ComposeResult:
         yield Label("ENGINEERING", classes="block-title")
@@ -51,10 +52,11 @@ class EngineeringBlock(TuiBlock):
                     yield VerticalScroll(id="eng-work", classes="eng-half")
                     yield VerticalScroll(id="eng-needs", classes="eng-half")
             with TabPane("On foot", id="eng-pane-onfoot"):
+                yield Select([], id="eng-foot-pick", prompt="Plan", allow_blank=True)
                 with Horizontal(id="eng-foot-actions"):
                     yield Static(">> Import", id="eng-foot-import-btn", classes="footer-lbl")
                     yield Static(">> Add recipe", id="eng-foot-add-btn", classes="footer-lbl")
-                    yield Static(">> Remove plan", id="eng-foot-remove-btn",
+                    yield Static(">> Delete plan", id="eng-foot-remove-btn",
                                  classes="footer-lbl")
                     yield Static(">> Undo", id="eng-foot-undo-btn", classes="footer-lbl")
                 yield Label("Click a recipe to mark one roll done.", id="eng-foot-status",
@@ -79,6 +81,12 @@ class EngineeringBlock(TuiBlock):
     # ── Refresh ───────────────────────────────────────────────────────────────
 
     def refresh_data(self) -> None:
+        plug = self.core._plugins.get("onfoot")
+        if plug is not None:
+            self._sync_select("#eng-foot-pick",
+                              EW.foot_choices(self.core) + [(EW.NEW_PLAN, "New plan…")],
+                              plug.selected(), "_foot_shown")
+            self._show("#eng-foot-remove-btn", plug.selected() != EW.ALL_PLANS)
         self._fill("#eng-foot", EW.onfoot_tab(self.core).rows)
         self._fill("#eng-craft", EW.crafting_tab(self.core).rows)
         self._fill("#eng-unlocks", EW.unlocks_tab(self.core).rows)
@@ -193,6 +201,20 @@ class EngineeringBlock(TuiBlock):
         return self.core._plugins.get("engineering")
 
     def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "eng-foot-pick":
+            event.stop()
+            plug = self.core._plugins.get("onfoot")
+            pid = event.value
+            if plug is None or not isinstance(pid, str) or pid == plug.selected():
+                return
+            if pid == EW.NEW_PLAN:
+                from tui.eng_modals import NewFootPlanModal
+                self._foot_shown = []
+                self.app.push_screen(NewFootPlanModal(plug, self.refresh_data))
+                return
+            plug.select(pid)
+            self.refresh_data()
+            return
         if event.select.id != "eng-ship":
             return
         event.stop()
@@ -289,14 +311,12 @@ class EngineeringBlock(TuiBlock):
         elif wid == "eng-foot-add-btn":
             from tui.eng_modals import AddRecipeModal
             self.app.push_screen(AddRecipeModal(plug, self.refresh_data))
-        elif wid == "eng-foot-remove-btn":
-            plans = plug.plans()
-            if plans:
-                self.app.push_screen(PickModal(
-                    "Remove plan", "Which on-foot plan?",
-                    [(pid, f"{p.get('name', '')} · {plug.scope_label(p.get('scope', 'all'))}")
-                     for pid, p in plans],
-                    lambda pid: (plug.remove(pid), self.refresh_data())))
+        elif wid == "eng-foot-remove-btn" and plug.selected() != EW.ALL_PLANS:
+            pid = plug.selected()
+            name = (plug.plan(pid) or {}).get("name", "")
+            self.app.push_screen(PickModal(
+                "Delete plan", f"Forget the on-foot plan {name}?", [("yes", "Delete it")],
+                lambda _k: (plug.remove(pid), self.refresh_data())))
         elif wid == "eng-foot-undo-btn":
             what = plug.undo()
             self._foot_status(f"Took back one roll of {what}." if what

@@ -7,6 +7,7 @@
                     filed overall or against an owned suit or weapon
     PickDialog      one of a list
     AddRecipeDialog rolls of an on-foot recipe, onto a plan or a new one
+    NewFootPlanDialog  a plan for a suit or weapon model, owned or not
     CraftDialog     a technology broker unlock or a synthesis to plan
     BlueprintDialog the blueprint, grade and experimental a slot's target takes
     ExportDialog    a fitting or build, opened in EDSY or Coriolis or copied as SLEF
@@ -20,8 +21,8 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
-    QPushButton, QSpinBox, QVBoxLayout,
+    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout,
 )
 
 from gui.theme import stylesheet
@@ -494,3 +495,62 @@ class ExportDialog(QDialog):
         if build:
             QGuiApplication.clipboard().setText(slef(build))
             self._status.setText("SLEF copied: paste it into Inara's ship import.")
+
+
+class NewFootPlanDialog(QDialog):
+    """A plan for a suit or weapon model, owned or not: the class it is and
+    the class wanted, and the mods to add. ``pid`` once made."""
+
+    def __init__(self, parent, plugin, theme: str = "default") -> None:
+        from components.onfoot import MODELS, model_name
+        super().__init__(parent)
+        self._plugin = plugin
+        self.pid = ""
+        form = _form_dialog(self, "New on-foot plan", theme)
+        self._model = QComboBox()
+        for base in MODELS:
+            self._model.addItem(model_name(base), base)
+        self._name = QLineEdit()
+        self._name.setPlaceholderText("Named after the model")
+        self._have = QComboBox()
+        self._want = QComboBox()
+        for g in range(1, 6):
+            self._have.addItem(f"G{g}", g)
+            self._want.addItem(f"G{g}", g)
+        self._want.setCurrentIndex(4)
+        self._mods = QListWidget()
+        self._mods.setMinimumHeight(180)
+        self._note = QLabel("")
+        self._note.setProperty("role", "dim")
+        self._note.setWordWrap(True)
+        form.addRow("Model", self._model)
+        form.addRow("Name", self._name)
+        form.addRow("Class now", self._have)
+        form.addRow("Class wanted", self._want)
+        form.addRow("Mods to add", self._mods)
+        form.addRow("", self._note)
+        self._model.currentIndexChanged.connect(self._fill)
+        self._fill()
+
+    def _fill(self) -> None:
+        base = self._model.currentData()
+        self._mods.clear()
+        for r, label in self._plugin.mod_choices(base):
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, r)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Unchecked)
+            self._mods.addItem(item)
+        self._note.setText("Filed against " + self._plugin.scope_label(
+            self._plugin.guess_scope({"base": base})) + ".")
+
+    def _ok(self) -> None:
+        mods = [self._mods.item(i).data(Qt.UserRole) for i in range(self._mods.count())
+                if self._mods.item(i).checkState() == Qt.Checked]
+        self.pid = self._plugin.new_plan(self._name.text().strip(), self._model.currentData(),
+                                         self._have.currentData(), self._want.currentData(),
+                                         mods)
+        if not self.pid:
+            self._note.setText("Nothing to do: pick a higher class or a mod.")
+            return
+        self.accept()
