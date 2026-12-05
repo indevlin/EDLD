@@ -1,8 +1,18 @@
 # EDLD CHANGELOG
 
-Last updated: 20261204
+Last updated: 20261205
 
 ---
+
+## Released in 20261205
+
+### Added: ED Commanders Armory
+
+Options → ED Commanders has a new section, **Suits, weapons and loadouts**,
+off until you switch it on. It publishes your suits, weapons and suit loadouts,
+with their classes and mods, to the new Armory tab of your edcmdr.com page.
+From EDCMDR-core 20261205.
+
 
 ## Released in 20261204
 

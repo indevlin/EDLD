@@ -31,7 +31,7 @@ segno>=1.5
 #
 # ED Commanders (edcmdr.com): the shared EDCMDR publishing core, by release tag.
 # MIT.  Needs cryptography (above).  install.sh installs it from this line.
-edcmdr-core @ git+https://github.com/indevlin/EDCMDR-core@20261128
+edcmdr-core @ git+https://github.com/indevlin/EDCMDR-core@20261205
 #
 # ── UI frontends ─────────────────────────────────────────────────────────────
 #
