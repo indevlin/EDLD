@@ -17,7 +17,6 @@ the game borderless windowed.
 |---|---|
 | Linux / X11 | **Released.** Requires a running compositor — see below |
 | Windows | **Experimental.** Untested; `--overlay-probe` reports what a machine can do |
-| macOS | **Experimental.** Untested, and largely moot since Elite does not run natively there |
 | Linux / Wayland | Not supported. A Wayland client cannot request always-on-top or place itself absolutely |
 
 The compositor is a dependency on Linux, not a nicety: without one there is no

@@ -121,7 +121,7 @@ def tape_positions(heading: float, span_deg: float, width: int,
 class OverlayCapabilities:
     """What the renderer was actually able to do on this machine."""
     available:       bool = False
-    platform:        str  = ""     # qt platform plugin name: windows, xcb, wayland, cocoa
+    platform:        str  = ""     # qt platform plugin name: windows, xcb, wayland
     translucent:     bool = False
     click_through:   bool = False
     always_on_top:   bool = False

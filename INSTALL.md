@@ -1,8 +1,8 @@
 # EDLD Installation Guide
 
-EDLD is a Python daemon for real-time Elite Dangerous session monitoring, running on Linux, Windows and macOS. It offers three interfaces over the same data: EDCARS, the PySide6 desktop window drawn as a console (`--edcars`, the default); the same EDCARS layout in a terminal, with Textual (`--dasht` or `--tui`); and plain scrolling terminal output (`--term` or `--text`).
+EDLD is a Python daemon for real-time Elite Dangerous session monitoring, running on Linux and Windows. It offers three interfaces over the same data: EDCARS, the PySide6 desktop window drawn as a console (`--edcars`, the default); the same EDCARS layout in a terminal, with Textual (`--dasht` or `--tui`); and plain scrolling terminal output (`--term` or `--text`).
 
-Running from source is the norm on Linux, and needs **Python 3.11 or later**. On Windows and macOS, download a prebuilt binary from the [Releases page](https://github.com/indevlin/EDLD/releases) — no Python install needed — or follow the source instructions below if you prefer.
+Running from source is the norm on Linux, and needs **Python 3.11 or later**. On Windows, download a prebuilt binary from the [Releases page](https://github.com/indevlin/EDLD/releases) — no Python install needed — or follow the source instructions below if you prefer.
 
 Server mode, for the EDAM mobile app, needs two more packages, `cryptography` and `segno`; add them to the `pip install` line below if you will use it (on Arch, `cryptography` is `python-cryptography` from pacman). See [Dependencies](#dependencies).
 
@@ -70,7 +70,7 @@ nano ~/.local/share/EDLD/config.toml
 
 ---
 
-## Windows and macOS
+## Prebuilt binaries
 
 ### Prebuilt binary (recommended)
 
@@ -109,17 +109,15 @@ you are running and starts it again. **Skip this version** stops the offer
 until a newer one is out; **Later** asks again at the next start. The notice
 bar keeps an **Install now** link meanwhile.
 
-The copy it replaces is kept beside it (`EDLD.old`, `EDLD.exe.old` or
-`EDLD.app.old`) until the start after next. **Options → Updates → Put back the
+The copy it replaces is kept beside it (`EDLD.old` or `EDLD.exe.old`)
+until the start after next. **Options → Updates → Put back the
 previous copy**, or `--rollback`, restores it. `--update` installs the latest
 release without opening a window, for a server or a script; `EDLD-server`
 updates itself the same way.
 
 It needs to be able to write to the folder the binary is in, so keep it
-somewhere of your own (your home folder, `%LOCALAPPDATA%`, Applications)
-rather than a system folder. On macOS, move EDLD to Applications before its
-first run: an app run straight from Downloads runs from a read-only copy.
-Where it cannot update itself, it says so and links to the release instead.
+somewhere of your own (your home folder, `%LOCALAPPDATA%`) rather than a
+system folder. Where it cannot update itself, it says so and links to the release instead.
 Turn the offer off in **Options → Updates**.
 
 ### From source
@@ -174,7 +172,6 @@ sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 \
 |---|---|
 | Linux | `~/.local/share/EDLD/config.toml` — `~/.config/EDLD` is a symlink to the same directory |
 | Windows | `%LOCALAPPDATA%\EDLD\config.toml` |
-| macOS | `~/Library/Application Support/EDLD/config.toml` |
 
 A repo-adjacent `config.toml` is accepted as a development fallback.
 

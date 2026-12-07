@@ -12,8 +12,8 @@ each (core/shortcuts.py), and the terminal ones open a console of their own.
 The console setting is the one genuine platform difference.  A Windows GUI
 build with console=True pops a terminal window behind the dashboard, and one
 with console=False cannot write to stdout at all — which would break
---term.  EDLD ships console=True on Linux and macOS, where a terminal
-launch is normal and a desktop launcher hides the console anyway, and
+--term.  EDLD ships console=True on Linux, where a terminal launch is
+normal and a desktop launcher hides the console anyway, and
 console=False on Windows, where src/win_console.py reattaches stdout on demand
 for the terminal modes.
 """
@@ -30,7 +30,6 @@ from build_common import ROOT, VERSION_FILE, analysis_kwargs  # noqa: E402
 VARIANT = os.environ.get("EDLD_VARIANT", "full").strip() or "full"
 APP_NAME = "EDLD-server" if VARIANT == "server" else "EDLD"
 ICON = ROOT / "packaging" / "icons" / "edld.ico"
-ICNS = ROOT / "packaging" / "icons" / "edld.icns"
 
 a = Analysis(**analysis_kwargs(variant=VARIANT))
 
@@ -48,11 +47,9 @@ pyz = PYZ(a.pure)
 icon = None
 if sys.platform == "win32" and ICON.is_file():
     icon = str(ICON)
-elif sys.platform == "darwin" and ICNS.is_file():
-    icon = str(ICNS)
 
 # See the module docstring: Windows is windowed so the GUI has no stray
-# console; the other two keep a console so --term and --dasht work when the
+# console; Linux keeps a console so --term and --dasht work when the
 # binary is run from a shell.
 _console = sys.platform != "win32"
 
@@ -88,32 +85,10 @@ exe = EXE(
     # non-zero exit with the traceback on stderr, where the smoke test and the
     # logs can both see it.
     disable_windowed_traceback=True,
-    argv_emulation=False,
     target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
     icon=icon,
 )
 
 if _onedir:
     coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
                    name=APP_NAME)
-
-if sys.platform == "darwin" and not _onedir and VARIANT == "full":
-    app = BUNDLE(
-        exe,
-        name=f"{APP_NAME}.app",
-        icon=icon,
-        bundle_identifier="com.indevlin.edld",
-        info_plist={
-            "CFBundleName": APP_NAME,
-            "CFBundleDisplayName": "ED Live Dashboard",
-            "CFBundleShortVersionString": VERSION_FILE.read_text().strip(),
-            "NSHighResolutionCapable": True,
-            "LSMinimumSystemVersion": "11.0",
-            "NSHumanReadableCopyright": (
-                "© 2026 Indevlin, LLC. MIT licensed. "
-                "Uses Qt for Python under the LGPL v3."
-            ),
-        },
-    )

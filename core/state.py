@@ -72,23 +72,11 @@ DEBUG_MODE  = False
 # Linux:   $XDG_DATA_HOME/EDLD  (default ~/.local/share/EDLD), symlinked from
 #          $XDG_CONFIG_HOME/EDLD so ~/.config/EDLD keeps working.
 # Windows: %LOCALAPPDATA%\EDLD
-# macOS:   ~/Library/Application Support/EDLD
-#
-# The XDG layout was the only branch here for as long as EDLD ran only on the
-# machine it was written on.  The release pipeline has shipped Windows and
-# macOS binaries for some time, and on both of those this put the data root at
-# ~/.local/share/EDLD — a directory neither platform shows the user, backs up,
-# or expects anything to be in.
 
 def _user_data_dir() -> Path:
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA")
         d = (Path(base) if base else Path.home() / "AppData" / "Local") / "EDLD"
-        d.mkdir(parents=True, exist_ok=True)
-        return d
-
-    if sys.platform == "darwin":
-        d = Path.home() / "Library" / "Application Support" / "EDLD"
         d.mkdir(parents=True, exist_ok=True)
         return d
 

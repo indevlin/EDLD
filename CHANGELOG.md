@@ -6,6 +6,9 @@ Last updated: 20261207
 
 ## Released in 20261207
 
+### Removed: macOS
+- EDLD is no longer built or supported on macOS, where the game does not run. Releases carry Linux and Windows binaries only (EDLD and EDLD-server), the release no longer waits on a macOS build, and the macOS code is gone: the app bundle, its signing and notarisation, the macOS data folder (`~/Library/Application Support/EDLD`), the clipboard through pbcopy and updating an app in place. A macOS copy already installed keeps running but is offered no further updates.
+
 ### Fixed: font warnings and fallbacks on Linux
 - The Linux binary carried its own copy of fontconfig, freetype and expat. Where the system's fontconfig is newer (Arch, openSUSE Tumbleweed and other rolling distributions), the bundled copy could not read the system's font configuration: every launch printed dozens of "Fontconfig warning: … invalid constant used" lines, and the rules choosing the monospace, sans-serif and emoji fallbacks were skipped. EDLD now uses the system's own copies of the three, which always match its configuration.
 - The release build fails if any of the three is bundled again.

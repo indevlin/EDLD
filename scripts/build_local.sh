@@ -12,7 +12,7 @@
 # tree — which is the whole reason to be able to run it here.
 #
 # PyInstaller does not cross-compile: this builds for the platform it runs on.
-# Linux and macOS run it directly; on Windows use Git Bash or MSYS2.
+# Linux runs it directly; on Windows use Git Bash or MSYS2.
 #
 # Usage:
 #   scripts/build_local.sh                 build, test, package
@@ -60,11 +60,6 @@ die()  { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 # ── Platform ─────────────────────────────────────────────────────────────────
 case "$(uname -s)" in
   Linux)                      OS=linux;   PLATFORM="linux" ;;
-  Darwin)                     OS=macos
-                              case "$(uname -m)" in
-                                arm64) PLATFORM="macos" ;;
-                                *)     PLATFORM="macos-intel" ;;
-                              esac ;;
   MINGW*|MSYS*|CYGWIN*)       OS=windows; PLATFORM="windows" ;;
   *) die "Unsupported platform: $(uname -s)" ;;
 esac
@@ -131,7 +126,6 @@ fi
 
 case "$OS" in
   windows) BIN="dist/${NAME}.exe" ;;
-  macos)   BIN="dist/${NAME}"; [ -d "dist/EDLD.app" ] && APP="dist/EDLD.app" ;;
   *)       BIN="dist/${NAME}" ;;
 esac
 # The directory layout puts the executable inside dist/EDLD/.
@@ -207,15 +201,6 @@ with zipfile.ZipFile(f"dist/{stem}.zip", "w", zipfile.ZIP_DEFLATED) as z:
 EOF
       fi
       ART="dist/${STEM}.zip" ;;
-    macos)
-      if [ -n "${APP:-}" ] && command -v ditto >/dev/null 2>&1; then
-        ditto -c -k --keepParent "$APP" "dist/${STEM}.zip"
-        ART="dist/${STEM}.zip"
-      else
-        tar -czf "dist/${STEM}.tar.gz" -C dist "$NAME" \
-          -C .. LICENSE THIRD-PARTY-NOTICES.md licenses
-        ART="dist/${STEM}.tar.gz"
-      fi ;;
     *)
       tar -czf "dist/${STEM}.tar.gz" -C dist "$NAME" \
         -C .. LICENSE THIRD-PARTY-NOTICES.md licenses

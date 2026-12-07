@@ -1,6 +1,6 @@
 name: Release
 
-# Builds single-file binaries for Linux, Windows and macOS.
+# Builds single-file binaries for Linux and Windows.
 #
 # No source archive is built here. GitHub attaches its own "Source code"
 # zip and tar.gz to every release, generated from the tag, and that is
@@ -37,7 +37,6 @@ name: Release
 # Artifacts:
 #   EDLD-{version}-linux.tar.gz           binary
 #   EDLD-{version}-windows.zip            binary
-#   EDLD-{version}-macos.zip              binary
 #   EDLD-server-{version}-linux.tar.gz    EDLD-server binary
 #   EDLD-server-{version}-windows.zip     EDLD-server binary
 #   EDLD-{version}.sha256                 checksums over all of it
@@ -181,14 +180,13 @@ jobs:
       # run from a branch is the branch. See the note at the top.
       VERSION: ${{ needs.verify.outputs.version }}
       WIN_CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-      MAC_CERT: ${{ secrets.MACOS_CERT_P12_BASE64 }}
     strategy:
       fail-fast: false
       # variant "full" is EDLD, every interface.  "server" is EDLD-server, the
       # same program without Qt or Textual, for running as a service beside
-      # the game (docs/SERVER.md) — Linux and Windows only, since the game
-      # itself runs on nothing else.  `exe` is the binary's name and `suffix`
-      # goes into the archive name.
+      # the game (docs/SERVER.md).  Both build for Linux and Windows, where the
+      # game runs.  `exe` is the binary's name and `suffix` goes into the
+      # archive name.
       # Linux builds on the oldest supported Ubuntu: a binary runs only where
       # glibc is at least as new as the build machine's. 22.04 has glibc 2.35;
       # the smoke test fails a binary that needs more (GLIBC_FLOOR).
@@ -201,11 +199,6 @@ jobs:
             suffix: ""
           - os: windows-latest
             platform: windows
-            variant: full
-            exe: EDLD
-            suffix: ""
-          - os: macos-latest
-            platform: macos
             variant: full
             exe: EDLD
             suffix: ""
@@ -226,7 +219,7 @@ jobs:
           ref: ${{ github.event.release.tag_name || github.ref_name }}
           fetch-depth: 1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -290,46 +283,6 @@ jobs:
             "dist/${{ matrix.exe }}.exe"
           & $signtool.FullName verify /pa "dist/${{ matrix.exe }}.exe"
           Remove-Item $path -Force
-
-      - name: Sign and notarise macOS app
-        if: runner.os == 'macOS' && env.MAC_CERT != ''
-        env:
-          CERT: ${{ secrets.MACOS_CERT_P12_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
-          NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
-          NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          KEYCHAIN="$RUNNER_TEMP/edld.keychain-db"
-          KEYCHAIN_PASSWORD="$(uuidgen)"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          echo "$CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" \
-            -P "$CERT_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: \
-            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
-          security list-keychain -d user -s "$KEYCHAIN" login.keychain-db
-
-          # Hardened runtime is required for notarisation. Qt loads its
-          # plugins at runtime, so the JIT and unsigned-memory entitlements
-          # must be granted or the app is killed on launch.
-          codesign --force --deep --options runtime --timestamp \
-            --entitlements packaging/entitlements.plist \
-            --sign "$SIGN_IDENTITY" "dist/EDLD.app"
-          codesign --verify --deep --strict --verbose=2 "dist/EDLD.app"
-
-          ditto -c -k --keepParent "dist/EDLD.app" "$RUNNER_TEMP/notarize.zip"
-          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
-            --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_PASSWORD" \
-            --team-id "$NOTARY_TEAM_ID" --wait
-          xcrun stapler staple "dist/EDLD.app"
-
-          security delete-keychain "$KEYCHAIN"
-          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notarize.zip"
 
       # ----------------------------------------------------------------- #
       # Smoke test: prove the artefact actually starts. A binary that
@@ -411,34 +364,6 @@ jobs:
               print("::error::Needs a newer glibc than %s: %s" % (os.environ["GLIBC_FLOOR"], "; ".join(over)))
               sys.exit(1)
           PY
-
-      - name: Smoke-test the binary (macOS)
-        if: runner.os == 'macOS'
-        # Same shape as the Linux step, and for the same reason: capture the
-        # binary's output and status before asserting on either, so a crash
-        # shows its traceback instead of dying silently at an assignment.
-        run: |
-          set -uo pipefail
-          chmod +x "dist/EDLD"
-          set +e
-          OUTPUT="$(./dist/EDLD --version 2>&1)"
-          RC=$?
-          set -e
-          echo "--- binary output (exit $RC) ---"
-          echo "$OUTPUT"
-          echo "--------------------------------"
-          if [ "$RC" -ne 0 ]; then
-            echo "::error::Binary exited with status $RC. Output above."
-            exit 1
-          fi
-          ACTUAL="$(printf '%s\n' "$OUTPUT" | tail -n1 | tr -d '[:space:]')"
-          EXPECTED="${{ env.VERSION }}"
-          echo "reported: '$ACTUAL' / expected: '$EXPECTED'"
-          test -n "$ACTUAL" || { echo "::error::No output from the binary."; exit 1; }
-          test "$ACTUAL" = "$EXPECTED"
-
-          echo "--- selftest ---"
-          ./dist/EDLD --selftest
 
       # The Windows binary is built windowed, so it starts with no console.
       # core/win_console.py reattaches stdout for --version and --term;
@@ -558,11 +483,6 @@ jobs:
           if [ "${RUNNER_OS}" = "Windows" ]; then
             7z a "dist/${STEM}.zip" "./dist/${EXE}.exe" \
               ./LICENSE ./THIRD-PARTY-NOTICES.md ./licenses
-          elif [ "${RUNNER_OS}" = "macOS" ]; then
-            ditto -c -k --keepParent "dist/EDLD.app" "dist/${STEM}.zip" \
-              2>/dev/null || \
-              tar -czf "dist/${STEM}.tar.gz" -C dist "EDLD" \
-                -C .. LICENSE THIRD-PARTY-NOTICES.md licenses
           else
             tar -czf "dist/${STEM}.tar.gz" -C dist "${EXE}" \
               -C .. LICENSE THIRD-PARTY-NOTICES.md licenses
@@ -570,9 +490,8 @@ jobs:
           ls -la dist/
 
       # Not signed individually - the signed checksum manifest covers this
-      # archive. Windows Authenticode and Apple notarisation are applied above
-      # and are unaffected; those are platform signatures on the executable
-      # itself, not on the archive.
+      # archive. Windows Authenticode is applied above and is unaffected; it is
+      # a platform signature on the executable itself, not on the archive.
 
       - uses: actions/upload-artifact@v6
         with:
@@ -581,10 +500,10 @@ jobs:
           name: EDLD-binary-${{ matrix.suffix }}${{ matrix.platform }}
           # dist/ also holds the loose binary this archive was built from.
           # The version in the pattern is what excludes it: the binary is
-          # EDLD, EDLD-server, EDLD.exe or EDLD.app, and none carry it.
+          # EDLD, EDLD-server, EDLD.exe or EDLD-server.exe, and none carry it.
           path: dist/EDLD-${{ matrix.suffix }}${{ env.VERSION }}-*
           if-no-files-found: error
-          retention-days: 14
+          # Retention: the repository's setting; artifacts only carry files to the release job.
 
 # -- Job 4: Checksums --------------------------------------------------------
 
@@ -666,17 +585,17 @@ jobs:
           echo "Checking every digest listed in $MANIFEST:"
           sha256sum -c "$MANIFEST"
 
-          # The manifest must actually cover every deliverable: EDLD for three
-          # platforms and EDLD-server for two. A glob that silently matched
+          # The manifest must actually cover every deliverable: EDLD and
+          # EDLD-server for Linux and Windows. A glob that silently matched
           # fewer files would still verify cleanly here.
           COUNT=$(wc -l < "$MANIFEST")
           echo "Manifest covers $COUNT artefact(s)."
-          [ "$COUNT" -eq 5 ] || {
-            echo "::error::Expected 5 artefacts in the manifest, found $COUNT."
+          [ "$COUNT" -eq 4 ] || {
+            echo "::error::Expected 4 artefacts in the manifest, found $COUNT."
             exit 1
           }
 
-      # Only the manifest pair moves on. The five artefacts are already stored
+      # Only the manifest pair moves on. The four artefacts are already stored
       # as this run's build artifacts, and the release job collects them from
       # there - re-uploading them here duplicated roughly 250 MB per run for
       # no benefit.
@@ -688,7 +607,7 @@ jobs:
             dist/EDLD-${{ env.VERSION }}.sha256
             dist/EDLD-${{ env.VERSION }}.sha256.sig
           if-no-files-found: error
-          retention-days: 14
+          # Retention: the repository's setting; artifacts only carry files to the release job.
 
 # -- Job 4: Publish the release ----------------------------------------------
 # Creates the GitHub release itself, so pushing a version tag is the only
@@ -748,7 +667,6 @@ jobs:
             echo "|---|---|"
             echo "| Linux (x86_64) | \`EDLD-${VERSION}-linux.tar.gz\` |"
             echo "| Windows (x86_64) | \`EDLD-${VERSION}-windows.zip\` |"
-            echo "| macOS (Apple silicon) | \`EDLD-${VERSION}-macos.zip\` |"
             echo "| EDLD-server, Linux | \`EDLD-server-${VERSION}-linux.tar.gz\` |"
             echo "| EDLD-server, Windows | \`EDLD-server-${VERSION}-windows.zip\` |"
             CORE="$(sed -n 's/^edcmdr-core @ .*@\([0-9]\{8\}\)$/\1/p' requirements.txt)"

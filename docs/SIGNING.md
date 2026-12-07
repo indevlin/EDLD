@@ -9,17 +9,16 @@ maintainer who made them.
 ## Verifying a release artefact
 
 A release on the [releases page](https://github.com/indevlin/EDLD/releases)
-carries seven files: five artefacts, a checksum manifest listing all five, and
+carries six files: four artefacts, a checksum manifest listing all four, and
 one detached signature over that manifest.
 
 | File | Contents |
 |------|----------|
 | `EDLD-<version>-linux.tar.gz` | Linux binary |
 | `EDLD-<version>-windows.zip` | Windows binary |
-| `EDLD-<version>-macos.zip` | macOS binary |
 | `EDLD-server-<version>-linux.tar.gz` | EDLD-server, Linux ([SERVER.md](SERVER.md)) |
 | `EDLD-server-<version>-windows.zip` | EDLD-server, Windows |
-| `EDLD-<version>.sha256` | SHA-256 of all five, one per line |
+| `EDLD-<version>.sha256` | SHA-256 of all four, one per line |
 | `EDLD-<version>.sha256.sig` | SSH signature over that manifest |
 
 GitHub also attaches its own *Source code (zip)* and *Source code (tar.gz)* to
@@ -43,9 +42,8 @@ recompute its checksum and rewrite the manifest; what they cannot do is
 re-sign it. Never check a digest against a manifest whose signature you have
 not verified.
 
-The Windows and macOS binaries may also carry a platform code signature
-(Authenticode, and Apple notarization), which your operating system checks by
-itself. The signature here is independent of that and can be verified on any
+The Windows binaries may also carry a platform code signature
+(Authenticode), which Windows checks by itself. The signature here is independent of that and can be verified on any
 platform.
 
 **Quick verify:**
@@ -156,12 +154,12 @@ EDLD uses `git.indevlin.com` (`idev`) as the authoritative source and
 ```
 
 Pushing the tag starts the Release workflow. It checks the tag matches the
-`version` file, builds and smoke-tests the five binaries, writes the checksum
+`version` file, builds and smoke-tests the four binaries, writes the checksum
 manifest, checks that the `SIGNING_KEY` secret is the key in
 `signing/id_ed25519_signing.pub`, signs the manifest, and verifies it exactly
 as a user does — against `signing/allowed_signers`, then every digest — before
 publishing the release with notes from `CHANGELOG.md`. It also asserts the
-manifest covers five artefacts, so a glob that quietly matched fewer fails the
+manifest covers four artefacts, so a glob that quietly matched fewer fails the
 build rather than shipping a release that verifies while missing a platform.
 
 Publishing a release by hand in the GitHub UI runs the same workflow, and a

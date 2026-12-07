@@ -3,7 +3,7 @@
 Effective 23 November 2026.
 
 EDLD, the Elite Dangerous Live Dashboard, is published by Indevlin, LLC
-(“Indevlin”, “we”, “us”). This policy covers EDLD on Windows, macOS and Linux,
+(“Indevlin”, “we”, “us”). This policy covers EDLD on Windows and Linux,
 including its server mode and the headless EDLD-server.
 
 EDLD runs on your computer and reads files the game writes there. Almost

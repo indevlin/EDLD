@@ -24,7 +24,7 @@ up to you. EDLD only writes it.
 ```
 
 `<data>` is EDLD's data directory: `~/.local/share/EDLD` on Linux,
-`%LOCALAPPDATA%\EDLD` on Windows, `~/Library/Application Support/EDLD` on macOS.
+`%LOCALAPPDATA%\EDLD` on Windows.
 Options → Dossier shows the full path.
 
 ## The pages
