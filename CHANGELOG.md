@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261206
+Last updated: 20261207
 
 ---
 
-## Unreleased
+## Released in 20261207
 
 ### Fixed: on-foot kills for "faction members" missions
 - An on-foot massacre asking for faction members counted only kills of soldiers and guards, so killing technicians and other workers at a settlement showed 0 until the mission was done. It now counts anyone of the target faction; a mission asking for guards still counts only guards, and one asking for citizens only citizens.
