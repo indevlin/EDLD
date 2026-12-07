@@ -33,16 +33,39 @@ from core import massacre as _massacre
 #: recognisable stems to a category so the Missions tab can group them;
 #: anything unmatched falls back to "Other" rather than guessing.
 _MISSION_CATEGORIES = (
+    # On-foot first: Mission_OnFoot_MassacreIllegal is not a ship massacre.
+    ("onfoot", "On foot"),
     ("massacre", "Massacre"), ("assassinat", "Assassination"),
     ("delivery", "Delivery"), ("collect", "Collection"),
     ("mining", "Mining"), ("salvage", "Salvage"), ("courier", "Courier"),
     ("passenger", "Passenger"), ("sightsee", "Passenger"),
     ("rescue", "Rescue"), ("altruism", "Donation"), ("donation", "Donation"),
-    ("scan", "Scan"), ("onfoot", "On foot"), ("smuggle", "Smuggling"),
+    ("scan", "Scan"), ("smuggle", "Smuggling"),
 )
 
 
 _is_massacre = _massacre.is_massacre
+
+
+def foot_kill(entry: dict, event: dict) -> bool:
+    """Whether a Bounty is a kill an on-foot mission asks for: a person on
+    foot of its target faction, of its target type, after it was accepted,
+    while it is not yet done."""
+    if entry.get("category") != "On foot" or entry.get("status") == "Ready":
+        return False
+    target = str(event.get("Target", "")).lower()
+    if "suitai" not in target or not entry.get("target_faction"):
+        return False
+    if event.get("VictimFaction") != entry["target_faction"]:
+        return False
+    if str(event.get("timestamp", "")) < str(entry.get("accepted", "")):
+        return False
+    kind = str(entry.get("target_type", "")).lower()
+    if "citizen" in kind:
+        return target.startswith("citizensuitai")
+    if kind:
+        return not target.startswith("citizensuitai")
+    return True
 
 
 def _mission_category(raw: str) -> str:
@@ -209,10 +232,12 @@ class MissionsPlugin(BasePlugin):
                 if oldest is not None:
                     files = [f for f in sorted(idx.files(), key=journal_sort_key)
                              if journal_sort_key(f) >= journal_sort_key(oldest)]
-                    for _f, ev in idx.events(("MissionRedirected", "CargoDepot"), files=files):
+                    for _f, ev in idx.events(("MissionRedirected", "CargoDepot", "Bounty"),
+                                             files=files):
                         if until and str(ev.get("timestamp", "")) >= until:
                             break
-                        if ev.get("MissionID") is not None and int(ev["MissionID"]) in active:
+                        if ev.get("event") == "Bounty" or (
+                                ev.get("MissionID") is not None and int(ev["MissionID"]) in active):
                             history.append(ev)
             except Exception as exc:
                 from core import debug as _dbg
@@ -233,8 +258,22 @@ class MissionsPlugin(BasePlugin):
                 except ValueError:
                     pass
         for ev in history:
-            self._progress(state, ev)
+            if ev.get("event") == "Bounty":
+                self._foot_kills(state, ev)
+            else:
+                self._progress(state, ev)
         return accepted
+
+    @staticmethod
+    def _foot_kills(state, event) -> bool:
+        """A Bounty counted against each on-foot mission it is a kill for.
+        True if it counted for any."""
+        hit = False
+        for entry in (getattr(state, "all_missions", {}) or {}).values():
+            if foot_kill(entry, event):
+                entry["seen"] = int(entry.get("seen", 0)) + 1
+                hit = True
+        return hit
 
     @staticmethod
     def _progress(state, event) -> bool:
@@ -375,9 +414,12 @@ class MissionsPlugin(BasePlugin):
             "expiry":       event.get("Expiry", ""),
             "wing":         bool(event.get("Wing", False)),
             "status":       "Active",
+            "accepted":     str(event.get("timestamp", "") or ""),
         }
         for src, key in (("KillCount", "count"), ("Count", "count"),
                          ("TargetFaction", "target_faction"),
+                         ("TargetType_Localised", "target_type"),
+                         ("DestinationSettlement", "dest_settlement"),
                          ("Target_Localised", "target"), ("Target", "target"),
                          ("Commodity_Localised", "commodity"), ("Commodity", "commodity"),
                          ("PassengerCount", "passengers"),
@@ -510,6 +552,8 @@ class MissionsPlugin(BasePlugin):
 
             case ("Bounty" | "FactionKillBond" | "CommitCrime" | "ShipTargeted" | "FSDJump" | "Location"
                   | "CarrierJump" | "SupercruiseEntry"):
+                if ev == "Bounty" and self._foot_kills(state, event):
+                    if gq: gq.put(("mission_update", None))
                 self._feed(event, gq)
 
             case "MissionCompleted" | "MissionFailed" | "MissionAbandoned":

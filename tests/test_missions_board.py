@@ -395,3 +395,83 @@ def test_the_own_carrier_hold_follows_transfers_only_at_the_own_carrier():
     p._carrier_hold_event("CargoTransfer", xfer, s)
     p._carrier_hold_event("MarketBuy", {"Type": "bromellite", "Count": 30}, s)
     assert s.assets_carrier_hold == {"bromellite": 110, "samarium": 5}
+
+
+# ── On foot ───────────────────────────────────────────────────────────────────
+
+FOOT_MASSACRE = _ev("07:32:38", "MissionAccepted", Faction="The Dark Armada",
+                    Name="Mission_OnFoot_MassacreIllegal_MB",
+                    LocalisedName="Take out Broke Gear Gang personnel",
+                    TargetType="$MissionUtil_FactionTag_CitizenHumanoid;",
+                    TargetType_Localised="Citizens", TargetFaction="Broke Gear Gang",
+                    KillCount=6, Expiry="2026-11-02T15:24:51Z", Reward=304487, MissionID=45)
+FOOT_ONSLAUGHT = _ev("07:32:53", "MissionAccepted", Faction="The Dukes of Mikunn",
+                     Name="Mission_OnFoot_Onslaught_MB",
+                     LocalisedName="Exterminate Broke Gear Gang members",
+                     TargetFaction="Broke Gear Gang", DestinationSystem="Col 285 Sector PX-Q a48-3",
+                     DestinationSettlement="Welleweerd Botanical Enterprise",
+                     Expiry="2026-11-02T15:27:08Z", Reward=200159, MissionID=48)
+
+
+def _bounty(ts, target, faction="Broke Gear Gang"):
+    return _ev(ts, "Bounty", Target=target, VictimFaction=faction, TotalReward=1000,
+               Rewards=[{"Faction": "The Dukes of Mikunn", "Reward": 1000}])
+
+
+def _foot_rows(state):
+    return [r for r in O.missions(SimpleNamespace(state=state),
+                                  datetime(2026, 11, 2, 8, tzinfo=timezone.utc)).rows]
+
+
+def test_an_on_foot_massacre_is_on_the_board_not_lost_between_it_and_the_stack():
+    """Mission_OnFoot_MassacreIllegal took the Massacre kind, so the board
+    left it to the stack, and the stack, for ships only, never took it."""
+    p, state, _said = _component()
+    p.on_event(_snapshot("07:00:00"), state)
+    p.on_event(FOOT_MASSACRE, state)
+    p.on_event(FOOT_ONSLAUGHT, state)
+    assert state.all_missions[45]["category"] == "On foot"
+    assert not state.mission_detail_map
+    names = [r[1] for r in _foot_rows(state) if r[0] == "cells"]
+    assert names[:2] == ["Take out Broke Gear Gang personnel",
+                         "Exterminate Broke Gear Gang members"]
+
+
+def test_on_foot_kills_count_by_faction_and_type_and_stop_when_done():
+    p, state, _said = _component()
+    p.on_event(_snapshot("07:00:00"), state)
+    p.on_event(_bounty("07:10:00", "citizensuitai_scientific"), state)   # before either
+    p.on_event(FOOT_MASSACRE, state)
+    p.on_event(FOOT_ONSLAUGHT, state)
+    for ts, target in (("07:51:58", "citizensuitai_scientific"), ("08:00:20", "assaultsuitai_class1"),
+                       ("08:07:31", "citizensuitai_scientific")):
+        p.on_event(_bounty(ts, target), state)
+    p.on_event(_bounty("08:08:00", "citizensuitai_scientific", "Someone Else"), state)
+    p.on_event(_ev("08:09:00", "Bounty", Target="python", VictimFaction="Broke Gear Gang",
+                   TotalReward=1, Rewards=[]), state)
+    assert state.all_missions[45]["seen"] == 2 and state.all_missions[48]["seen"] == 3
+    p.on_event(_redirect("08:14:48", 45, "Mission_OnFoot_MassacreIllegal_MB"), state)
+    p.on_event(_bounty("08:15:13", "citizensuitai_scientific"), state)
+    assert state.all_missions[45]["seen"] == 2 and state.all_missions[48]["seen"] == 4
+    rows = _foot_rows(state)
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    assert cells["Take out Broke Gear Gang personnel"][:2] == ["6 / 6", "READY"]
+    assert cells["Exterminate Broke Gear Gang members"][0] == "4"
+    assert cells["Totals"][0] == "6 / 6"
+    notes = [r[1] for r in rows if r[0] == "note"]
+    assert "Hand in at Arc Station · Stheno" in notes
+    assert ("Clear out Broke Gear Gang at Welleweerd Botanical Enterprise, "
+            "Col 285 Sector PX-Q a48-3") in notes
+
+
+def test_on_foot_kills_are_rebuilt_at_login(tmp_path):
+    _write(tmp_path / "Journal.2026-11-02T070000.01.log",
+           [FOOT_MASSACRE, _bounty("07:51:58", "citizensuitai_scientific"),
+            _bounty("08:00:20", "assaultsuitai_class1")])
+    login = _snapshot("08:05:00", (45, "Mission_OnFoot_MassacreIllegal_MB", 20000))
+    _write(tmp_path / "Journal.2026-11-02T080400.01.log", [login])
+    p, state, _said = _component(tmp_path)
+    state.in_preload = True
+    p.on_event(login, state)
+    assert state.all_missions[45]["seen"] == 1
+    assert state.all_missions[45]["target_type"] == "Citizens"

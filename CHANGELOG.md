@@ -4,6 +4,29 @@ Last updated: 20261205
 
 ---
 
+## Unreleased
+
+### Fixed: on-foot massacre missions went missing
+
+An on-foot massacre (Take out … personnel) was filed as a ship massacre by its
+name, so the Missions tab left it to the massacre stack, and the stack, which
+is for ship kills, never showed it. It now shows with the other on-foot
+missions.
+
+### Added: on-foot missions show what they ask and how far along they are
+
+Each on-foot mission on the Missions tab now has a KILLS column and a line
+under it saying what it asks and where: "Kill 6 Citizens of Broke Gear Gang
+at its settlements", or "Clear out Broke Gear Gang at Welleweerd Botanical
+Enterprise". Kills count the target faction's people of the asked-for type
+from when the mission was taken, and are rebuilt from the journals at login.
+The journal writes a kill only for a target with a bounty on them, so the
+count can run short of what the game counts; the mission turns READY, with
+where to hand it in, when the game says it is done. With more than one, a
+Totals row adds up the kills asked for and the rewards.
+
+---
+
 ## Released in 20261205
 
 ### Added: ED Commanders Armory
