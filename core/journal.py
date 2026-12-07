@@ -41,7 +41,7 @@ from core.state import (
     load_session_state,
     save_session_state,
 )
-from data.ships import event_vehicle_type, is_srv_type, is_suit, suit_display
+from data.ships import event_vehicle_type, is_srv_type, is_suit, suit_display, target_display
 from core.emit import (
     Terminal,
     Emitter,
@@ -1154,7 +1154,7 @@ def handle_event(
 
                 if j["event"] == "Bounty":
                     bountyvalue = j["Rewards"][0]["Reward"]
-                    ship        = normalise_ship_name(j.get("Target_Localised") or j.get("Target"))
+                    ship        = target_display(j.get("Target"), j.get("Target_Localised"))
                 else:
                     bountyvalue      = j["Reward"]
                     ship             = "Bond"

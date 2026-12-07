@@ -6,6 +6,9 @@ Last updated: 20261207
 
 ## Released in 20261207
 
+### Fixed: "$Lightassaultsuitai Class1 Name;" in the combat callout and summary
+- The game can leave an on-foot target's name unresolved in a Bounty (`$LightAssaultSuitAI_Class1_Name;`), and the callout and the Discord summary showed it as it came. On-foot targets are now named from their type and grade: Scout G1, Commando G3, Striker, Sharpshooter, Researcher, Technician, Administrator, Pilot.
+
 ### Removed: macOS
 - EDLD is no longer built or supported on macOS, where the game does not run. Releases carry Linux and Windows binaries only (EDLD and EDLD-server), the release no longer waits on a macOS build, and the macOS code is gone: the app bundle, its signing and notarisation, the macOS data folder (`~/Library/Application Support/EDLD`), the clipboard through pbcopy and updating an app in place. A macOS copy already installed keeps running but is offered no further updates.
 

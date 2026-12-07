@@ -160,3 +160,15 @@ def test_the_session_summary_names_the_suit_the_game_left_unlocalised():
     p.on_event({"event": "Disembark", "OnPlanet": True, "SRV": False, "Taxi": False}, None)
     row = p.get_summary_rows()[0]
     assert row["label"] == "Surface deployments" and row["rate"] == "[Dominator Suit G3]"
+
+
+def test_bounty_targets_on_foot_are_named_even_when_the_game_left_them_unlocalised():
+    """A Bounty's Target_Localised can come as "$LightAssaultSuitAI_Class1_Name;";
+    the kill is named from the target's type and grade instead."""
+    from data.ships import target_display
+    assert target_display("lightassaultsuitai_class1", "$LightAssaultSuitAI_Class1_Name;") == "Scout G1"
+    assert target_display("assaultsuitai_class3", "$AssaultSuitAI_Class1_Name;") == "Commando G3"
+    assert target_display("citizensuitai_scientific", "Researcher") == "Researcher"
+    assert target_display("flightsuitai", "Pilot") == "Pilot"
+    assert target_display("python", "Python") == "Python"
+    assert target_display("krait_mkii", None) == "Krait Mk II"

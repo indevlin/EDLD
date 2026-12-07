@@ -538,3 +538,32 @@ def suit_display(raw: str | None, localised: str | None = "") -> str:
     base, grade = parts
     name = SUIT_NAMES.get(base) or loc or base.replace("suit", " suit").title()
     return f"{name} G{grade}" if grade else name
+
+
+#: On-foot people by internal type, as the game names them. The journal can
+#: leave a Bounty's Target_Localised unresolved ("$LightAssaultSuitAI_Class1_Name;").
+FOOT_NPC_NAMES = {
+    "assaultsuitai": "Commando",
+    "closesuitai": "Striker",
+    "lightassaultsuitai": "Scout",
+    "rangedsuitai": "Sharpshooter",
+    "citizensuitai_admin": "Administrator",
+    "citizensuitai_industrial": "Technician",
+    "citizensuitai_scientific": "Researcher",
+    "flightsuitai": "Pilot",
+}
+
+
+def target_display(raw: str | None, localised: str | None = "") -> str | None:
+    """A Bounty target's name: an on-foot person by type and grade ("Scout G1"),
+    else the ship. An unresolved localised name ("$..._Name;") is ignored."""
+    loc = str(localised or "").strip()
+    if loc.startswith("$"):
+        loc = ""
+    key = str(raw or "").strip().lower()
+    if "suitai" in key:
+        base, _, grade = key.partition("_class")
+        name = FOOT_NPC_NAMES.get(base) or FOOT_NPC_NAMES.get(key) or loc \
+            or base.replace("suitai", "").replace("_", " ").strip().title() or "Person"
+        return f"{name} G{grade}" if grade.isdigit() else name
+    return normalise_ship_name(loc or raw)
