@@ -99,6 +99,10 @@ def event_rows(ev: dict, me_pub: str | None, now=None) -> list:
     where = ", ".join(s.get("name", "") for s in f.get("systems") or [])
     if where:
         rows.append(R.kv("Where", where))
+    at = [m.get("name") or f"market {m.get('market_id')}" for m in f.get("stations") or []] \
+        or [f"market {m}" for m in f.get("markets") or []]
+    if at:
+        rows.append(R.kv("Station" if len(at) == 1 else "Stations", ", ".join(at)))
     names = f.get("commodity_names") or f.get("commodities") or []
     if names:
         rows.append(R.kv("Commodities", ", ".join(names)))

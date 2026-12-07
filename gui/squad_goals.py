@@ -21,7 +21,8 @@ from datetime import datetime, timezone
 from PySide6.QtCore import QDate, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QCompleter, QDateEdit, QDialog,
                                QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
-                               QLineEdit, QPushButton, QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem,
+                               QLineEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QTableWidget,
+                               QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
 from core.windows import squad as W
@@ -101,6 +102,8 @@ class _Table(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
+        # Fixed: a scroll area lays its page out at minimum sizes, and the minimum must still hold every row.
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         self.t = QTableWidget(0, 2)
         self.t.setHorizontalHeaderLabels(list(heads))
         self.t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -138,6 +141,17 @@ class _Table(QWidget):
         n = self.t.rowCount()
         body = sum(self.t.rowHeight(r) for r in range(n)) if n else self.t.verticalHeader().defaultSectionSize()
         self.t.setFixedHeight(self.t.horizontalHeader().sizeHint().height() + body + 2 * self.t.frameWidth())
+        self.updateGeometry()
+        QTimer.singleShot(0, self._relayout)
+
+    def _relayout(self) -> None:
+        """Re-runs every enclosing layout, so the rows below move down with the table instead of overlapping it."""
+        w = self
+        while w is not None:
+            if w.layout() is not None:
+                w.layout().invalidate()
+                w.layout().activate()
+            w = w.parentWidget()
 
     def rows(self) -> list[tuple[str, str]]:
         out = []
@@ -157,6 +171,7 @@ class _Table(QWidget):
             self.t.setItem(r, 0, QTableWidgetItem(str(a)))
             self.t.setItem(r, 1, QTableWidgetItem(str(b)))
         self.t.blockSignals(False)
+        self._fit()
 
 
 class _InviteDialog(QDialog):
@@ -279,6 +294,7 @@ class LeaderForm(QWidget):
         intro.setProperty("role", "dim")
         intro.setMaximumWidth(2 * (W_WIDE + 260))
         top.addWidget(intro)
+        self._intro = intro
         cols = QHBoxLayout()
         cols.setSpacing(18)
         self._col = [QVBoxLayout(), QVBoxLayout()]
@@ -354,6 +370,7 @@ class LeaderForm(QWidget):
         self.found = self._hint("")
         f.addRow("", self.found)
         self.station = _sized(QComboBox(), W_WIDE)
+        self.station_names: dict = {}
         self.station.addItem("Anywhere in the system", None)
         f.addRow("Station", self.station)
         self.commodities = _sized(QLineEdit(), W_WIDE)
@@ -500,6 +517,9 @@ class LeaderForm(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._place(2 if event.size().width() >= TWO_COLUMNS else 1)
+        # A wrapped label's minimum is one line; at the width it gets it may need more, taken from the groups.
+        w = min(self._scroll.viewport().width() - 8, self._intro.maximumWidth())
+        self._intro.setMinimumHeight(self._intro.heightForWidth(w) if w > 0 else 0)
 
     # ── helpers ─────────────────────────────────────────────────────────────
     @staticmethod
@@ -657,6 +677,7 @@ class LeaderForm(QWidget):
     def _stations(self, stations: list, want) -> None:
         self.station.clear()
         self.station.addItem("Anywhere in the system", None)
+        self.station_names = {s["market_id"]: s["name"] for s in stations}
         for s in stations:
             kind = f" ({s['type']})" if s.get("type") else ""
             self.station.addItem(f"{s['name']}{kind}", s["market_id"])
@@ -733,6 +754,9 @@ class LeaderForm(QWidget):
                 "starts": _utc_day(self.starts.date()), "ends": _utc_day(self.ends.date()) + 86399,
                 "filters": {"systems": [self.system.text().strip()] if self.system.text().strip() else [],
                             "markets": [self.station.currentData()] if self.station.currentData() else [],
+                            "market_names": {str(self.station.currentData()):
+                                             self.station_names.get(self.station.currentData(), "")}
+                            if self.station.currentData() else {},
                             "commodities": commodities,
                             "factions": [x.strip() for x in self.factions.text().split(",") if x.strip()]
                             if self.measure.currentData() in FACTION_METRICS else [],
