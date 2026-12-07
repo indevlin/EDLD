@@ -120,7 +120,6 @@ variables.  To create one:
    |---|---|
    | Linux | `~/.local/share/EDLD/themes/custom/` |
    | Windows | `%LOCALAPPDATA%\EDLD\themes\custom\` |
-   | macOS | `~/Library/Application Support/EDLD/themes/custom/` |
 
    With a packaged binary there is no `themes/` folder to copy from: take
    [`themes/custom-template.css`](../themes/custom-template.css) from the

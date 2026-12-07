@@ -224,7 +224,6 @@ is picked from the commander's name.
 |---|---|---|
 | Windows binary | Start menu → **EDLD** | the binary itself, on its first run and whenever it has moved or been updated |
 | Linux | `~/.local/share/applications/edld-*.desktop`; the terminal ones open in a terminal | `install.sh`, or `edld --shortcuts` |
-| macOS | — the app bundle is the launcher | — |
 
 EDLD-server gets one, **EDLD-server**, its terminal event log. On Windows the
 terminal shortcuts open a console window of their own.

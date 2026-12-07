@@ -13,7 +13,6 @@ Backends, tried in order per platform:
               it appends a newline and mangles non-ASCII system names, and a
               trailing newline is exactly the thing that breaks a galaxy-map
               paste.
-    macOS     pbcopy
     Linux/BSD wl-copy (Wayland), xclip, xsel
 
 A terminal session over SSH usually has none of these — the clipboard lives on
@@ -113,8 +112,6 @@ def available_backend() -> str | None:
     """Name of the backend that would be used, or None if there is none."""
     if sys.platform == "win32":
         return "windows"
-    if sys.platform == "darwin":
-        return "pbcopy" if shutil.which("pbcopy") else None
     backends = _linux_backends()
     return backends[0][0] if backends else None
 
@@ -130,11 +127,6 @@ def copy(text: str) -> tuple[bool, str]:
     try:
         if sys.platform == "win32":
             return _copy_windows(text)
-
-        if sys.platform == "darwin":
-            if not shutil.which("pbcopy"):
-                return False, "pbcopy not found"
-            return _run(["pbcopy"], text)
 
         backends = _linux_backends()
         if not backends:

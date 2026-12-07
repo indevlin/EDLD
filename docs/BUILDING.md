@@ -66,7 +66,7 @@ It is also the fastest way to tell a broken tree from a broken runner: if this
 passes and CI does not, the difference is the runner, not the code.
 
 The artefact lands in `dist/` — `dist/EDLD` on Linux, `dist/EDLD.exe` on
-Windows, `dist/EDLD.app` on macOS.
+Windows.
 
 Verify it starts, and that both interfaces load:
 
@@ -170,7 +170,7 @@ the workflow runs; see [SIGNING.md](SIGNING.md#release-flow).
 The `Release` workflow checks the tag matches the version file, verifies the
 checkout contains everything the build needs and that the sheet bundle was
 rebuilt for this version, then builds and smoke-tests
-EDLD for Linux, Windows and macOS and EDLD-server for Linux and Windows, signs
+EDLD and EDLD-server for Linux and Windows, signs
 the checksum manifest, and publishes a release with notes taken from
 `CHANGELOG.md`.
 

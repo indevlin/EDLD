@@ -273,7 +273,6 @@ class EdldWindow(QMainWindow):
         file_menu.addSeparator()
         quit_act = QAction("&Quit", self)
         quit_act.setShortcut(QKeySequence("Ctrl+Q"))
-        quit_act.setMenuRole(QAction.QuitRole)   # macOS puts this in the app menu
         quit_act.triggered.connect(self.close)
         file_menu.addAction(quit_act)
 
@@ -346,7 +345,6 @@ class EdldWindow(QMainWindow):
         help_menu.addAction(repo)
         help_menu.addSeparator()
         about = QAction("&About", self)
-        about.setMenuRole(QAction.AboutRole)     # macOS puts this in the app menu
         about.triggered.connect(self.action_about)
         help_menu.addAction(about)
 

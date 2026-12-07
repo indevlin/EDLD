@@ -14,7 +14,6 @@ until both hold.
 The swap, by platform:
   Linux    the binary is replaced in place (a running file can be)
   Windows  the running .exe is renamed to .exe.old, the new one put in its place
-  macOS    the .app is renamed to .app.old, the new .app put in its place
 
 ``.old`` stays for one start, so ``--rollback`` can put it back, and is
 removed at the start after. A copy run from source, or from a folder it
@@ -63,8 +62,6 @@ class UpdateError(Exception):
 def platform_name() -> str:
     if sys.platform.startswith("win"):
         return "windows"
-    if sys.platform == "darwin":
-        return "macos"
     return "linux"
 
 
@@ -73,21 +70,13 @@ def frozen() -> bool:
 
 
 def target() -> Path:
-    """What is replaced: the binary, or on macOS the .app holding it."""
-    exe = Path(sys.executable).resolve()
-    if platform_name() == "macos":
-        for p in exe.parents:
-            if p.suffix == ".app":
-                return p
-    return exe
+    """What is replaced: the running binary."""
+    return Path(sys.executable).resolve()
 
 
 def executable(path: Path | None = None) -> Path:
-    """The program inside ``path`` (the target when None)."""
-    t = path or target()
-    if t.suffix == ".app":
-        return t / "Contents" / "MacOS" / Path(sys.executable).name
-    return t
+    """The program at ``path`` (the target when None)."""
+    return path or target()
 
 
 def asset_name(version: str) -> str:
@@ -102,8 +91,6 @@ def blocked() -> str:
     if not frozen():
         return "EDLD is running from source: update it with git."
     t = target()
-    if platform_name() == "macos" and "/AppTranslocation/" in str(t):
-        return "Move EDLD to Applications first; macOS runs it from a read-only copy."
     if not os.access(t.parent, os.W_OK) or not os.access(t, os.W_OK):
         return f"EDLD cannot write to {t.parent}."
     import importlib.util
@@ -224,7 +211,7 @@ def sha256(path: Path) -> str:
 @dataclass
 class Staged:
     version: str
-    new: Path           # the unpacked binary or .app
+    new: Path           # the unpacked binary
     folder: Path        # where it was staged
 
 
@@ -245,16 +232,6 @@ def _unpack(archive: Path, into: Path) -> Path:
         out = into / name
         out.chmod(0o755)
         return out
-    if plat == "macos":
-        subprocess.run(["ditto", "-x", "-k", str(archive), str(into)], check=True,
-                       capture_output=True)
-        app = next(into.glob("*.app"), None)
-        if app is None:
-            raise UpdateError("The archive has no app.")
-        if _signed(target()):
-            if not _signed(app):
-                raise UpdateError("The new app's code signature does not check.")
-        return app
     with zipfile.ZipFile(archive) as zf:
         member = next((n for n in zf.namelist() if Path(n).name.lower() == name.lower()), None)
         if member is None:
@@ -263,12 +240,6 @@ def _unpack(archive: Path, into: Path) -> Path:
         with zf.open(member) as src, open(out, "wb") as dst:
             shutil.copyfileobj(src, dst)
         return out
-
-
-def _signed(app: Path) -> bool:
-    r = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)],
-                       capture_output=True)
-    return r.returncode == 0
 
 
 def prepare(info: dict, progress=None, opener=urlopen) -> Staged:

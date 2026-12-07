@@ -6,7 +6,7 @@
 **Commander monitoring dashboard for Elite Dangerous**
 
 [![Elite Dangerous](https://img.shields.io/badge/Game-Elite%20Dangerous-orange?style=flat-square)](https://www.elitedangerous.com)
-[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20macOS-blue?style=flat-square)]()
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-blue?style=flat-square)]()
 
 [![GitHub release](https://img.shields.io/github/v/release/indevlin/EDLD?style=flat-square)](https://github.com/indevlin/EDLD/releases)
 [![GitHub stars](https://img.shields.io/github/stars/indevlin/EDLD?style=flat-square)](https://github.com/indevlin/EDLD/stargazers)
@@ -31,7 +31,7 @@ EDCARS on the desktop · EDCARS in a terminal · Terminal scroll · EDAM on your
 
 ## Overview
 
-EDLD is a CMDR career and real-time session monitoring dashboard for Elite Dangerous, running on Linux, Windows and macOS. It tails your journal and presents the same dashboard three ways — EDCARS, a console-styled desktop window and the default; the same EDCARS layout in a terminal; or a scrolling feed — tracking everything you do across combat, trade, mining, exploration, missions, exobiology, PowerPlay and on foot.
+EDLD is a CMDR career and real-time session monitoring dashboard for Elite Dangerous, running on Linux and Windows. It tails your journal and presents the same dashboard three ways — EDCARS, a console-styled desktop window and the default; the same EDCARS layout in a terminal; or a scrolling feed — tracking everything you do across combat, trade, mining, exploration, missions, exobiology, PowerPlay and on foot.
 
 Around the dashboard it can draw a stats overlay over the game for streaming, keep a dossier of your commander and fleet as a web page and Markdown files, share surface-mining finds with a squadron through a Google Sheet, and serve the dashboard to the EDAM app on a phone or tablet.
 
@@ -63,7 +63,7 @@ All game state flows through a unified `DataProvider` — CAPI when authenticate
 | ⛏️ **Mining Window** | Ring Hotspots and Surface Sites, the same tables as the shared survey sheet, each with a filter and an Edit button on every row; double-click a cell to change it in place. Hotspots come from your Detailed Surface Scanner ring maps, past and present, with ring type and reserve level from the planet's scan; overlap and its note are yours to add. In the Role slot while you fly a mining ship |
 | 📊 **Session Statistics** | Tabbed activity dashboard — Combat, Trade, Mining, Exploration, Missions, Exobiology, Odyssey (on foot, SRV, settlements, taxis), PowerPlay and Income — showing totals and /hr rates |
 | 🖵 **EDCARS in a Terminal** | The EDCARS layout in a terminal (`--dasht`): the rail of sections, the strip of facts under the header, and Ctrl+1 to Ctrl+9 (or F1 to F9) between sections. Runs on any machine with Python and a modern terminal, over SSH included |
-| 🖥️ **Desktop Window** | EDCARS as a native PySide6 window on Linux, Windows and macOS, with real menus and full platform window controls |
+| 🖥️ **Desktop Window** | EDCARS as a native PySide6 window on Linux and Windows, with real menus and full platform window controls |
 | 🎛️ **EDCARS** | The default interface, for the desktop window and EDAM: a console with a header band that keeps the commander and squadron, vessel, cargo, location, fuel, hull, game mode and the local time in view, and a rail of sections — Alerts, Command, Helm, Role, Objectives, Navigation, Assets, Session — each one to three framed windows. An urgent alert pulses the Alerts pill, or switches to it. Four consoles to dress it in: EDCARS's own, ORDER (an Imperial fleet console), REBEL (a Rebel ops board) and ROGUE (an independent freighter's cockpit), each with a matching theme, on the desktop and on EDAM; Options and every dialog wear the console too ([guide](docs/EDCARS.md)) |
 | 🎭 **Role Slot** | One place on the rail for what you are doing, with one switch. In a ship it is the ship's role — Mining, Exploration & Exobiology or Trade — shown as that role's window; each ship's role is guessed from its fitting until you set one, and what you set stays. In an SRV it is Mining, Exobiology, Combat or Vehicle, and on foot Exobiology, Combat or On foot, shown as the Surface panel in the matching mode; each SRV type keeps its role as a ship does. The pill says the role: ROLE: MINING |
 | ⚔️ **Ground Combat** | The Role slot's Combat on foot, for ground conflict zones: the war and your side, kills and bonds and their rate, drops, deaths and what killed you, your suit's health and loadout, and supplies carried and used. Starts with your first kill bond or drop. Ship and ground zones are recorded as you play them |
@@ -155,7 +155,7 @@ it is the largest dependency by far and nothing else needs it; without it, a
 plain `./edld.py` opens EDCARS in the terminal and says why. Set `EDLD_INSTALL_GUI=yes` or `=no` to answer ahead of
 time in a scripted install.
 
-### Windows and macOS
+### Windows
 
 Download the binary for your platform from the
 [Releases page](https://github.com/indevlin/EDLD/releases) and run it. No Python
@@ -241,7 +241,6 @@ desktop window carries all of them on its menus as well.
 |---|---|
 | Linux | `~/.local/share/EDLD/` (`$XDG_DATA_HOME/EDLD` if set); `~/.config/EDLD` is a symlink to it |
 | Windows | `%LOCALAPPDATA%\EDLD\` |
-| macOS | `~/Library/Application Support/EDLD/` |
 
 Each commander's data — the dossier included — is under `commanders/<FID>/`
 there, and data that is the same whoever finds it, such as the surface survey,

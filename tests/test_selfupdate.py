@@ -81,7 +81,7 @@ def test_the_manifest_gives_each_files_digest():
     m = b"abc123  EDLD-1-linux.tar.gz\ndef456 *EDLD-1-windows.zip\n"
     assert S.digest_in(m, "EDLD-1-windows.zip") == "def456"
     with pytest.raises(S.UpdateError):
-        S.digest_in(m, "EDLD-1-macos.zip")
+        S.digest_in(m, "EDLD-server-1-linux.tar.gz")
 
 
 # ── the swap, on Linux ────────────────────────────────────────────────────────

@@ -8,7 +8,6 @@
 * **Linux** — XDG desktop entries in ``~/.local/share/applications``, made by
   ``--shortcuts`` (install.sh runs it). The terminal interfaces are marked
   ``Terminal=true`` so the desktop opens them in a terminal.
-* **macOS** — the app bundle is the launcher; there is nothing to add.
 
 EDLD-server gets one shortcut, its terminal event log.
 """
@@ -278,9 +277,6 @@ def install(server_build: bool = False) -> list[str]:
         if stale:
             _windows_remove(sorted(stale))
         made = _windows_install(mode_list, server_build)
-    elif sys.platform == "darwin":
-        raise ShortcutError("on macOS the EDLD app is the launcher; "
-                            "start the other interfaces from a terminal")
     else:
         made = _xdg_install(mode_list, server_build)
     _write_marker(_wanted(server_build), server_build)
@@ -293,8 +289,6 @@ def remove(server_build: bool = False) -> list[str]:
         names = set(_read_marker(server_build).get("entries") or [])
         names |= set(_wanted(server_build)["entries"])
         gone = _windows_remove(sorted(names))
-    elif sys.platform == "darwin":
-        gone = []
     else:
         gone = _xdg_remove(server_build)
     _write_marker({"removed": True}, server_build)
