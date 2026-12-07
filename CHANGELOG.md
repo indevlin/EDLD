@@ -15,7 +15,7 @@ Last updated: 20261206
 ### Fixed: Squad Goals event form
 - Reward tiers can be entered in any order and show highest first; the help says to enter the top tier first.
 - The tiers and shares tables grow with their rows instead of showing two or three behind a scroll bar, and the Add row and Remove row buttons stay clear below the last row. Add row opens the new row for typing.
-- An event with a station shows it ("Station: Hutton Orbital") in the Events tab and the terminal, as the Discord posts now do. An event saved before this shows the station's market number until it is saved again.
+- An event with a station shows it ("Station: Hutton Orbital") in the Events tab and the terminal, as the Discord posts now do. Needs the ED Commanders server from this release, which also names the station of an event saved before.
 - The commodity filter shows only for measures it applies to (tons refined, tons sold, credits from sales, tons delivered to construction), and nothing is sent for it otherwise.
 - A failed commodity check on Save now says so on the form instead of leaving it at "Saving…".
 
