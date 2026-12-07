@@ -122,6 +122,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         "Resurrect",
         "LoadGame",          # what the game resumed in
         "ScanOrganic",       # an exobiology sample, joined to a position
+        "Bounty", "FactionKillBond", "UnderAttack", "ShieldState", "CommitCrime",  # fights
     ]
 
     RETURN_PANELS = modes.RETURN_PANELS
@@ -298,6 +299,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._on_situation_event(name, event, state)
         elif name == "ScanOrganic":
             self._on_sample(event, state)
+        elif name in ("Bounty", "FactionKillBond", "UnderAttack", "ShieldState", "CommitCrime"):
+            self._on_fight_event(name, event, state)
         elif name == "LeaveBody":
             self._clear_pin()
             self._save_cover()
@@ -329,42 +332,186 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             return "foot"
         return "ship"
 
-    def surface_mode(self) -> str:
-        """The mode the Surface panel shows: one picked by hand for this
-        situation, else the situation's default."""
+    def _outing(self) -> dict:
+        """situation → (mode, how it came about) for this outing."""
+        out = getattr(self, "_outing_modes", None)
+        if out is None:
+            out = self._outing_modes = {}
+        return out
+
+    def _resolve(self, situation: str, source: str | None = None,
+                 source_mode: str | None = None) -> tuple[str, str]:
+        """The mode on entering ``situation`` this outing, and how it came about."""
+        held = self._outing().get(situation)
+        if held is not None:
+            return held
+        p = self.surface_prefs()
+        mode = modes.kept(p, situation)
+        how = "kept"
+        if mode is None and source is not None:
+            mode = modes.carry(source, source_mode or "", situation)
+            how = "carried"
+        if mode is None:
+            mode, how = p["defaults"].get(situation, "vehicle"), "default"
+        return mode, how
+
+    def _base_mode(self) -> tuple[str, str]:
         sit = self.situation()
-        over = getattr(self, "_mode_override", None)
-        if over is not None and over[0] == sit:
-            return over[1]
-        return self.surface_prefs()["defaults"].get(sit, "vehicle")
+        return self._outing().get(sit) or self._resolve(sit)
+
+    def surface_mode(self) -> str:
+        """The mode the Surface panel shows: Combat while fighting, else this
+        outing's mode for the situation."""
+        if self.fighting():
+            return "combat"
+        return self._base_mode()[0]
 
     def mode_chosen(self) -> bool:
-        over = getattr(self, "_mode_override", None)
-        return over is not None and over[0] == self.situation()
+        """Set for the moment rather than kept: picked by hand, carried in, or a fight."""
+        return self.fighting() or self._base_mode()[1] in ("picked", "carried")
+
+    def mode_why(self) -> str:
+        """Why the mode is what it is, in a few words."""
+        sit = self.situation()
+        name = modes.SITUATION_LABEL.get(sit, sit)
+        if self.fighting():
+            return "for this conflict zone" if self.in_ground_zone() else "while fighting"
+        how = self._base_mode()[1]
+        if how == "picked":
+            return "for this outing"
+        if how == "carried":
+            came = getattr(self, "_carried_from", {}).get(sit, "")
+            if came == "foot":
+                return "carried in from on foot"
+            return f"carried in from the {modes.SITUATION_LABEL.get(came, came)}" if came else "carried in"
+        return "your role on foot" if sit == "foot" else f"the {name}'s role"
 
     def set_mode(self, mode: str) -> str:
         if mode not in modes.MODE_LABEL:
             return "no such mode"
-        self._mode_override = (self.situation(), mode)
+        if self.fighting() and mode != "combat":
+            self._fight_waived = True
+        self._outing()[self.situation()] = (mode, "picked")
         self._live_changed()
-        return f"{modes.MODE_LABEL[mode]} until you next get in or out"
+        return f"{modes.MODE_LABEL[mode]} for this outing"
 
     def clear_mode(self) -> None:
         """Back to the situation's own mode."""
-        self._mode_override = None
+        self._outing().pop(self.situation(), None)
+        self._outing()[self.situation()] = self._resolve(self.situation())
         self._live_changed()
 
     def next_mode(self) -> str:
         ids = [m for m, _l in modes.MODES]
         return self.set_mode(ids[(ids.index(self.surface_mode()) + 1) % len(ids)])
 
+    # ── fights: Combat while one lasts ───────────────────────────────────────
+
+    def in_ground_zone(self) -> bool:
+        cz = (getattr(getattr(self, "_core", None), "_plugins", None) or {}).get("combat_zones")
+        zone = getattr(getattr(cz, "tracker", None), "zone", None)
+        return zone is not None and getattr(zone, "kind", "") == "ground"
+
+    def fighting(self) -> bool:
+        """Out of the ship, in a ground conflict zone or with a sign of a fight
+        in the last FIGHT_QUIET_S, unless a mode was picked by hand during it."""
+        if self.situation() == "ship" or getattr(self, "_fight_waived", False):
+            return False
+        return self._fight_live()
+
+    def _fight_live(self) -> bool:
+        if self.in_ground_zone():
+            return True
+        at = getattr(self, "_fight_at", None)
+        return at is not None and time.time() - at < modes.FIGHT_QUIET_S
+
+    def note_fight(self) -> None:
+        """A sign of a fight: shot at, shooting, a kill, a weapon in hand."""
+        if self.situation() == "ship":
+            return
+        was = self.fighting()
+        self._fight_at = time.time()
+        if not was and self.fighting():
+            self._fight_changed()
+
+    def _fight_changed(self) -> None:
+        self._live_changed()
+        roles = (getattr(getattr(self, "_core", None), "_plugins", None) or {}).get("roles")
+        if roles is not None and hasattr(roles, "_changed"):
+            roles._changed()
+
+    def _on_fight_event(self, name: str, event: dict, state) -> None:
+        if getattr(state, "in_preload", False) or self.situation() == "ship":
+            return
+        if name == "ShieldState":
+            if event.get("ShieldsUp") is False and self.situation() == "foot":
+                self.note_fight()
+        elif name == "UnderAttack":
+            if event.get("Target") in (None, "You"):
+                self.note_fight()
+        elif name == "CommitCrime":
+            kind = str(event.get("CrimeType") or "").lower()
+            if any(w in kind for w in ("murder", "assault", "damag", "fire")):
+                self.note_fight()
+        else:
+            self.note_fight()
+
+    def tick(self, state) -> None:
+        """Status.json's signs of a fight, and Combat handing back once it ends."""
+        if getattr(state, "in_preload", False):
+            return
+        if self.situation() != "ship":
+            health = getattr(state, "suit_health", None)
+            last = getattr(self, "_last_health", None)
+            hurt = (health is not None and last is not None and health < last - 0.005
+                    and not getattr(state, "suit_hazard", False))
+            self._last_health = health
+            if hurt or getattr(state, "suit_armed", False) or getattr(state, "srv_turret", False):
+                self.note_fight()
+        else:
+            self._last_health = None
+        live = self._fight_live()
+        if not live and (getattr(self, "_fight_at", None) is not None
+                         or getattr(self, "_fight_waived", False) or getattr(self, "_fight_was", False)):
+            shown = getattr(self, "_fight_was", False) and not getattr(self, "_fight_waived", False)
+            self._fight_at = None
+            self._fight_waived = False
+            if shown:
+                self._fight_changed()
+        self._fight_was = live
+
+    def _end_fight(self) -> None:
+        self._fight_at = None
+        self._fight_waived = False
+        self._last_health = None
+
+    # ── getting in and out ───────────────────────────────────────────────────
+
     def _enter(self, situation: str, state, bring_up: bool = True) -> None:
-        """The situation changed: a mode picked by hand lapses, and deploying
-        an SRV or stepping out on foot may bring up the Surface panel (getting
-        back into the SRV does not: the commander is already out there)."""
-        was = getattr(self, "_situation", None)
+        """The situation changed: boarding the ship ends the outing; anything
+        else takes its mode by _resolve, carried from where the commander was;
+        deploying an SRV or stepping out on foot may bring up the Surface panel
+        (getting back into the SRV does not: the commander is already out there)."""
+        was = getattr(self, "_situation", None) or self.situation()
+        if situation == "ship":
+            self._outing_modes = {}
+            self._carried_from = {}
+            self._end_fight()
+        elif situation not in self._outing():
+            if was == "ship":
+                roles = (getattr(getattr(self, "_core", None), "_plugins", None) or {}).get("roles")
+                fn = getattr(roles, "ship_role", None)
+                try:
+                    src_mode = fn() if fn is not None else ""
+                except Exception:
+                    src_mode = ""
+            else:
+                src_mode = (self._outing().get(was) or self._resolve(was))[0]
+            mode, how = self._resolve(situation, was, src_mode)
+            self._outing()[situation] = (mode, how)
+            if how == "carried":
+                self._carried_from = {**getattr(self, "_carried_from", {}), situation: was}
         self._situation = situation
-        self._mode_override = None
         live = not getattr(state, "in_preload", False)
         if situation == "ship":
             if getattr(self, "_surfaced", False) and live:
@@ -375,6 +522,15 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._surfaced = True
             self._post(("panel_switch", ("srv-out", "role")))
         self._live_changed()
+
+    def _fresh(self, situation: str) -> None:
+        """A new outing in ``situation`` with nothing carried into it."""
+        self._outing_modes = {}
+        self._carried_from = {}
+        self._end_fight()
+        self._situation = situation
+        if situation != "ship":
+            self._outing()[situation] = self._resolve(situation)
 
     def _on_situation_event(self, name: str, event: dict, state) -> None:
         # Back aboard the ship from the surface: no map in the ship until it is next out of it or at another body.
@@ -391,7 +547,12 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._clear_pin()
             self._enter("ship", state)
         elif name == "Disembark":
-            if event.get("Taxi") or not event.get("OnPlanet", True):
+            if not event.get("OnPlanet", True):
+                return
+            if event.get("Taxi"):
+                # A taxi or dropship drop-off: a new outing, nothing carried.
+                self._fresh("foot")
+                self._live_changed()
                 return
             if event.get("SRV"):
                 self._set_pin(state)
@@ -401,12 +562,11 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             if event.get("SRV"):
                 self._enter(getattr(self, "_srv_situation", None) or "srv", state,
                             bring_up=False)
-            elif not event.get("Taxi"):
+            else:
                 self._enter("ship", state)
         elif name in ("Died", "Resurrect"):
             self._clear_pin()
-            self._situation = "ship"
-            self._mode_override = None
+            self._fresh("ship")
             self._surfaced = False
         elif name == "LoadGame":
             self._clear_pin()
@@ -414,12 +574,11 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             from data.ships import SRV_TYPE_NAMES
             if raw in SRV_TYPE_NAMES:
                 self._srv_situation = modes.srv_situation(raw)
-                self._situation = self._srv_situation
+                self._fresh(self._srv_situation)
             elif "suit" in raw:
-                self._situation = "foot"
+                self._fresh("foot")
             else:
-                self._situation = "ship"
-            self._mode_override = None
+                self._fresh("ship")
 
     def surface_prefs(self) -> dict:
         """core/surface_modes.py's settings, as saved for this commander."""
@@ -434,12 +593,21 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                     raw = {}
             p = self._surface_prefs = modes.prefs(raw)
         return {"defaults": dict(p["defaults"]), "show": dict(p["show"]),
-                "return": p["return"]}
+                "set": list(p["set"]), "return": p["return"]}
 
     def set_surface_prefs(self, defaults: dict | None = None, show: dict | None = None,
                           ret: str | None = None) -> dict:
+        """``defaults`` sets each situation's kept mode; "" makes it automatic."""
         p = self.surface_prefs()
-        p["defaults"].update(defaults or {})
+        chosen = set(p["set"])
+        for k, v in (defaults or {}).items():
+            if v:
+                p["defaults"][k] = v
+                chosen.add(k)
+            else:
+                p["defaults"][k] = modes.DEFAULT_MODES.get(k, "vehicle")
+                chosen.discard(k)
+        p["set"] = sorted(chosen)
         p["show"].update(show or {})
         if ret is not None:
             p["return"] = ret
@@ -1481,7 +1649,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                 "system_name": self._system_name, "deposits": [],
                 "rigs": self.rig_view(pos),
                 "mode": self.surface_mode(), "situation": self.situation(),
-                "chosen": self.mode_chosen(), "pin": pin,
+                "chosen": self.mode_chosen(), "why": self.mode_why(), "pin": pin,
                 "pin_reading": nav.reading(pos, pin, radius) if pin is not None else None,
                 "samples": self.sample_view(pos)}
         if self._system_address is None or self._body_id is None:

@@ -302,6 +302,12 @@ def _poll_status_json(
                          state.suit_temperature, state.suit_weapon) = vitals
                         if gui_queue:
                             gui_queue.put(("plugin_refresh", "surface_live"))
+                    # Signs of a fight out of the ship (components/surface_mining.py):
+                    # a weapon in hand, the SRV's turret, harm the weather cannot explain.
+                    weapon = str(data.get("SelectedWeapon") or "") if on_foot else ""
+                    state.suit_armed = weapon.lower().startswith("$wpn_")
+                    state.suit_hazard = bool(flags2 & 0xF40)
+                    state.srv_turret = bool(flags & 0x04000000) and bool(flags & 0x2000)
                     if has_ll:
                         state.surface_latitude  = data.get("Latitude")
                         state.surface_longitude = data.get("Longitude")

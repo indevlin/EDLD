@@ -163,6 +163,9 @@ class OverlayClient:
         self._caps = OverlayCapabilities()
         self._last_error = ""
         self.fonts: list[str] = []
+        #: The panel the pointer rests on ("" for none), and since when (monotonic).
+        self.hover = ""
+        self.hover_since = 0.0
 
     @property
     def capabilities(self) -> OverlayCapabilities:
@@ -262,6 +265,14 @@ class OverlayClient:
                           f"geometry={data.get('geometry')}, "
                           f"screen={data.get('screen')}, "
                           f"alpha={data.get('alpha')}")
+                continue
+            if data.get("event") == "hover":
+                by = getattr(self, "_hover_by", {})
+                by[str(data.get("window") or "top")] = str(data.get("group") or "")
+                self._hover_by = by
+                group = next((g for g in by.values() if g), "")
+                if group != self.hover:
+                    self.hover, self.hover_since = group, time.monotonic()
                 continue
             if data.get("event") == "error":
                 self._last_error = str(data.get("message", ""))

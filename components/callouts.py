@@ -4,9 +4,11 @@ Sounds        One switch and a volume for every cue (core/sounds.py), and a
               cue on targeting a system: never reported, reported but not
               fully scanned, or done.
 Firsts watch  An undiscovered system on arrival; a world no one has mapped
-              when the commander maps it; ground no one has set foot on, on
-              touching down and on stepping out. From the Scan's own
-              WasDiscovered / WasMapped / WasFootfalled.
+              when the commander maps it; ground no one has set foot on, the
+              moment a scan shows it, again on touching down, and on stepping
+              out. From the Scan's own WasDiscovered / WasMapped /
+              WasFootfalled. The system's untrodden worlds are listed in the
+              alerts panel until each is set foot on or the commander leaves.
 Exobiology    A genus not yet in the commander's codex for this region,
               when the surface scan reveals it; a sample run left
               unfinished on heading for supercruise, while there is still
@@ -112,8 +114,11 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
                 case "FSDTarget":
                     self._on_target(event, state)
                 case "FSDJump" | "CarrierJump" | "Location":
-                    self._scans.clear()
-                    self._system = str(event.get("StarSystem") or "")
+                    system = str(event.get("StarSystem") or "")
+                    if system != self._system:
+                        self._scans.clear()
+                        self._footfall_notice()
+                    self._system = system
                 case "Scan":
                     self._on_scan(event, state)
                 case "FSSAllBodiesFound":
@@ -194,10 +199,13 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
         body = str(event.get("BodyName") or "")
         if not body or event.get("ScanType") == "NavBeaconDetail":
             return
+        before = self._scans.get(body) or {}
         self._scans[body] = {
             "was_discovered": bool(event.get("WasDiscovered")),
             "was_mapped": bool(event.get("WasMapped")),
-            "was_footfalled": event.get("WasFootfalled"),
+            "was_footfalled": True if before.get("trodden") else event.get("WasFootfalled"),
+            "told": before.get("told", False),
+            "trodden": before.get("trodden", False),
             "landable": bool(event.get("Landable")),
             "star": bool(event.get("StarType")),
             "distance": event.get("DistanceFromArrivalLS"),
@@ -210,6 +218,30 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
             callout.say(self.core, "FirstsWatch", "✨",
                         f"{self._system or body}: undiscovered system",
                         sigil="*  EXPL", sound="found")
+        s = self._scans[body]
+        if s["landable"] and s["was_footfalled"] is False and not s.get("told"):
+            s["told"] = True
+            callout.say(self.core, "FirstsWatch", "👣",
+                        f"{body}: no one has set foot here — land for first footfall",
+                        sigil="*  EXPL", sound="found")
+            self._footfall_notice()
+
+    def untrodden(self) -> list[str]:
+        """Landable bodies scanned in this system that no one has set foot on."""
+        return [b for b, s in self._scans.items() if s["landable"] and s["was_footfalled"] is False]
+
+    def _footfall_notice(self) -> None:
+        """The alerts panel's line for this system's untrodden worlds."""
+        alerts = (getattr(self.core, "_plugins", None) or {}).get("alerts")
+        if alerts is None or self._quiet(getattr(self.core, "state", None)):
+            return
+        bodies = self.untrodden() if self.settings().get("FirstsWatch", True) else []
+        if not bodies:
+            alerts.drop_notice("footfall")
+            return
+        sys = self._system
+        short = [b[len(sys):].strip() or b if sys and b.startswith(sys) else b for b in bodies]
+        alerts.push_notice("footfall", "👣", "First footfall open: " + ", ".join(short))
 
     def _on_all_found(self, event: dict, state) -> None:
         if self._quiet(state) or not self.settings().get("FirstsWatch", True):
@@ -248,8 +280,10 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
             return
         if s["was_footfalled"] is False:
             s["was_footfalled"] = True
+            s["trodden"] = True
             callout.say(self.core, "FirstsWatch", "👣", f"{body}: first footfall",
                         sigil="*  EXPL", sound="found")
+            self._footfall_notice()
 
     # ── Exobiology ───────────────────────────────────────────────────────────
 

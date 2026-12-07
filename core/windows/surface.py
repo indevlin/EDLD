@@ -168,8 +168,8 @@ def _deposit_rows(view: dict) -> list:
 def _mode_rows(view: dict) -> list:
     from core import surface_modes as M
     mode, sit = view["mode"], view["situation"]
-    why = "until you next get in or out" if view["chosen"] else \
-        f"the {M.SITUATION_LABEL.get(sit, sit)}'s role"
+    why = view.get("why") or ("for this outing" if view["chosen"] else
+                              f"the {M.SITUATION_LABEL.get(sit, sit)}'s role")
     return [R.kv("Mode", f"{M.MODE_LABEL[mode]} — {why}", "val highlight")]
 
 

@@ -3,6 +3,9 @@
 Maintains a deque of the last 5 alert events with monotonic timestamps.
 
 Dashboard block: alerts (full width).
+Overlay panel: alerts (HUD) — callouts raised as alerts and lasting notices,
+not what the game's own HUD already shows; one or three lines, stepping
+through the rest while the pointer rests on it.
 """
 
 import time
@@ -43,6 +46,14 @@ class AlertsPlugin(BasePlugin):
         # Hull/shield reset after rebuy
         "Resurrect",
     ]
+
+    OVERLAY_PANELS = ("alerts",)
+    OVERLAY_CATEGORY = {"alerts": "hud"}
+    #: The overlay's Shows picker for the panel: how many lines it takes.
+    OVERLAY_SHOWS = {"alerts": ("1 line", "3 lines")}
+    OVERLAY_SCOPE = "1 line"
+    #: Seconds each step lasts while the pointer rests on the panel.
+    OVERLAY_STEP_S = 1.5
 
     DEFAULT_COL    = 0
     DEFAULT_ROW    = 10
@@ -129,6 +140,8 @@ class AlertsPlugin(BasePlugin):
             level = int(loglevel)
 
         self._push(emoji, text, urgent=urgent)
+        if self.alert_queue and self.alert_queue[0].get("text") == text:
+            self.alert_queue[0]["external"] = True
         try:
             self.core.emitter.emit(
                 msg_term=msg_term or text,
@@ -495,6 +508,38 @@ class AlertsPlugin(BasePlugin):
         self.faults.clear()
         if self.core.gui_queue:
             self.core.gui_queue.put(("alerts_update", None))
+
+    # ── the overlay ──────────────────────────────────────────────────────────
+
+    def overlay_items(self) -> list[dict]:
+        """What the overlay panel lists: alerts raised by callouts and other
+        sources until they fade, newest first, then lasting notices."""
+        now = time.monotonic()
+        fresh = [a for a in list(self.alert_queue)
+                 if a.get("external") and now - a["mono_time"] < self.FADE_END]
+        return fresh + list(self.faults)
+
+    def overlay_panel(self, panel_id: str, ctx):
+        from core.overlay_panels import Panel
+        if panel_id != "alerts":
+            return None
+        items = self.overlay_items()
+        if not items:
+            return None
+        lines = 3 if str(getattr(self, "OVERLAY_SCOPE", "")).startswith("3") else 1
+        start = 0
+        if len(items) > lines:
+            ov = (getattr(self.core, "_plugins", None) or {}).get("overlay")
+            fn = getattr(ov, "hovered_since", None)
+            since = fn("alerts") if fn is not None else None
+            if since is not None:
+                start = int((time.monotonic() - since) / self.OVERLAY_STEP_S) % len(items)
+        shown = [items[(start + i) % len(items)] for i in range(min(lines, len(items)))]
+        rows = [("", f"{a.get('emoji', '')} {a.get('text', '')}".strip()) for a in shown]
+        if len(items) > lines:
+            label, text = rows[0]
+            rows[0] = (label, f"{text}  ({start + 1}/{len(items)})")
+        return Panel(id="alerts", rows=rows)
 
     def opacity_for(self, alert: dict) -> float:
         """Return current display opacity for an alert based on its age."""

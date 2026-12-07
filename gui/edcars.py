@@ -403,7 +403,8 @@ class RolePage(QWidget):
         self.role_box.setToolTip(
             "In the ship: this ship's role, guessed from its fitting until you pick "
             "one, or a look at Surface. In an SRV or on foot: what you are doing out "
-            "there, until you next get in or out.")
+            "there, carried from the ship or the SRV until you set one, and Combat "
+            "while fighting.")
         self.role_box.activated.connect(self._on_role)
         bar.addWidget(self.role_box)
         self.why = QLabel()

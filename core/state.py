@@ -255,6 +255,11 @@ class MonitorState:
         self.suit_oxygen = None
         self.suit_temperature = None
         self.suit_weapon = None
+        #: From Status.json: a weapon in hand on foot, cold, heat or low oxygen
+        #: on foot, the SRV's turret view in use.
+        self.suit_armed = False
+        self.suit_hazard = False
+        self.srv_turret = False
         #: Limpet controllers fitted (Loadout), by kind: "prospector",
         #: "collection", "repair", ... — the undocking limpet reminder.
         self.ship_limpet_controllers: list[str] = []

@@ -273,3 +273,109 @@ def test_settings_dialog_and_mode_selector(tmp_path):
     b.show()
     b.refresh_data()
     assert not hasattr(b, "_mode"), "the mode is the Role slot's switch"
+
+
+# ── The role through an outing ────────────────────────────────────────────────
+
+def _ship(p, role):
+    p._core._plugins["roles"] = SimpleNamespace(ship_role=lambda: role, _changed=lambda: None)
+
+
+def test_prefs_say_which_modes_were_set():
+    assert M.prefs({})["set"] == []
+    old = M.prefs({"defaults": {**M.DEFAULT_MODES, "nomad": "combat"}})
+    assert old["set"] == ["nomad"], "saved before 'set': only what differs was set by hand"
+    assert M.kept(old, "nomad") == "combat" and M.kept(old, "rhino") is None
+    assert M.carry("ship", "exploration", "rhino") == "exobiology"
+    assert M.carry("ship", "mining", "foot") is None and M.carry("ship", "trade", "nomad") is None
+    assert M.carry("nomad", "vehicle", "foot") == "foot"
+    assert M.carry("foot", "foot", "rhino") == "vehicle"
+    assert M.carry("rhino", "mining", "foot") is None
+
+
+def test_the_ship_role_carries_out_until_a_vehicle_has_its_own(tmp_path):
+    p = _plugin(tmp_path)
+    _ship(p, "exploration")
+    p.on_event({"event": "LaunchSRV", "SRVType": "mev_rhino"}, LIVE)
+    assert p.surface_mode() == "exobiology" and p.mode_chosen()
+    assert p.mode_why() == "carried in from the Ship"
+    p.on_event({"event": "Disembark", "SRV": True, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "exobiology", "the SRV's mode carries on foot"
+    p.on_event({"event": "Embark", "SRV": True}, LIVE)
+    assert p.surface_mode() == "exobiology"
+    p.on_event({"event": "DockSRV", "SRVType": "mev_rhino"}, LIVE)
+    p.set_surface_prefs(defaults={"rhino": "mining"})
+    p.on_event({"event": "LaunchSRV", "SRVType": "mev_rhino"}, LIVE)
+    assert p.surface_mode() == "mining" and not p.mode_chosen(), "the Rhino's own role"
+    p.on_event({"event": "Disembark", "SRV": True, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "foot", "mining does not carry on foot"
+    p.on_event({"event": "Embark", "SRV": True}, LIVE)
+    p.on_event({"event": "DockSRV", "SRVType": "mev_rhino"}, LIVE)
+    p.set_surface_prefs(defaults={"rhino": ""})
+    _ship(p, "trade")
+    p.on_event({"event": "LaunchSRV", "SRVType": "mev_rhino"}, LIVE)
+    assert p.surface_mode() == "mining", "nothing to carry: the table's mode"
+
+
+def test_a_vehicle_mode_carries_on_foot_unless_on_foot_has_its_own(tmp_path):
+    p = _plugin(tmp_path)
+    _ship(p, "exploration")
+    p.on_event({"event": "LaunchSRV", "SRVType": "lander01"}, LIVE)
+    p.set_mode("vehicle")
+    p.on_event({"event": "Disembark", "SRV": True, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "foot", "Vehicle carries as On foot"
+    p.set_mode("exobiology")
+    p.on_event({"event": "Embark", "SRV": True}, LIVE)
+    assert p.surface_mode() == "vehicle", "the SRV keeps its mode for the outing"
+    p.on_event({"event": "Disembark", "SRV": True, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "exobiology", "and so does on foot"
+    p.on_event({"event": "Embark", "SRV": True}, LIVE)
+    p.on_event({"event": "DockSRV", "SRVType": "lander01"}, LIVE)
+    assert p.situation() == "ship"
+    p.set_surface_prefs(defaults={"foot": "foot"})
+    p.on_event({"event": "Disembark", "SRV": False, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "foot", "on foot's own role beats the ship's"
+    p.on_event({"event": "Embark", "SRV": False, "OnPlanet": True}, LIVE)
+    p.set_surface_prefs(defaults={"foot": ""})
+    p.on_event({"event": "Disembark", "SRV": False, "Taxi": True, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "foot", "a drop-off carries nothing"
+
+
+def test_combat_while_fighting_and_back_after_a_quiet_spell(tmp_path):
+    p = _plugin(tmp_path)
+    _ship(p, "exploration")
+    st = SimpleNamespace(in_preload=False, suit_health=1.0, suit_hazard=False,
+                         suit_armed=False, srv_turret=False)
+    p.on_event({"event": "Disembark", "SRV": False, "OnPlanet": True}, LIVE)
+    p.tick(st)
+    assert p.surface_mode() == "exobiology"
+    st.suit_health = 0.8
+    p.tick(st)
+    assert p.surface_mode() == "combat" and p.mode_why() == "while fighting"
+    st.suit_health, st.suit_hazard = 0.7, True
+    p._fight_at = time.time() - M.FIGHT_QUIET_S - 1
+    p.tick(st)
+    assert p.surface_mode() == "exobiology", "the cold, not a fight"
+    p.on_event({"event": "Bounty", "Reward": 100}, LIVE)
+    assert p.surface_mode() == "combat"
+    p.set_mode("exobiology")
+    assert p.surface_mode() == "exobiology", "a pick by hand wins during the fight"
+    p._fight_at = time.time() - M.FIGHT_QUIET_S - 1
+    p.tick(st)
+    st.suit_armed = True
+    p.tick(st)
+    assert p.surface_mode() == "combat", "a weapon in hand starts the next one"
+    p.on_event({"event": "Embark", "SRV": False, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "vehicle" and not p.fighting(), "never in the ship"
+
+
+def test_a_ground_zone_is_combat_while_it_lasts(tmp_path):
+    p = _plugin(tmp_path)
+    zone = SimpleNamespace(kind="ground")
+    cz = SimpleNamespace(tracker=SimpleNamespace(zone=zone))
+    p._core._plugins["combat_zones"] = cz
+    p.on_event({"event": "Disembark", "SRV": False, "Taxi": True, "OnPlanet": True}, LIVE)
+    assert p.surface_mode() == "combat" and p.mode_why() == "for this conflict zone"
+    cz.tracker.zone = None
+    p.tick(SimpleNamespace(in_preload=False))
+    assert p.surface_mode() == "foot"

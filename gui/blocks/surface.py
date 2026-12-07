@@ -140,9 +140,12 @@ class SurfaceSettings(QDialog):
         for row, sit in enumerate(M.SETTABLE, start=1):
             grid.addWidget(QLabel(M.SITUATION_LABEL[sit]), row, 0)
             combo = QComboBox()
+            if sit != "ship":
+                combo.addItem("Automatic", "")
             for mid, label in M.MODES:
                 combo.addItem(label, mid)
-            combo.setCurrentIndex(max(0, combo.findData(prefs["defaults"][sit])))
+            cur = prefs["defaults"][sit] if sit == "ship" or sit in prefs["set"] else ""
+            combo.setCurrentIndex(max(0, combo.findData(cur)))
             grid.addWidget(combo, row, 1)
             self._modes[sit] = combo
             if sit in M.SHOWABLE:
@@ -161,7 +164,10 @@ class SurfaceSettings(QDialog):
         ret.addWidget(self._return)
         ret.addStretch(1)
         v.addLayout(ret)
-        note = QLabel("A mode picked on the panel holds until you next get in or out.")
+        note = QLabel("Automatic takes the role you come from: the ship's, or the SRV's on foot. "
+                      "A mode picked on the panel holds until you board the ship; fighting "
+                      "switches to Combat until two quiet minutes pass.")
+        note.setWordWrap(True)
         note.setProperty("role", "dim")
         v.addWidget(note)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)

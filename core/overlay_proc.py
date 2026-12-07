@@ -241,6 +241,36 @@ def _build(app, cfg: dict, window: str = "top"):
             self._outline = _flag(cfg.get("Outline"))
             self._backing_panel = _flag(cfg.get("BackingPanel"))
             self._solid_text = _flag(cfg.get("SolidText"))
+            # Input passes through, so the pointer is read rather than
+            # received: which panel it rests on is reported to the parent.
+            from PySide6.QtCore import QTimer
+            self._boxes: dict = {}
+            self._hover = ""
+            self._hover_timer = QTimer(self)
+            self._hover_timer.timeout.connect(self._poll_hover)
+            self._hover_timer.start(250)
+
+        def _poll_hover(self) -> None:
+            from PySide6.QtGui import QCursor
+            group = ""
+            if self.isVisible() and self._boxes:
+                at = QPointF(self.mapFromGlobal(QCursor.pos()))
+                group = next((g for g, r in self._boxes.items() if r.contains(at)), "")
+            if group != self._hover:
+                self._hover = group
+                _emit({"event": "hover", "window": window, "group": group})
+
+        def _measure_groups(self, p, scale: float) -> None:
+            """Each panel's box, for _poll_hover."""
+            boxes: dict = {}
+            for el in self._elements:
+                if el.get("type") != "text" or not el.get("group"):
+                    continue
+                x, _b, top, w, h, _r = self._measure(p, el, scale)
+                r = QRectF(x, top, w, h)
+                g = str(el["group"])
+                boxes[g] = r if g not in boxes else boxes[g].united(r)
+            self._boxes = boxes
 
         def set_elements(self, elements: list[dict]) -> None:
             self._elements = elements
@@ -303,6 +333,10 @@ def _build(app, cfg: dict, window: str = "top"):
                 except Exception as exc:
                     _emit({"event": "error",
                            "message": f"backing panels: {type(exc).__name__}: {exc}"})
+            try:
+                self._measure_groups(p, scale)
+            except Exception:
+                self._boxes = {}
             for el in self._elements:
                 try:
                     kind = el.get("type")
