@@ -5,7 +5,8 @@ losses, faction tallies, and ship tallies.
 """
 from __future__ import annotations
 import time
-from core.state      import normalise_ship_name, LABEL_UNKNOWN
+from core.state      import LABEL_UNKNOWN
+from data.ships      import target_display
 from core.emit       import fmt_credits, fmt_duration, Terminal
 from core.plugin_loader import BasePlugin
 from core.activity import ActivityProviderMixin
@@ -101,9 +102,8 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
 
                 if ev == "Bounty":
                     value  = event.get("TotalReward") or event["Rewards"][0]["Reward"]
-                    ship   = normalise_ship_name(
-                        event.get("Target_Localised") or event.get("Target", "Unknown")
-                    )
+                    ship   = target_display(event.get("Target", "Unknown"),
+                                            event.get("Target_Localised"))
                     victim = event.get("VictimFaction_Localised") or event.get("VictimFaction", "")
                     self.bounty_total += value
                 else:
