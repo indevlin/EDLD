@@ -6,6 +6,14 @@ Last updated: 20261207
 
 ## Released in 20261207
 
+### Fixed: font warnings and fallbacks on Linux
+- The Linux binary carried its own copy of fontconfig, freetype and expat. Where the system's fontconfig is newer (Arch, openSUSE Tumbleweed and other rolling distributions), the bundled copy could not read the system's font configuration: every launch printed dozens of "Fontconfig warning: … invalid constant used" lines, and the rules choosing the monospace, sans-serif and emoji fallbacks were skipped. EDLD now uses the system's own copies of the three, which always match its configuration.
+- The release build fails if any of the three is bundled again.
+
+### Fixed: the Linux binary needed a very new glibc
+- The Linux release was built on GitHub's newest Ubuntu image, so it needed glibc 2.43 and would not start on Ubuntu 24.04, Debian 13, Linux Mint or Pop!_OS ("version `GLIBC_2.42' not found"). It is now built on Ubuntu 22.04 and runs on any Linux with glibc 2.35 or later.
+- The release build fails if anything in the Linux binary needs a newer glibc than 2.35.
+
 ### Fixed: on-foot kills for "faction members" missions
 - An on-foot massacre asking for faction members counted only kills of soldiers and guards, so killing technicians and other workers at a settlement showed 0 until the mission was done. It now counts anyone of the target faction; a mission asking for guards still counts only guards, and one asking for citizens only citizens.
 - A murder on foot counts too, as does a kill the journal gives no victim faction for: everyone at a settlement belongs to the faction owning it, taken from the settlement approached.
