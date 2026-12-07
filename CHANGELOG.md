@@ -1,10 +1,20 @@
 # EDLD CHANGELOG
 
-Last updated: 20261205
+Last updated: 20261206
 
 ---
 
 ## Unreleased
+
+### Fixed: Squad Goals event form
+- Reward tiers can be entered in any order and show highest first; the help says to enter the top tier first.
+- The tiers and shares tables grow with their rows instead of showing two or three behind a scroll bar. Add row opens the new row for typing.
+- The commodity filter shows only for measures it applies to (tons refined, tons sold, credits from sales, tons delivered to construction), and nothing is sent for it otherwise.
+- A failed commodity check on Save now says so on the form instead of leaving it at "Saving…".
+
+### Added: ED Commanders failures in EDLD's log
+- With logging on, refusals from ED Commanders (Squad Goals saves and other leader actions, invitation codes, journal syncs) go to EDLD's log with their code, HTTP status, message and the server's reference. A server failure shows its reference on the form as well, to match against the server's fault log.
+- Requires edcmdr-core from this release.
 
 ### Fixed: on-foot massacre missions went missing
 

@@ -20,6 +20,8 @@ METRICS = {
     "bond_value": ("Combat bond value earned", "cr"), "sold_tons": ("Tons sold", "t"),
     "sold_value": ("Credits from sales", "cr"), "construction_tons": ("Tons delivered to construction", "t"),
 }
+#: Measures a commodity filter applies to.
+COMMODITY_METRICS = frozenset({"mined_tons", "sold_tons", "sold_value", "construction_tons"})
 
 _STATE = {"upcoming": "Starts in", "open": "Ends in", "settling": "Ended: reading late journal days",
           "closing": "Ended: results being made final", "closed": "Final", "cancelled": "Cancelled"}

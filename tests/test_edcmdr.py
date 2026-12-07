@@ -452,7 +452,7 @@ def test_squad_window_form(qapp):
     f.pool.setText("100M")
     f.places.setText("50, 30, 20")
     f.bands.set_rows([("50", "5"), ("100", "2")])
-    f.tiers.set_rows([("10,000", "50"), ("25k", "100")])
+    f.tiers.set_rows([("25k", "100"), ("10,000", "50")])
     f.floor.setText("10")
     f.system.setText("Ogmar")
     body = f._body(["Osmium"])
@@ -462,6 +462,15 @@ def test_squad_window_form(qapp):
                               "bands": [{"pct": 50.0, "w": 5.0}, {"pct": 100.0, "w": 2.0}], "min": 10,
                               "tiers": [{"target": 10000, "pct": 50}, {"target": 25000, "pct": 100}]}
     assert "id" not in body, "a new event: no id"
+    h2 = f.tiers.t.height()
+    f.tiers.set_rows([("30k", "100"), ("20k", "60"), ("10k", "30"), ("5k", "10")])
+    assert f.tiers.t.height() > h2, "the table grows with its rows"
+    f.measure.setCurrentIndex(f.measure.findData("bounty_value"))
+    assert not f.commodities.isVisibleTo(f), "no commodity filter for bounties"
+    f._check_commodities(then=lambda names: calls.append(("checked", names)))
+    assert calls[-1] == ("checked", []), "a hidden filter sends no commodities"
+    f.measure.setCurrentIndex(f.measure.findData("mined_tons"))
+    assert f.commodities.isVisibleTo(f)
     assert "With 10 commanders" in f.preview.text()
     assert "saved for your squadron" in f.hook.placeholderText()
     assert "23:59:59" in f.days.text() and "7 days" in f.days.text()

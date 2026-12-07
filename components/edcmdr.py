@@ -43,6 +43,7 @@ from __future__ import annotations
 import collections
 import hashlib
 import json
+import logging
 import time
 import webbrowser
 from pathlib import Path
@@ -66,6 +67,31 @@ except Exception as _e:  # pragma: no cover - only without the dependency
     EVENTS_HELP = ""
     SPEC = {"powers": [], "undelayed": [], "limits": {}, "event_metrics": []}
     Publisher = object
+
+    class ProtoError(Exception):
+        pass
+
+
+def _err_line(e: Exception) -> str:
+    return f"{type(e).__name__}: {e}"
+
+
+class _ToDebugLog(logging.Handler):
+    """edcmdr-core's log lines into EDLD's log file."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            _dbg.log(f"  [EDCMDR] {record.getMessage()}", level=record.levelname)
+        except Exception:
+            pass
+
+
+def _route_core_log() -> None:
+    lg = logging.getLogger("edcmdr")
+    if not any(isinstance(h, _ToDebugLog) for h in lg.handlers):
+        lg.addHandler(_ToDebugLog(logging.INFO))
+        lg.setLevel(logging.INFO)
+
 
 PLUGIN_VERSION = "2.0.0"
 FORGET_WINDOW = 30
@@ -215,6 +241,7 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
             self.reason = f"unavailable: {e}"
             _dbg.info(f"  [EDCMDR] {self.reason}")
             return
+        _route_core_log()
         self.engine = _Host(self, Settings(), client)
         self.engine.frontier_token = self._frontier_token
         self.engine.start()
@@ -493,10 +520,22 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
     def squad_admin(self, action: str, **body) -> dict:
         """A leader's call (see EDCMDR's PROTOCOL: save, close, finalize, cancel, invite, remove, restore,
         webhook, forget-webhook, announce, lookup). Raises ProtoError."""
-        return self.engine.event_admin(self._current(), action, **body)
+        try:
+            return self.engine.event_admin(self._current(), action, **body)
+        except ProtoError:
+            raise  # edcmdr-core logs refusals
+        except Exception as e:
+            _dbg.log(f"  [EDCMDR] squad goals {action}: {_err_line(e)}", level="WARNING")
+            raise
 
     def squad_join(self, code: str) -> dict:
-        return self.engine.event_join(self._current(), code.strip())
+        try:
+            return self.engine.event_join(self._current(), code.strip())
+        except ProtoError:
+            raise  # edcmdr-core logs refusals
+        except Exception as e:
+            _dbg.log(f"  [EDCMDR] squad goals join: {_err_line(e)}", level="WARNING")
+            raise
 
     def squad_sync_now(self) -> None:
         self.engine.sync_events_now(self._current())
