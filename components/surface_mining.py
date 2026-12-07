@@ -291,6 +291,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             was = (self._system_address, self._body_id)
             self._track_body(event)
             if name == "ApproachBody" and (self._system_address, self._body_id) != was:
+                self._ship_map_off = False
                 self.fetch_body()
         elif name in ("LaunchSRV", "DockSRV", "Disembark", "Embark", "Died",
                       "Resurrect", "LoadGame"):
@@ -303,6 +304,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._flush_pending(force=True)
             self.publish_now()
             self._body_id, self._body_name = None, ""
+            self._ship_map_off = False
 
     # ── situation, mode, the Surface panel ───────────────────────────────────
 
@@ -375,6 +377,12 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         self._live_changed()
 
     def _on_situation_event(self, name: str, event: dict, state) -> None:
+        # Back aboard the ship from the surface: no map in the ship until it is next out of it or at another body.
+        if name in ("LaunchSRV", "Disembark"):
+            self._ship_map_off = False
+        elif name == "DockSRV" or (name == "Embark" and not event.get("SRV") and not event.get("Taxi")
+                                   and event.get("OnPlanet", True)):
+            self._ship_map_off = True
         if name == "LaunchSRV":
             self._clear_pin()
             self._srv_situation = modes.srv_situation(event.get("SRVType", ""))
@@ -1223,6 +1231,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         if on_foot and self.pin() is None:
             return None
         if not pos.in_srv and not on_foot:
+            if getattr(self, "_ship_map_off", False):
+                return None
             alt = getattr(pos, "altitude", None)
             if alt is None or alt > self._MAP_SHIP_ALTITUDE_M or \
                     self._cover_for(pos, create=False) is None:

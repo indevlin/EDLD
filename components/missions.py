@@ -47,25 +47,39 @@ _MISSION_CATEGORIES = (
 _is_massacre = _massacre.is_massacre
 
 
-def foot_kill(entry: dict, event: dict) -> bool:
-    """Whether a Bounty is a kill an on-foot mission asks for: a person on
-    foot of its target faction, of its target type, after it was accepted,
-    while it is not yet done."""
+def foot_kill(entry: dict, event: dict, owner: str = "") -> bool:
+    """Whether a kill is one an on-foot mission asks for: of its target faction,
+    of its target type, after it was accepted, while it is not yet done.
+    A kill is a Bounty for a person on foot, or a murder on foot. ``owner`` is
+    the faction owning the settlement the commander is at; everyone there is
+    its member, so it stands in for a victim faction the journal leaves out."""
     if entry.get("category") != "On foot" or entry.get("status") == "Ready":
         return False
-    target = str(event.get("Target", "")).lower()
-    if "suitai" not in target or not entry.get("target_faction"):
-        return False
-    if event.get("VictimFaction") != entry["target_faction"]:
+    if not entry.get("target_faction"):
         return False
     if str(event.get("timestamp", "")) < str(entry.get("accepted", "")):
         return False
     kind = str(entry.get("target_type", "")).lower()
+    if event.get("event") == "CommitCrime":
+        if "murder" not in str(event.get("CrimeType", "")).lower() \
+                or "onfoot" not in str(event.get("CrimeType", "")).lower():
+            return False
+        return (event.get("Faction") or owner) == entry["target_faction"]
+    target = str(event.get("Target", "")).lower()
+    if "suitai" not in target:
+        return False
+    if (event.get("VictimFaction") or owner) != entry["target_faction"]:
+        return False
+    citizen = target.startswith("citizensuitai")
+    if "guard" in kind:
+        return not citizen
     if "citizen" in kind:
-        return target.startswith("citizensuitai")
-    if kind:
-        return not target.startswith("citizensuitai")
-    return True
+        return citizen
+    return True  # faction members: anyone of the faction
+
+
+#: Events that set or clear the settlement's owner.
+_SETTLEMENT_EVENTS = ("ApproachSettlement", "LeaveBody", "FSDJump", "SupercruiseEntry", "CarrierJump", "Location")
 
 
 def _mission_category(raw: str) -> str:
@@ -104,6 +118,8 @@ class MissionsPlugin(BasePlugin):
         # Kills against the massacre stack, and where they were made.
         "Bounty", "FactionKillBond", "CommitCrime", "ShipTargeted",
         "FSDJump", "Location", "CarrierJump", "SupercruiseEntry",
+        # The settlement's owner: everyone at it is a member.
+        "ApproachSettlement", "LeaveBody",
     ]
 
     DEFAULT_COL    = 0
@@ -232,11 +248,11 @@ class MissionsPlugin(BasePlugin):
                 if oldest is not None:
                     files = [f for f in sorted(idx.files(), key=journal_sort_key)
                              if journal_sort_key(f) >= journal_sort_key(oldest)]
-                    for _f, ev in idx.events(("MissionRedirected", "CargoDepot", "Bounty"),
-                                             files=files):
+                    for _f, ev in idx.events(("MissionRedirected", "CargoDepot", "Bounty", "CommitCrime")
+                                             + _SETTLEMENT_EVENTS, files=files):
                         if until and str(ev.get("timestamp", "")) >= until:
                             break
-                        if ev.get("event") == "Bounty" or (
+                        if ev.get("event") in ("Bounty", "CommitCrime") + _SETTLEMENT_EVENTS or (
                                 ev.get("MissionID") is not None and int(ev["MissionID"]) in active):
                             history.append(ev)
             except Exception as exc:
@@ -258,19 +274,30 @@ class MissionsPlugin(BasePlugin):
                 except ValueError:
                     pass
         for ev in history:
-            if ev.get("event") == "Bounty":
+            if ev.get("event") in ("Bounty", "CommitCrime"):
                 self._foot_kills(state, ev)
+            elif ev.get("event") in _SETTLEMENT_EVENTS:
+                self._settlement(state, ev)
             else:
                 self._progress(state, ev)
         return accepted
 
     @staticmethod
+    def _settlement(state, event) -> None:
+        """The owner of the settlement being approached; cleared on leaving."""
+        if event.get("event") == "ApproachSettlement" or (event.get("event") == "Location" and event.get("Docked")):
+            state.settlement_faction = (event.get("StationFaction") or {}).get("Name", "") or ""
+        else:
+            state.settlement_faction = ""
+
+    @staticmethod
     def _foot_kills(state, event) -> bool:
-        """A Bounty counted against each on-foot mission it is a kill for.
-        True if it counted for any."""
+        """A kill counted against each on-foot mission it is for. True if it
+        counted for any."""
         hit = False
+        owner = getattr(state, "settlement_faction", "") or ""
         for entry in (getattr(state, "all_missions", {}) or {}).values():
-            if foot_kill(entry, event):
+            if foot_kill(entry, event, owner):
                 entry["seen"] = int(entry.get("seen", 0)) + 1
                 hit = True
         return hit
@@ -550,9 +577,14 @@ class MissionsPlugin(BasePlugin):
                 if self._progress(state, event):
                     if gq: gq.put(("mission_update", None))
 
+            case "ApproachSettlement" | "LeaveBody":
+                self._settlement(state, event)
+
             case ("Bounty" | "FactionKillBond" | "CommitCrime" | "ShipTargeted" | "FSDJump" | "Location"
                   | "CarrierJump" | "SupercruiseEntry"):
-                if ev == "Bounty" and self._foot_kills(state, event):
+                if ev in _SETTLEMENT_EVENTS:
+                    self._settlement(state, event)
+                if ev in ("Bounty", "CommitCrime") and self._foot_kills(state, event):
                     if gq: gq.put(("mission_update", None))
                 self._feed(event, gq)
 

@@ -108,9 +108,9 @@ def _foot_detail(m: dict) -> str:
 
 #: A line under each mission of these kinds.
 _DETAILS = {"On foot": _foot_detail}
-FOOT_NOTE = ("Kills: those the journal records. It writes a kill only for a target with a bounty "
-             "on them, so the count can run short; a mission shows READY when the game says it "
-             "is done.")
+FOOT_NOTE = ("Kills: those the journal records. It writes a kill only for a target with a bounty on "
+             "them or as a murder, so where neither applies (an anarchy's settlement) the count runs "
+             "short; a mission shows READY when the game says it is done.")
 
 
 #: Kind → (heading: what each row is, the asked-for column, what labels a row,

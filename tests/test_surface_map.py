@@ -321,3 +321,26 @@ def test_terminal_map_takes_the_wheel_and_keys():
 
     asyncio.run(run())
     assert got[:3] == [1, -1, 1]
+
+
+def test_ship_map_off_after_boarding_until_out_again(tmp_path):
+    p = _plugin(tmp_path)
+    POSITIONS.add(_pos())
+    p._cover_tick()
+    ctx = op.PanelContext(in_srv=False, has_latlong=True, latitude=LAT0, longitude=LON0,
+                          heading=45.0, body_radius=RADIUS, body_name="Body Q")
+    low = Position(ts=time.time(), latitude=LAT0, longitude=LON0, heading=0.0, body_name="Body Q",
+                   radius_m=RADIUS, in_srv=False, altitude=300.0)
+    POSITIONS.add(low)
+    assert p.overlay_panel("survey_map", ctx) is not None, "low in the ship over mapped ground"
+    state = SimpleNamespace(in_preload=False)
+    p.on_event({"event": "DockSRV", "SRVType": "testbuggy"}, state)
+    POSITIONS.add(low)
+    assert p.overlay_panel("survey_map", ctx) is None, "back aboard: the map goes"
+    p.on_event({"event": "LaunchSRV", "SRVType": "testbuggy"}, state)
+    p.on_event({"event": "Disembark", "SRV": True, "OnPlanet": True}, state)
+    p.on_event({"event": "Embark", "SRV": False, "Taxi": False, "OnPlanet": True}, state)
+    POSITIONS.add(low)
+    assert p.overlay_panel("survey_map", ctx) is None, "boarding on foot does the same"
+    p.on_event({"event": "Disembark", "SRV": False, "OnPlanet": True}, state)
+    assert p._ship_map_off is False, "out of the ship again"

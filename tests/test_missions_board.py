@@ -475,3 +475,35 @@ def test_on_foot_kills_are_rebuilt_at_login(tmp_path):
     p.on_event(login, state)
     assert state.all_missions[45]["seen"] == 1
     assert state.all_missions[45]["target_type"] == "Citizens"
+
+
+def test_faction_member_missions_count_anyone_and_the_settlement_owner_fills_gaps():
+    p, state, _said = _component()
+    p.on_event(_snapshot("07:00:00"), state)
+    members = _ev("07:58:02", "MissionAccepted", Faction="The Dukes of Mikunn", Name="Mission_OnFoot_Massacre_MB",
+                  LocalisedName="Exterminate Broke Gear Gang members",
+                  TargetType="$MissionUtil_FactionTag_AIHumanoid;", TargetType_Localised="Faction Members",
+                  TargetFaction="Broke Gear Gang", KillCount=11, Expiry="2026-11-02T15:38:33Z", MissionID=77)
+    guards = _ev("07:58:24", "MissionAccepted", Faction="Broke Gear Gang", Name="Mission_OnFoot_MassacreIllegal_MB",
+                 LocalisedName="Take out The Dukes of Mikunn personnel",
+                 TargetType="$MissionUtil_FactionTag_GuardHumanoid;", TargetType_Localised="Guards",
+                 TargetFaction="The Dukes of Mikunn", KillCount=5, Expiry="2026-11-02T15:37:48Z", MissionID=78)
+    p.on_event(members, state)
+    p.on_event(guards, state)
+    p.on_event(_bounty("08:05:03", "citizensuitai_industrial"), state)          # a technician: a member
+    p.on_event(_ev("08:05:10", "ApproachSettlement", Name="Teklehaimanot Industrial Installation",
+                   StationFaction={"Name": "Broke Gear Gang"}), state)
+    p.on_event(_ev("08:06:00", "Bounty", Target="assaultsuitai_class1", TotalReward=500,
+                   Rewards=[{"Faction": "The Dukes of Mikunn", "Reward": 500}]), state)  # no victim faction
+    p.on_event(_ev("08:07:00", "CommitCrime", CrimeType="onFoot_murder", Victim="Somebody", Bounty=2000), state)
+    p.on_event(_ev("08:07:30", "CommitCrime", CrimeType="onFoot_damagingDefences", Fine=100), state)
+    assert state.all_missions[77]["seen"] == 3
+    assert state.all_missions[78].get("seen", 0) == 0, "a guard mission against another faction"
+    p.on_event(_ev("08:20:00", "ApproachSettlement", Name="Huggins Platform",
+                   StationFaction={"Name": "The Dukes of Mikunn"}), state)
+    p.on_event(_ev("08:21:00", "Bounty", Target="citizensuitai_industrial", TotalReward=500, Rewards=[]), state)
+    p.on_event(_ev("08:21:30", "Bounty", Target="assaultsuitai_class1", TotalReward=500, Rewards=[]), state)
+    assert state.all_missions[78]["seen"] == 1, "guards only: the technician does not count"
+    p.on_event(_ev("08:30:00", "LeaveBody", Body="x"), state)
+    p.on_event(_ev("08:31:00", "CommitCrime", CrimeType="onFoot_murder", Victim="Elsewhere"), state)
+    assert state.all_missions[77]["seen"] == 3 and state.all_missions[78]["seen"] == 1

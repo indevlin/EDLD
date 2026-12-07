@@ -6,6 +6,14 @@ Last updated: 20261206
 
 ## Unreleased
 
+### Fixed: on-foot kills for "faction members" missions
+- An on-foot massacre asking for faction members counted only kills of soldiers and guards, so killing technicians and other workers at a settlement showed 0 until the mission was done. It now counts anyone of the target faction; a mission asking for guards still counts only guards, and one asking for citizens only citizens.
+- A murder on foot counts too, as does a kill the journal gives no victim faction for: everyone at a settlement belongs to the faction owning it, taken from the settlement approached.
+- The journal still writes nothing for a kill that is neither wanted nor a crime, as at an anarchy's settlement, so the count can stay below the game's; the note under the missions says so.
+
+### Changed: no surface map in the ship after boarding
+- Boarding the ship from the SRV or on foot turns off the overlay's map in the ship, which otherwise showed while low over ground already mapped. It comes back on the next time out of the ship, or at another body.
+
 ### Added: Squad Goals measures for every activity
 - The Measure list is grouped by activity and has 20 measures. New: kills (for bounties and bonds), missions completed, credits from missions, kills for completed massacre missions, credits donated, tons delivered for missions, trade profit, exploration data sold, bodies mapped, organic data sold, species analysed, Powerplay merits, search and rescue rewards, and search and rescue items handed in. Bounties and bonds still count as earned.
 - Each measure shows only the filter that applies to it: commodities for cargo measures, factions for combat and mission measures (the faction paying the bounty or bond, or giving the mission), or one power for merits.
