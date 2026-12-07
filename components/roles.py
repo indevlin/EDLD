@@ -4,8 +4,9 @@ type's and on foot's.
 Owns, in plugin storage ("roles"): {ship id: role} for the roles the
 commander has set. A ship not in it has the role its fitting suggests
 (core/roles.py). An SRV type's role, and on foot's, is the Surface panel's mode
-for it, kept by components/surface_mining.py with its other settings. A look at
-Surface from the ship is held in memory and lapses when the ship or the
+for it, kept by components/surface_mining.py with its other settings. Out of the ship
+the role follows the commander for the outing (core/surface_modes.py). A look
+at Surface from the ship is held in memory and lapses when the ship or the
 situation changes.
 """
 from __future__ import annotations
@@ -128,6 +129,14 @@ class RolesPlugin(BasePlugin):
             fn = getattr(self._surface(), "mode_chosen", None)
             return bool(fn()) if fn is not None else False
         return self.looking()
+
+    def role_why(self) -> str:
+        """Out of the ship, why the role is what it is (Surface's mode_why)."""
+        fn = getattr(self._surface(), "mode_why", None)
+        try:
+            return fn() if fn is not None and self.out() else ""
+        except Exception:
+            return ""
 
     def set_role(self, role: str) -> str:
         """The one switch. Out of the ship it sets the role of what you are

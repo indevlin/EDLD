@@ -6,6 +6,19 @@ Last updated: 20261207
 
 ## Released in 20261207
 
+### Changed: the role follows you out of the ship
+- Out of the ship the Role slot now follows you for the whole outing, from leaving the ship to boarding it again. Getting into an SRV or stepping out on foot takes, first to apply: the mode it already had this outing or one picked by hand; the role you gave that SRV type or on foot; what you came from (the ship's role into the SRV, Exploration & Exobiology giving Exobiology and Mining giving Mining; the SRV's mode on stepping out, Vehicle giving On foot); then its default. Boarding the ship gives the ship's role again, and a taxi or dropship drop-off starts afresh.
+- Surface's **Settings…** has **Automatic** for each SRV type and on foot, leaving it to the carry. Saved roles that differ from the old defaults are kept as set; the rest become Automatic.
+- Fighting out of the ship switches to Combat: in a ground conflict zone, on taking harm the cold or heat cannot explain, the suit's shield dropping, drawing a weapon, using the SRV's turret, or a kill. It hands back after two quiet minutes outside a conflict zone. A mode picked by hand during a fight holds until it ends.
+- The Role slot and Surface say why: carried in from the ship, for this outing, while fighting, or for this conflict zone.
+
+### Changed: untrodden ground is called out as soon as it is known
+- A landable body no one has set foot on is called out when a scan first shows it, on arrival, from the FSS or on mapping, not only on touching down. Each body is said once.
+- The alerts panel lists the system's untrodden worlds until each is set foot on or you leave the system.
+
+### Added: an alerts panel on the overlay
+- `alerts`, a HUD panel: callouts raised as alerts until they fade, and lasting notices, leaving out what the game's own HUD shows (shields, hull, fuel). One line or three, set under Shows. With more waiting, it steps through them while the pointer rests on it, without a scrollbar.
+
 ### Fixed: "$Lightassaultsuitai Class1 Name;" in the combat callout and summary
 - The game can leave an on-foot target's name unresolved in a Bounty (`$LightAssaultSuitAI_Class1_Name;`), and the callout and the Discord summary showed it as it came. On-foot targets are now named from their type and grade: Scout G1, Commando G3, Striker, Sharpshooter, Researcher, Technician, Administrator, Pilot.
 

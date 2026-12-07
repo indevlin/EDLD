@@ -141,7 +141,7 @@ It works in a **mode** for what you are doing, set by the Role slot's switch
 | Vehicle | Vehicle | The guide to a target, and the map |
 | On foot | On foot | The way back to the SRV |
 
-| In | Mode by default |
+| In | Mode when nothing else applies |
 |---|---|
 | Rhino | Mining |
 | Nomad | Exobiology |
@@ -149,13 +149,32 @@ It works in a **mode** for what you are doing, set by the Role slot's switch
 | On foot | On foot |
 | Ship | Vehicle |
 
-Each SRV type, and being on foot, keeps the role you give it with the Role
-slot's **Role** switch, as a ship does: set Exobiology for the Rhino and
-every Rhino deploy opens on it until you change it. **Settings…** at the top
-of the panel sets the same thing for all of them at once. A ground conflict
-zone starting puts on-foot in Combat for that outing only. On EDAM, **Role**
-steps through them. While you are on foot with the SRV parked, every mode shows the
-way back to it.
+An **outing** runs from leaving the ship to boarding it again, and the role
+follows you through it. On getting into an SRV or stepping out on foot, the
+mode is the first of these that applies:
+
+1. the mode it already had this outing, or one picked by hand;
+2. the role you gave that SRV type, or on foot, with the Role slot's **Role**
+   switch: kept across outings and restarts, as a ship's is;
+3. what you came from: the ship's role (Exploration & Exobiology gives
+   Exobiology, Mining gives Mining in an SRV), or the SRV's mode on stepping
+   out (Vehicle gives On foot; Mining does not carry on foot);
+4. the table above.
+
+So from a ship set to Exploration & Exobiology the SRV comes out in
+Exobiology and you step out in Exobiology, while an SRV in Vehicle puts you
+On foot. Back aboard the ship, it is the ship's role again. A taxi or dropship
+drop-off starts afresh, with nothing carried.
+
+**Settings…** at the top of the panel sets each one's role at once;
+**Automatic** leaves it to the carry. On EDAM, **Role** steps through them.
+
+Fighting out of the ship switches to **Combat**: in a ground conflict zone,
+when your suit takes harm the cold or heat cannot explain, its shield drops,
+you draw a weapon or use the SRV's turret, or you make a kill. Two quiet
+minutes outside a conflict zone hand back the mode you had. A mode picked by
+hand during a fight holds until it ends. While you are on foot with the SRV
+parked, every mode shows the way back to it.
 
 ### Bringing up the panel
 

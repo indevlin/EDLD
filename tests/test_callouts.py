@@ -63,9 +63,42 @@ def test_first_mapping_and_first_footfall():
     p.on_event({"event": "Touchdown", "Body": "X 1", "PlayerControlled": True}, state)
     p.on_event({"event": "Disembark", "Body": "X 1", "OnPlanet": True}, state)
     p.on_event({"event": "Disembark", "Body": "X 1", "OnPlanet": True}, state)
-    assert said == ["X 1: first to map it",
+    assert said == ["X 1: no one has set foot here — land for first footfall",
+                    "X 1: first to map it",
                     "X 1: no one has set foot here — step out for first footfall",
                     "X 1: first footfall"]
+
+
+class _Alerts:
+    def __init__(self):
+        self.notices = {}
+
+    def push_notice(self, key, emoji, text):
+        self.notices[key] = text
+
+    def drop_notice(self, key):
+        self.notices.pop(key, None)
+
+
+def test_untrodden_ground_is_said_on_the_scan_and_listed_until_trodden():
+    alerts = _Alerts()
+    p, state, said = _plugin(plugins={"alerts": alerts})
+    p.on_event({"event": "FSDJump", "StarSystem": "Oochost"}, state)
+    for body, landable, foot in (("Oochost 1", True, False), ("Oochost 2", False, False),
+                                 ("Oochost 3", True, True), ("Oochost 4 a", True, False)):
+        p.on_event({"event": "Scan", "ScanType": "Detailed", "BodyName": body,
+                    "WasDiscovered": True, "WasMapped": False, "WasFootfalled": foot,
+                    "Landable": landable}, state)
+    p.on_event({"event": "Scan", "ScanType": "Detailed", "BodyName": "Oochost 1",
+                "WasDiscovered": True, "WasMapped": False, "WasFootfalled": False,
+                "Landable": True}, state)
+    assert said == ["Oochost 1: no one has set foot here — land for first footfall",
+                    "Oochost 4 a: no one has set foot here — land for first footfall"]
+    assert alerts.notices["footfall"] == "First footfall open: 1, 4 a"
+    p.on_event({"event": "Disembark", "Body": "Oochost 1", "OnPlanet": True}, state)
+    assert alerts.notices["footfall"] == "First footfall open: 4 a"
+    p.on_event({"event": "FSDJump", "StarSystem": "Elsewhere"}, state)
+    assert "footfall" not in alerts.notices
 
 
 def test_ground_already_trodden_says_nothing():

@@ -306,8 +306,9 @@ class OverlayPlugin(BasePlugin):
         for comp in self._components():
             for pid in getattr(comp, "OVERLAY_PANELS", ()) or ():
                 if pid in wanted:
-                    comp.OVERLAY_SCOPE = str(
-                        self._layout_cfg.get(f"{op.KEY_SCOPE}{pid}", "session"))
+                    shows = self._shows_for(comp, pid)
+                    comp.OVERLAY_SCOPE = str(self._layout_cfg.get(
+                        f"{op.KEY_SCOPE}{pid}", shows[0] if shows else "session"))
         panels = op.collect(self._components(), ctx, wanted, log=self._log)
 
         colours = self._frame_colours()
@@ -486,18 +487,37 @@ class OverlayPlugin(BasePlugin):
         for comp in self._components():
             for pid in getattr(comp, "OVERLAY_PANELS", ()) or ():
                 p = placed.get(pid)
-                scoped = bool(getattr(comp, "overlay_has_career", None)
-                              and comp.overlay_has_career(self._core))
+                shows = self._shows_for(comp, pid)
+                scoped = bool(shows) or bool(getattr(comp, "overlay_has_career", None)
+                                             and comp.overlay_has_career(self._core))
                 out.append((pid,
                             p.zone if p else "left",
                             p.mode if p else "off",
                             p.order if p else 100,
                             str(self._layout_cfg.get(
-                                f"{op.KEY_SCOPE}{pid}", "session")),
+                                f"{op.KEY_SCOPE}{pid}", shows[0] if shows else "session")),
                             scoped,
                             op.category_of(comp, pid)))
         rank = {c: i for i, (c, _l) in enumerate(op.CATEGORIES)}
         return sorted(set(out), key=lambda r: (rank.get(r[6], 0), r[0]))
+
+    @staticmethod
+    def _shows_for(comp, pid: str) -> tuple:
+        """A panel's own Shows choices (OVERLAY_SHOWS), or () for none."""
+        return tuple((getattr(comp, "OVERLAY_SHOWS", None) or {}).get(pid, ()))
+
+    def _shows_choices(self, pid: str) -> tuple:
+        for comp in self._components():
+            if pid in (getattr(comp, "OVERLAY_PANELS", ()) or ()):
+                return self._shows_for(comp, pid)
+        return ()
+
+    def hovered_since(self, panel_id: str):
+        """When the pointer came to rest on ``panel_id`` (monotonic), or None."""
+        c = self._client
+        if c is None or getattr(c, "hover", "") != panel_id:
+            return None
+        return getattr(c, "hover_since", None)
 
     def _status_line(self) -> str:
         if not self._window_cfg.get("Enabled"):
@@ -665,7 +685,8 @@ class OverlayPlugin(BasePlugin):
                 if scoped:
                     grid.addWidget(dlg._choice_combo(
                         scope, "OverlayPanels",
-                        op.placement_keys(pid)["scope"], op.SCOPES), r, 4)
+                        op.placement_keys(pid)["scope"],
+                        self._shows_choices(pid) or op.SCOPES), r, 4)
             grid.setColumnStretch(0, 1)
 
             lay.addWidget(grid_host)

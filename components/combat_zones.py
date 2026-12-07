@@ -1,8 +1,7 @@
 """components/combat_zones.py — Conflict zones played, ship and ground.
 
-Follows the journal with core/combat_zones.py. A ground zone starting while
-on foot puts the Surface panel in Combat for the rest of that outing (until
-the next get in or out), as a mode picked by hand would be.
+Follows the journal with core/combat_zones.py. While a ground zone lasts the
+Surface panel is in Combat (components/surface_mining.py fighting()).
 
 Owns, in plugin storage ("zones"): the zones finished, newest last, so a
 later ship Combat role, or EDCMDR, has them.
@@ -45,9 +44,9 @@ class CombatZonesPlugin(BasePlugin):
                 and self.tracker.zone.kind == "ground"
                 and not getattr(state, "in_preload", False)):
             sm = (getattr(self.core, "_plugins", None) or {}).get("surface_mining")
-            if sm is not None and hasattr(sm, "surface_mode") and sm.surface_mode() != "combat":
+            if sm is not None and hasattr(sm, "_fight_changed"):
                 try:
-                    sm.set_mode("combat")
+                    sm._fight_changed()
                 except Exception:
                     pass
         if happened or self.tracker.zone is not None or event.get("event") in (

@@ -64,6 +64,7 @@ apart in Options:
 
 | Panel | Shows |
 |---|---|
+| `alerts` | Callouts raised as alerts (untrodden ground, route fuel, unsold data, a full hold) until they fade, and lasting notices such as a newer release. Not what the game's own HUD already shows. One line or three, set under Shows; with more waiting, it steps through them while the pointer rests on it |
 | `massacre` | Each target faction of the massacre stack, with the kills its stack has made of the kills it needs, or *done* once every mission is. Nothing without massacre missions |
 | `mining_missions` | Each commodity the mining missions still want, with what the ship holds of the tons still to deliver, or ✓ once it holds enough. No destinations, no deadlines |
 | `system_exploration` | The current system: bodies scanned of bodies known, the bodies worth mapping not yet mapped, its cartographic value as scanned, and what it would be with every planet mapped |

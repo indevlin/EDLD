@@ -114,11 +114,16 @@ it, across restarts. The switch also offers **Surface**, to look at the
 Surface panel from the ship — the guide from orbit, say — which is not a role
 and lasts until you change ship or get in or out of something.
 
-Out of the ship, each SRV type and being on foot has its own role, kept like
-a ship's: set Exobiology for the Rhino once and every Rhino deploy opens on
-it, until you change it. Until set, each starts on its default — Mining in
-the Rhino, Exobiology in the Nomad, Vehicle in the Scarab and the Scorpion,
-On foot on foot. The same choices are in Surface's **Settings…**.
+Out of the ship, the role follows you for the outing, from leaving the ship
+to boarding it again. Each SRV type and being on foot can be given its own
+role, kept like a ship's; until then it takes what you came from: the ship's
+role into the SRV (Exploration & Exobiology gives Exobiology), the SRV's mode
+on stepping out (Vehicle gives On foot), and its default only when nothing
+carries — Mining in the Rhino, Exobiology in the Nomad, Vehicle in the Scarab
+and the Scorpion, On foot on foot. Fighting puts it in Combat until two quiet
+minutes pass outside a conflict zone. The order in full is in
+[SURFACE_SURVEY.md](SURFACE_SURVEY.md#modes); the same choices, with
+**Automatic**, are in Surface's **Settings…**.
 
 **Combat** on the surface follows a ground conflict zone: the war (both
 sides, what each has at stake, days won, which side you are on), this zone
@@ -127,7 +132,7 @@ how often your shield went down, time), your suit (health, oxygen when it is
 short, the weapon in hand, the loadout) and supplies (medkits, energy cells,
 grenades and e-breaches carried, and how many used in the zone), and your
 Mercenary rank. A kill bond on foot or a drop by dropship starts the count,
-and puts on-foot in Combat for that outing. The game never says when a zone
+and the role is Combat while the zone lasts. The game never says when a zone
 is won, so EDLD counts what happened and not the result. Ship conflict zones
 are recorded the same way, for later; Operations, the game's mode that mixes
 ship and ground combat in stages, is kept apart until it has been logged.
