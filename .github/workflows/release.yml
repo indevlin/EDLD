@@ -226,7 +226,7 @@ jobs:
           ref: ${{ github.event.release.tag_name || github.ref_name }}
           fetch-depth: 1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -584,7 +584,7 @@ jobs:
           # EDLD, EDLD-server, EDLD.exe or EDLD.app, and none carry it.
           path: dist/EDLD-${{ matrix.suffix }}${{ env.VERSION }}-*
           if-no-files-found: error
-          retention-days: 14
+          # Retention: the repository's setting; artifacts only carry files to the release job.
 
 # -- Job 4: Checksums --------------------------------------------------------
 
@@ -688,7 +688,7 @@ jobs:
             dist/EDLD-${{ env.VERSION }}.sha256
             dist/EDLD-${{ env.VERSION }}.sha256.sig
           if-no-files-found: error
-          retention-days: 14
+          # Retention: the repository's setting; artifacts only carry files to the release job.
 
 # -- Job 4: Publish the release ----------------------------------------------
 # Creates the GitHub release itself, so pushing a version tag is the only
