@@ -33,16 +33,53 @@ from core import massacre as _massacre
 #: recognisable stems to a category so the Missions tab can group them;
 #: anything unmatched falls back to "Other" rather than guessing.
 _MISSION_CATEGORIES = (
+    # On-foot first: Mission_OnFoot_MassacreIllegal is not a ship massacre.
+    ("onfoot", "On foot"),
     ("massacre", "Massacre"), ("assassinat", "Assassination"),
     ("delivery", "Delivery"), ("collect", "Collection"),
     ("mining", "Mining"), ("salvage", "Salvage"), ("courier", "Courier"),
     ("passenger", "Passenger"), ("sightsee", "Passenger"),
     ("rescue", "Rescue"), ("altruism", "Donation"), ("donation", "Donation"),
-    ("scan", "Scan"), ("onfoot", "On foot"), ("smuggle", "Smuggling"),
+    ("scan", "Scan"), ("smuggle", "Smuggling"),
 )
 
 
 _is_massacre = _massacre.is_massacre
+
+
+def foot_kill(entry: dict, event: dict, owner: str = "") -> bool:
+    """Whether a kill is one an on-foot mission asks for: of its target faction,
+    of its target type, after it was accepted, while it is not yet done.
+    A kill is a Bounty for a person on foot, or a murder on foot. ``owner`` is
+    the faction owning the settlement the commander is at; everyone there is
+    its member, so it stands in for a victim faction the journal leaves out."""
+    if entry.get("category") != "On foot" or entry.get("status") == "Ready":
+        return False
+    if not entry.get("target_faction"):
+        return False
+    if str(event.get("timestamp", "")) < str(entry.get("accepted", "")):
+        return False
+    kind = str(entry.get("target_type", "")).lower()
+    if event.get("event") == "CommitCrime":
+        if "murder" not in str(event.get("CrimeType", "")).lower() \
+                or "onfoot" not in str(event.get("CrimeType", "")).lower():
+            return False
+        return (event.get("Faction") or owner) == entry["target_faction"]
+    target = str(event.get("Target", "")).lower()
+    if "suitai" not in target:
+        return False
+    if (event.get("VictimFaction") or owner) != entry["target_faction"]:
+        return False
+    citizen = target.startswith("citizensuitai")
+    if "guard" in kind:
+        return not citizen
+    if "citizen" in kind:
+        return citizen
+    return True  # faction members: anyone of the faction
+
+
+#: Events that set or clear the settlement's owner.
+_SETTLEMENT_EVENTS = ("ApproachSettlement", "LeaveBody", "FSDJump", "SupercruiseEntry", "CarrierJump", "Location")
 
 
 def _mission_category(raw: str) -> str:
@@ -81,6 +118,8 @@ class MissionsPlugin(BasePlugin):
         # Kills against the massacre stack, and where they were made.
         "Bounty", "FactionKillBond", "CommitCrime", "ShipTargeted",
         "FSDJump", "Location", "CarrierJump", "SupercruiseEntry",
+        # The settlement's owner: everyone at it is a member.
+        "ApproachSettlement", "LeaveBody",
     ]
 
     DEFAULT_COL    = 0
@@ -209,10 +248,12 @@ class MissionsPlugin(BasePlugin):
                 if oldest is not None:
                     files = [f for f in sorted(idx.files(), key=journal_sort_key)
                              if journal_sort_key(f) >= journal_sort_key(oldest)]
-                    for _f, ev in idx.events(("MissionRedirected", "CargoDepot"), files=files):
+                    for _f, ev in idx.events(("MissionRedirected", "CargoDepot", "Bounty", "CommitCrime")
+                                             + _SETTLEMENT_EVENTS, files=files):
                         if until and str(ev.get("timestamp", "")) >= until:
                             break
-                        if ev.get("MissionID") is not None and int(ev["MissionID"]) in active:
+                        if ev.get("event") in ("Bounty", "CommitCrime") + _SETTLEMENT_EVENTS or (
+                                ev.get("MissionID") is not None and int(ev["MissionID"]) in active):
                             history.append(ev)
             except Exception as exc:
                 from core import debug as _dbg
@@ -233,8 +274,33 @@ class MissionsPlugin(BasePlugin):
                 except ValueError:
                     pass
         for ev in history:
-            self._progress(state, ev)
+            if ev.get("event") in ("Bounty", "CommitCrime"):
+                self._foot_kills(state, ev)
+            elif ev.get("event") in _SETTLEMENT_EVENTS:
+                self._settlement(state, ev)
+            else:
+                self._progress(state, ev)
         return accepted
+
+    @staticmethod
+    def _settlement(state, event) -> None:
+        """The owner of the settlement being approached; cleared on leaving."""
+        if event.get("event") == "ApproachSettlement" or (event.get("event") == "Location" and event.get("Docked")):
+            state.settlement_faction = (event.get("StationFaction") or {}).get("Name", "") or ""
+        else:
+            state.settlement_faction = ""
+
+    @staticmethod
+    def _foot_kills(state, event) -> bool:
+        """A kill counted against each on-foot mission it is for. True if it
+        counted for any."""
+        hit = False
+        owner = getattr(state, "settlement_faction", "") or ""
+        for entry in (getattr(state, "all_missions", {}) or {}).values():
+            if foot_kill(entry, event, owner):
+                entry["seen"] = int(entry.get("seen", 0)) + 1
+                hit = True
+        return hit
 
     @staticmethod
     def _progress(state, event) -> bool:
@@ -375,9 +441,12 @@ class MissionsPlugin(BasePlugin):
             "expiry":       event.get("Expiry", ""),
             "wing":         bool(event.get("Wing", False)),
             "status":       "Active",
+            "accepted":     str(event.get("timestamp", "") or ""),
         }
         for src, key in (("KillCount", "count"), ("Count", "count"),
                          ("TargetFaction", "target_faction"),
+                         ("TargetType_Localised", "target_type"),
+                         ("DestinationSettlement", "dest_settlement"),
                          ("Target_Localised", "target"), ("Target", "target"),
                          ("Commodity_Localised", "commodity"), ("Commodity", "commodity"),
                          ("PassengerCount", "passengers"),
@@ -508,8 +577,15 @@ class MissionsPlugin(BasePlugin):
                 if self._progress(state, event):
                     if gq: gq.put(("mission_update", None))
 
+            case "ApproachSettlement" | "LeaveBody":
+                self._settlement(state, event)
+
             case ("Bounty" | "FactionKillBond" | "CommitCrime" | "ShipTargeted" | "FSDJump" | "Location"
                   | "CarrierJump" | "SupercruiseEntry"):
+                if ev in _SETTLEMENT_EVENTS:
+                    self._settlement(state, event)
+                if ev in ("Bounty", "CommitCrime") and self._foot_kills(state, event):
+                    if gq: gq.put(("mission_update", None))
                 self._feed(event, gq)
 
             case "MissionCompleted" | "MissionFailed" | "MissionAbandoned":

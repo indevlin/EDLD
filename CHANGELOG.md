@@ -1,6 +1,54 @@
 # EDLD CHANGELOG
 
-Last updated: 20261205
+Last updated: 20261207
+
+---
+
+## Released in 20261207
+
+### Fixed: on-foot kills for "faction members" missions
+- An on-foot massacre asking for faction members counted only kills of soldiers and guards, so killing technicians and other workers at a settlement showed 0 until the mission was done. It now counts anyone of the target faction; a mission asking for guards still counts only guards, and one asking for citizens only citizens.
+- A murder on foot counts too, as does a kill the journal gives no victim faction for: everyone at a settlement belongs to the faction owning it, taken from the settlement approached.
+- The journal still writes nothing for a kill that is neither wanted nor a crime, as at an anarchy's settlement, so the count can stay below the game's; the note under the missions says so.
+
+### Changed: no surface map in the ship after boarding
+- Boarding the ship from the SRV or on foot turns off the overlay's map in the ship, which otherwise showed while low over ground already mapped. It comes back on the next time out of the ship, or at another body.
+
+### Added: Squad Goals measures for every activity
+- The Measure list is grouped by activity and has 20 measures. New: kills (for bounties and bonds), missions completed, credits from missions, kills for completed massacre missions, credits donated, tons delivered for missions, trade profit, exploration data sold, bodies mapped, organic data sold, species analysed, Powerplay merits, search and rescue rewards, and search and rescue items handed in. Bounties and bonds still count as earned.
+- Each measure shows only the filter that applies to it: commodities for cargo measures, factions for combat and mission measures (the faction paying the bounty or bond, or giving the mission), or one power for merits.
+- Counts show in their own unit in standings and on the form ("1,204 kills", "420 merits").
+- Requires the ED Commanders server from this release.
+
+### Fixed: Squad Goals event form
+- Reward tiers can be entered in any order and show highest first; the help says to enter the top tier first.
+- The tiers and shares tables grow with their rows instead of showing two or three behind a scroll bar, and the Add row and Remove row buttons stay clear below the last row. Add row opens the new row for typing.
+- An event with a station shows it ("Station: Hutton Orbital") in the Events tab and the terminal, as the Discord posts now do. Needs the ED Commanders server from this release, which also names the station of an event saved before.
+- The commodity filter shows only for measures it applies to (tons refined, tons sold, credits from sales, tons delivered to construction), and nothing is sent for it otherwise.
+- A failed commodity check on Save now says so on the form instead of leaving it at "Saving…".
+
+### Added: ED Commanders failures in EDLD's log
+- With logging on, refusals from ED Commanders (Squad Goals saves and other leader actions, invitation codes, journal syncs) go to EDLD's log with their code, HTTP status, message and the server's reference. A server failure shows its reference on the form as well, to match against the server's fault log.
+- Requires edcmdr-core from this release.
+
+### Fixed: on-foot massacre missions went missing
+
+An on-foot massacre (Take out … personnel) was filed as a ship massacre by its
+name, so the Missions tab left it to the massacre stack, and the stack, which
+is for ship kills, never showed it. It now shows with the other on-foot
+missions.
+
+### Added: on-foot missions show what they ask and how far along they are
+
+Each on-foot mission on the Missions tab now has a KILLS column and a line
+under it saying what it asks and where: "Kill 6 Citizens of Broke Gear Gang
+at its settlements", or "Clear out Broke Gear Gang at Welleweerd Botanical
+Enterprise". Kills count the target faction's people of the asked-for type
+from when the mission was taken, and are rebuilt from the journals at login.
+The journal writes a kill only for a target with a bounty on them, so the
+count can run short of what the game counts; the mission turns READY, with
+where to hand it in, when the game says it is done. With more than one, a
+Totals row adds up the kills asked for and the rewards.
 
 ---
 

@@ -14,12 +14,47 @@ from datetime import datetime, timezone
 from core.windows import R, Tab, cr
 from core.windows.objectives import fmt_reward, time_left
 
-#: Measures: label, unit.
+#: Measures, grouped by activity: label, unit (t, cr, or a count's noun), the extra filter (commodity, faction,
+#: power or None). Mirrors the server.
 METRICS = {
-    "mined_tons": ("Tons refined", "t"), "bounty_value": ("Bounty value earned", "cr"),
-    "bond_value": ("Combat bond value earned", "cr"), "sold_tons": ("Tons sold", "t"),
-    "sold_value": ("Credits from sales", "cr"), "construction_tons": ("Tons delivered to construction", "t"),
+    "bounty_value": ("Bounty value earned", "cr", "faction"),
+    "bond_value": ("Combat bond value earned", "cr", "faction"),
+    "kills": ("Kills for bounties and bonds", "kills", "faction"),
+    "missions": ("Missions completed", "missions", "faction"),
+    "mission_value": ("Credits from missions", "cr", "faction"),
+    "massacre_kills": ("Kills for completed massacre missions", "kills", "faction"),
+    "donated": ("Credits donated", "cr", "faction"),
+    "mission_tons": ("Tons delivered for missions", "t", "commodity"),
+    "mined_tons": ("Tons refined", "t", "commodity"),
+    "sold_tons": ("Tons sold", "t", "commodity"),
+    "sold_value": ("Credits from sales", "cr", "commodity"),
+    "trade_profit": ("Trade profit", "cr", "commodity"),
+    "construction_tons": ("Tons delivered to construction", "t", "commodity"),
+    "exploration_value": ("Exploration data sold", "cr", None),
+    "bodies_mapped": ("Bodies mapped", "bodies", None),
+    "exobiology_value": ("Organic data sold", "cr", None),
+    "species_analysed": ("Species analysed", "species", None),
+    "merits": ("Powerplay merits", "merits", "power"),
+    "rescue_value": ("Search and rescue rewards", "cr", None),
+    "rescue_items": ("Search and rescue items handed in", "items", None),
 }
+#: Activity → its measures, in menu order.
+ACTIVITIES = {
+    "Combat": ("bounty_value", "bond_value", "kills"),
+    "Missions": ("missions", "mission_value", "massacre_kills", "donated", "mission_tons"),
+    "Mining": ("mined_tons",),
+    "Trade": ("sold_tons", "sold_value", "trade_profit"),
+    "Colonisation": ("construction_tons",),
+    "Exploration": ("exploration_value", "bodies_mapped"),
+    "Exobiology": ("exobiology_value", "species_analysed"),
+    "Powerplay": ("merits",),
+    "Rescue": ("rescue_value", "rescue_items"),
+}
+COMMODITY_METRICS = frozenset(k for k, v in METRICS.items() if v[2] == "commodity")
+FACTION_METRICS = frozenset(k for k, v in METRICS.items() if v[2] == "faction")
+POWERS = ("Aisling Duval", "Archon Delaine", "Arissa Lavigny-Duval", "Denton Patreus", "Edmund Mahon",
+          "Felicia Winters", "Jerome Archer", "Li Yong-Rui", "Nakato Kaine", "Pranav Antal", "Yuri Grom",
+          "Zemina Torval")
 
 _STATE = {"upcoming": "Starts in", "open": "Ends in", "settling": "Ended: reading late journal days",
           "closing": "Ended: results being made final", "closed": "Final", "cancelled": "Cancelled"}
@@ -41,7 +76,9 @@ def access(core) -> dict:
 
 
 def amount(v, unit: str) -> str:
-    return cr(v) if unit == "cr" else f"{int(v or 0):,} t"
+    if unit == "cr":
+        return cr(v)
+    return f"{int(v or 0):,} {unit}".rstrip()
 
 
 def _iso(ts) -> str:
@@ -62,9 +99,17 @@ def event_rows(ev: dict, me_pub: str | None, now=None) -> list:
     where = ", ".join(s.get("name", "") for s in f.get("systems") or [])
     if where:
         rows.append(R.kv("Where", where))
+    at = [m.get("name") or f"market {m.get('market_id')}" for m in f.get("stations") or []] \
+        or [f"market {m}" for m in f.get("markets") or []]
+    if at:
+        rows.append(R.kv("Station" if len(at) == 1 else "Stations", ", ".join(at)))
     names = f.get("commodity_names") or f.get("commodities") or []
     if names:
         rows.append(R.kv("Commodities", ", ".join(names)))
+    if f.get("factions"):
+        rows.append(R.kv("Factions", ", ".join(f["factions"])))
+    if f.get("power"):
+        rows.append(R.kv("Power", f["power"]))
     rows.append(R.kv("Days (UTC)", f"{_day(ev['starts'])} to {_day(ev['ends'])}" if ev.get("starts") else ""))
     state = ev.get("state") or ""
     if state == "upcoming":

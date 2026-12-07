@@ -78,6 +78,41 @@ def _destination(m: dict) -> str:
     return station or system or m.get("name") or "Mission"
 
 
+def _foot_kills(m: dict) -> str:
+    """Kills seen of kills asked for; kills seen alone when none are asked."""
+    seen = int(m.get("seen", 0) or 0)
+    need = int(m.get("count", 0) or 0)
+    if m.get("status") == "Ready":
+        return kills_cell(need, need) if need else "done"
+    return kills_cell(min(seen, need), need) if need else str(seen)
+
+
+def _foot_detail(m: dict) -> str:
+    """What an on-foot mission asks, and where; where to hand it in once done."""
+    if m.get("status") == "Ready":
+        return "Hand in at " + _destination(m)
+    faction = m.get("target_faction", "")
+    if m.get("count"):
+        who = " ".join(x for x in (str(m["count"]), m.get("target_type") or "people") if x)
+        what = f"Kill {who} of {faction}" if faction else f"Kill {who}"
+    else:
+        what = f"Clear out {faction}" if faction else "Clear the settlement"
+    if m.get("dest_settlement"):
+        where = m["dest_settlement"] + (f", {m['dest_system']}" if m.get("dest_system") else "")
+    elif faction and m.get("count"):
+        where = "its settlements"
+    else:
+        where = m.get("dest_system", "")
+    return what + (f" at {where}" if where else "")
+
+
+#: A line under each mission of these kinds.
+_DETAILS = {"On foot": _foot_detail}
+FOOT_NOTE = ("Kills: those the journal records. It writes a kill only for a target with a bounty on "
+             "them or as a murder, so where neither applies (an anarchy's settlement) the count runs "
+             "short; a mission shows READY when the game says it is done.")
+
+
 #: Kind → (heading: what each row is, the asked-for column, what labels a row,
 #: what fills the asked-for column). Kinds not here get the name and no asked-
 #: for column.
@@ -100,6 +135,7 @@ _KINDS = {
     "Scan":          ("SCAN DESTINATION", None, _destination, None),
     "Assassination": ("ASSASSINATION TARGET", None,
                       lambda m: m.get("target") or m.get("name"), None),
+    "On foot":       ("ON FOOT MISSION", "KILLS", lambda m: m.get("name"), _foot_kills),
     "Donation":      ("DONATION FACTION", "CREDITS",
                       lambda m: m.get("faction") or m.get("name"),
                       lambda m: fmt_reward(int(m.get("donation", 0) or 0))),
@@ -171,6 +207,8 @@ def _kind_table(category: str, ms: list, now) -> list:
         label = str(label_of(m) or "Mission") + ("  (Wing)" if m.get("wing") else "")
         values = ([q] if qty_head else []) + [t, fmt_reward(int(m.get("reward", 0) or 0))]
         rows.append(R.cells(label, values, "val health-good" if r else "val"))
+        if category in _DETAILS:
+            rows.append(R.note(_DETAILS[category](m), "  ", "health-good" if r else "dim"))
     if len(ms) > 1:
         rows.append(R.rule())
         total = sum(int(m.get("reward", 0) or 0) for m in ms)
@@ -183,6 +221,12 @@ def _kind_table(category: str, ms: list, now) -> list:
                 tq = str(asked) if asked else ""
         elif qty_head == "CREDITS":
             tq = fmt_reward(sum(int(m.get("donation", 0) or 0) for m in ms))
+        elif qty_head == "KILLS":
+            need = sum(int(m.get("count", 0) or 0) for m in ms)
+            got = sum(int(m.get("count", 0) or 0) if m.get("status") == "Ready"
+                      else min(int(m.get("seen", 0) or 0), int(m.get("count", 0) or 0))
+                      for m in ms)
+            tq = kills_cell(got, need) if need else ""
         rows.append(R.cells("Totals", ([tq] if qty_head else []) + ["", fmt_reward(total)]))
     return rows
 
@@ -296,6 +340,8 @@ def missions(core, now: datetime | None = None) -> Tab:
             rows.append(R.text(""))
         ms = sorted(by_kind[kind], key=lambda m: -int(m.get("reward", 0) or 0))
         rows.extend(_kind_table(kind, ms, now))
+        if kind == "On foot":
+            rows.append(R.note(FOOT_NOTE, "", "dim"))
         if kind == "Mining":
             rows.extend(_ore_held(core, ms))
     if not rows:

@@ -56,7 +56,7 @@ apart in Options:
 | `powerplay` | Your power and your rank — nothing at all if you are unpledged |
 | `cargo` | How full the hold is; both holds when you are in an SRV |
 | `survey_compass` | On foot with the SRV parked, the way back to it first; then the guide target, if one is set, with its distance and which way to turn; then distance and bearing to the nearest deposits recorded on this body, leaving out any marked depleted. Shown from orbital cruise down, in the ship, the SRV and on foot |
-| `survey_map` | The Surface map, as the Surface panel's mode draws it. In the SRV, on foot while the SRV is parked, and in the ship below 2 km over ground already mapped. `MapSize` sets its size |
+| `survey_map` | The Surface map, as the Surface panel's mode draws it. In the SRV, on foot while the SRV is parked, and in the ship below 2 km over ground already mapped, except after boarding it from the surface until the next time out of it or at another body. `MapSize` sets its size |
 | `sample_guide` | While sampling a species: samples taken, and how far you are from the nearest one taken against its genus's clonal distance |
 | `rig_guide` | In the SRV: the lap being driven round a deposit, the next planned rig with its distance and turn, and how far you are from the nearest rig already down |
 | `combat`, `exploration`, `exobiology`, `mining`, `trade`, `missions_session` | That activity's figures. Exploration's include the footfalls (first of all) and settlements visited |

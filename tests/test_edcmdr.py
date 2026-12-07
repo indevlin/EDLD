@@ -452,16 +452,45 @@ def test_squad_window_form(qapp):
     f.pool.setText("100M")
     f.places.setText("50, 30, 20")
     f.bands.set_rows([("50", "5"), ("100", "2")])
-    f.tiers.set_rows([("10,000", "50"), ("25k", "100")])
+    f.tiers.set_rows([("25k", "100"), ("10,000", "50")])
     f.floor.setText("10")
     f.system.setText("Ogmar")
     body = f._body(["Osmium"])
     assert (body["starts"], body["ends"]) == (1796083200, 1796688000 - 1), "00:00:00 first day to 23:59:59 last"
-    assert body["filters"] == {"systems": ["Ogmar"], "markets": [], "commodities": ["Osmium"]}
+    assert body["filters"] == {"systems": ["Ogmar"], "markets": [], "market_names": {}, "commodities": ["Osmium"], "factions": [],
+                               "power": None}
     assert body["payout"] == {"pool": 100_000_000, "places": [50.0, 30.0, 20.0],
                               "bands": [{"pct": 50.0, "w": 5.0}, {"pct": 100.0, "w": 2.0}], "min": 10,
                               "tiers": [{"target": 10000, "pct": 50}, {"target": 25000, "pct": 100}]}
     assert "id" not in body, "a new event: no id"
+    h2 = f.tiers.t.height()
+    f.tiers.set_rows([("30k", "100"), ("20k", "60"), ("10k", "30"), ("5k", "10")])
+    assert f.tiers.t.height() > h2, "the table grows with its rows"
+    win.resize(1700, 1000)
+    win.tabs.setCurrentIndex(1)
+    win.show()
+    f.tiers._add()
+    for _ in range(10):
+        qapp.processEvents()
+    assert f.tiers.geometry().height() >= f.tiers.sizeHint().height(), "the form makes room: buttons clear the rows"
+    f._stations([{"market_id": 3221, "name": "Ogmar Outpost", "type": "Outpost"}], 3221)
+    assert f._body([])["filters"]["market_names"] == {"3221": "Ogmar Outpost"}
+    f.measure.setCurrentIndex(f.measure.findData("bounty_value"))
+    assert not f.commodities.isVisibleTo(f), "no commodity filter for bounties"
+    f._check_commodities(then=lambda names: calls.append(("checked", names)))
+    assert calls[-1] == ("checked", []), "a hidden filter sends no commodities"
+    assert f.factions.isVisibleTo(f) and not f.power.isVisibleTo(f), "bounties take factions"
+    f.factions.setText("Ogmar Front, Sol Party")
+    assert f._body([])["filters"]["factions"] == ["Ogmar Front", "Sol Party"]
+    f.measure.setCurrentIndex(f.measure.findData("merits"))
+    assert f.power.isVisibleTo(f) and not f.factions.isVisibleTo(f)
+    f.power.setCurrentIndex(f.power.findData("Yuri Grom"))
+    b = f._body([])["filters"]
+    assert (b["power"], b["factions"]) == ("Yuri Grom", []), b
+    assert f.floor_label.text() == "Participation floor (merits)"
+    f.measure.setCurrentIndex(f.measure.findData("mined_tons"))
+    assert f.commodities.isVisibleTo(f) and not f.factions.isVisibleTo(f)
+    assert f._body([])["filters"]["power"] is None
     assert "With 10 commanders" in f.preview.text()
     assert "saved for your squadron" in f.hook.placeholderText()
     assert "23:59:59" in f.days.text() and "7 days" in f.days.text()
