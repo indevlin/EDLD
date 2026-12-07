@@ -79,14 +79,23 @@ side on a wide window, with the buttons along the bottom always in view.
 3. **First day** and **Last day**. Events run whole days in UTC, from
    00:00:00 on the first day to 23:59:59 on the last; one day is the
    shortest, 62 days the longest.
-4. **Measure:** what counts. Tons refined, bounty value earned, combat bond
-   value earned (as earned, not as handed in), tons sold, credits from sales,
-   or tons delivered to construction.
+4. **Measure:** what counts, by activity. Combat: bounty value earned, combat
+   bond value earned (both as earned, not as handed in), kills. Missions:
+   missions completed, credits from missions, kills for completed massacre
+   missions, credits donated, tons delivered for missions. Mining: tons
+   refined. Trade: tons sold, credits from sales, trade profit. Colonisation:
+   tons delivered to construction. Exploration: exploration data sold,
+   bodies mapped. Exobiology: organic data sold, species analysed.
+   Powerplay: merits. Rescue: search and rescue rewards, items handed in.
+   Optionally limit it to one star system and a station in it, and, by
+   measure, to commodities (cargo measures), factions (combat and missions:
+   the faction paying or giving), or one power (merits).
 5. **Prize pool:** the credits you will pay out, such as `100M`. Leave it
    blank for standings only.
 6. **Reward tiers** (optional): unlock the pool in steps as the squadron's
-   combined total grows, for example 50% of the pool at 10,000 t and all of it
-   at 25,000 t. With no tiers the whole pool is paid.
+   combined total grows, top tier first: for example all of the pool at
+   25,000 t, then 50% of it at 10,000 t. Rows may go in any order; they are
+   kept highest first. With no tiers the whole pool is paid.
 7. **Shares for the top places:** `50, 30, 20` pays 1st place 50 shares of
    the pool, 2nd 30 and 3rd 20. Each place gets the same as the one above it
    or less, never more. Leave it blank to share the pool by amount instead:

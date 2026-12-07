@@ -25,7 +25,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QComplet
                                QTabWidget, QVBoxLayout, QWidget)
 
 from core.windows import squad as W
-from core.windows.squad import COMMODITY_METRICS, METRICS, parse_credits, parse_weights
+from core.windows.squad import (ACTIVITIES, COMMODITY_METRICS, FACTION_METRICS, METRICS, POWERS, parse_credits,
+                                parse_weights)
 from gui.block_base import GuiBlock, RowScroll
 
 REFRESH_MS = 3000
@@ -324,8 +325,18 @@ class LeaderForm(QWidget):
         # What counts
         box, f = _group("What counts")
         self.measure = _sized(QComboBox(), W_MID)
-        for key, (label, _unit) in METRICS.items():
-            self.measure.addItem(label, key)
+        for activity, keys in ACTIVITIES.items():
+            if self.measure.count():
+                self.measure.insertSeparator(self.measure.count())
+            self.measure.addItem(activity)
+            head = self.measure.model().item(self.measure.count() - 1)
+            head.setEnabled(False)
+            font = head.font()
+            font.setBold(True)
+            head.setFont(font)
+            for key in keys:
+                self.measure.addItem(METRICS[key][0], key)
+        self.measure.setCurrentIndex(self.measure.findData("mined_tons"))
         self.measure.currentIndexChanged.connect(self._units)
         f.addRow("Measure", self.measure)
         self.where_hint = self._hint(HELP_WHERE.format("", ""))
@@ -356,6 +367,17 @@ class LeaderForm(QWidget):
         f.addRow("Commodities", self.commodities)
         self.commodity_note = self._hint("")
         f.addRow("", self.commodity_note)
+        self.factions = _sized(QLineEdit(), W_WIDE)
+        self.factions.setPlaceholderText("Any faction, or names such as Ogmar Front, Sol Party")
+        f.addRow("Factions", self.factions)
+        self.faction_note = self._hint("The faction paying the bounty or bond, or giving the mission. Exact names, "
+                                       "comma between them; capitals do not matter.")
+        f.addRow("", self.faction_note)
+        self.power = _sized(QComboBox(), W_MID)
+        self.power.addItem("Any power", None)
+        for pw in POWERS:
+            self.power.addItem(pw, pw)
+        f.addRow("Power", self.power)
         self.where_form = f
         self._groups.append(box)
 
@@ -494,18 +516,25 @@ class LeaderForm(QWidget):
         self.status.setText(f"<span style='color:#e06c5a'>{text}</span>" if bad else text)
 
     def _unit(self) -> str:
-        return METRICS.get(self.measure.currentData(), ("", "t"))[1]
+        return METRICS.get(self.measure.currentData(), ("", "t", None))[1]
 
     def _has_commodities(self) -> bool:
         return self.measure.currentData() in COMMODITY_METRICS
 
     def _units(self) -> None:
+        key = self.measure.currentData()
+        own = METRICS.get(key, ("", "", None))[2]
         show = self._has_commodities()
         for w in (self.commodities, self.commodity_note):
             self.where_form.setRowVisible(w, show)
-        self._set(self.where_hint, HELP_WHERE.format(", and only for the commodities you name", " or anything")
-                  if show else HELP_WHERE.format("", ""))
-        u = "credits" if self._unit() == "cr" else "tons"
+        for w in (self.factions, self.faction_note):
+            self.where_form.setRowVisible(w, key in FACTION_METRICS)
+        self.where_form.setRowVisible(self.power, own == "power")
+        extra = {"commodity": (", and only for the commodities you name", " or anything"),
+                 "faction": (", and only for the factions you name", " or any faction"),
+                 "power": (", and only for one power", " or any power")}.get(own, ("", ""))
+        self._set(self.where_hint, HELP_WHERE.format(*extra))
+        u = {"cr": "credits", "t": "tons"}.get(self._unit(), self._unit())
         self.floor_label.setText(f"Participation floor ({u})")
         self.tiers.t.setHorizontalHeaderLabels([f"Squadron total reaches ({u})", "Share of the pool paid (%)"])
         self._preview()
@@ -557,8 +586,10 @@ class LeaderForm(QWidget):
         ev = self.events.get(self.eid) if self.eid else None
         if ev is None:
             self.eid = None
-            for w in (self.title, self.note, self.pool, self.places, self.floor, self.system, self.commodities):
+            for w in (self.title, self.note, self.pool, self.places, self.floor, self.system, self.commodities,
+                      self.factions):
                 w.clear()
+            self.power.setCurrentIndex(0)
             self.tiers.set_rows([])
             self.bands.set_rows([])
             self.starts.setDate(_today())
@@ -583,6 +614,8 @@ class LeaderForm(QWidget):
             sysn = (f.get("systems") or [{}])[0].get("name", "")
             self.system.setText(sysn)
             self.commodities.setText(", ".join(f.get("commodity_names") or f.get("commodities") or []))
+            self.factions.setText(", ".join(f.get("factions") or []))
+            self.power.setCurrentIndex(max(0, self.power.findData(f.get("power"))))
             self.auto.setChecked(bool(ev.get("auto_announce")))
             markets = f.get("markets") or []
             self.want_market = markets[0] if markets else None
@@ -700,7 +733,11 @@ class LeaderForm(QWidget):
                 "starts": _utc_day(self.starts.date()), "ends": _utc_day(self.ends.date()) + 86399,
                 "filters": {"systems": [self.system.text().strip()] if self.system.text().strip() else [],
                             "markets": [self.station.currentData()] if self.station.currentData() else [],
-                            "commodities": commodities},
+                            "commodities": commodities,
+                            "factions": [x.strip() for x in self.factions.text().split(",") if x.strip()]
+                            if self.measure.currentData() in FACTION_METRICS else [],
+                            "power": self.power.currentData()
+                            if METRICS.get(self.measure.currentData(), ("", "", None))[2] == "power" else None},
                 "payout": self.payout(), "auto_announce": self.auto.isChecked()}
         if self.eid:
             body["id"] = self.eid

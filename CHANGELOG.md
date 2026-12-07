@@ -6,6 +6,12 @@ Last updated: 20261206
 
 ## Unreleased
 
+### Added: Squad Goals measures for every activity
+- The Measure list is grouped by activity and has 20 measures. New: kills (for bounties and bonds), missions completed, credits from missions, kills for completed massacre missions, credits donated, tons delivered for missions, trade profit, exploration data sold, bodies mapped, organic data sold, species analysed, Powerplay merits, search and rescue rewards, and search and rescue items handed in. Bounties and bonds still count as earned.
+- Each measure shows only the filter that applies to it: commodities for cargo measures, factions for combat and mission measures (the faction paying the bounty or bond, or giving the mission), or one power for merits.
+- Counts show in their own unit in standings and on the form ("1,204 kills", "420 merits").
+- Requires the ED Commanders server from this release.
+
 ### Fixed: Squad Goals event form
 - Reward tiers can be entered in any order and show highest first; the help says to enter the top tier first.
 - The tiers and shares tables grow with their rows instead of showing two or three behind a scroll bar. Add row opens the new row for typing.
