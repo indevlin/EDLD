@@ -189,9 +189,12 @@ jobs:
       # the game (docs/SERVER.md) — Linux and Windows only, since the game
       # itself runs on nothing else.  `exe` is the binary's name and `suffix`
       # goes into the archive name.
+      # Linux builds on the oldest supported Ubuntu: a binary runs only where
+      # glibc is at least as new as the build machine's. 22.04 has glibc 2.35;
+      # the smoke test fails a binary that needs more (GLIBC_FLOOR).
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
             platform: linux
             variant: full
             exe: EDLD
@@ -206,7 +209,7 @@ jobs:
             variant: full
             exe: EDLD
             suffix: ""
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
             platform: linux
             variant: server
             exe: EDLD-server
@@ -340,6 +343,8 @@ jobs:
 
       - name: Smoke-test the binary (Linux)
         if: runner.os == 'Linux'
+        env:
+          GLIBC_FLOOR: "2.35"
         # The binary is run first and its exit status captured, rather than
         # substituting it straight into an assignment. Under `set -e` with
         # pipefail, a crashing binary aborts the step at the assignment itself,
@@ -381,6 +386,31 @@ jobs:
             exit 1
           fi
           echo "none"
+
+          # Nothing in the binary may need a newer glibc than the floor.
+          echo "--- glibc needed (floor ${GLIBC_FLOOR}) ---"
+          python - "./dist/${{ matrix.exe }}" <<'PY'
+          import os, re, subprocess, sys, tempfile
+          from PyInstaller.archive.readers import CArchiveReader
+          floor = tuple(int(x) for x in os.environ["GLIBC_FLOOR"].split("."))
+          arc, worst, over = CArchiveReader(sys.argv[1]), (0, 0), []
+          with tempfile.TemporaryDirectory() as tmp:
+              for name in arc.toc:
+                  if ".so" not in name:
+                      continue
+                  f = os.path.join(tmp, "lib")
+                  with open(f, "wb") as fh:
+                      fh.write(arc.extract(name))
+                  out = subprocess.run(["objdump", "-T", f], capture_output=True, text=True).stdout
+                  need = max((tuple(map(int, v)) for v in re.findall(r"GLIBC_(\d+)\.(\d+)", out)), default=(0, 0))
+                  worst = max(worst, need)
+                  if need > floor:
+                      over.append(f"{name} needs {need[0]}.{need[1]}")
+          print("highest: %d.%d" % worst)
+          if over:
+              print("::error::Needs a newer glibc than %s: %s" % (os.environ["GLIBC_FLOOR"], "; ".join(over)))
+              sys.exit(1)
+          PY
 
       - name: Smoke-test the binary (macOS)
         if: runner.os == 'macOS'
