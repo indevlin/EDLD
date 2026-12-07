@@ -33,6 +33,16 @@ ICON = ROOT / "packaging" / "icons" / "edld.ico"
 ICNS = ROOT / "packaging" / "icons" / "edld.icns"
 
 a = Analysis(**analysis_kwargs(variant=VARIANT))
+
+# Linux: font lookup comes from the system, never the bundle. A bundled
+# fontconfig older than the system's cannot parse its configuration ("invalid
+# constant used", "invalid attribute 'xsi:nil'") and drops the rules that pick
+# the monospace, sans-serif and emoji fallbacks. freetype and expat go with it,
+# as the system's fontconfig needs its own. Every desktop Linux has all three.
+SYSTEM_ONLY = ("libfontconfig.so", "libfreetype.so", "libexpat.so")
+if sys.platform.startswith("linux"):
+    a.binaries = [b for b in a.binaries if not os.path.basename(b[0]).startswith(SYSTEM_ONLY)]
+
 pyz = PYZ(a.pure)
 
 icon = None

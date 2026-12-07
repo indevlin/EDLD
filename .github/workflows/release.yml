@@ -372,6 +372,16 @@ jobs:
           echo "--- selftest ---"
           xvfb-run -a "./dist/${{ matrix.exe }}" --selftest
 
+          # Font lookup must be the system's (packaging/edld.spec, SYSTEM_ONLY).
+          echo "--- bundled font libraries ---"
+          BUNDLED="$(pyi-archive_viewer --list --brief "./dist/${{ matrix.exe }}" 2>/dev/null \
+            | grep -E '^ *(libfontconfig|libfreetype|libexpat)\.so' || true)"
+          if [ -n "$BUNDLED" ]; then
+            echo "::error::The binary bundles libraries the system must provide: $BUNDLED"
+            exit 1
+          fi
+          echo "none"
+
       - name: Smoke-test the binary (macOS)
         if: runner.os == 'macOS'
         # Same shape as the Linux step, and for the same reason: capture the
