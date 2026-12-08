@@ -47,35 +47,41 @@ _MISSION_CATEGORIES = (
 _is_massacre = _massacre.is_massacre
 
 
-def foot_kill(entry: dict, event: dict, owner: str = "") -> bool:
+def foot_kill(entry: dict, event: dict) -> bool:
     """Whether a kill is one an on-foot mission asks for: of its target faction,
     of its target type, after it was accepted, while it is not yet done.
-    A kill is a Bounty for a person on foot, or a murder on foot. ``owner`` is
-    the faction owning the settlement the commander is at; everyone there is
-    its member, so it stands in for a victim faction the journal leaves out."""
-    if entry.get("category") != "On foot" or entry.get("status") == "Ready":
+    Only a Bounty says who was killed (VictimFaction) and what they were
+    (Target: citizensuitai_* for citizens, other *suitai for guards)."""
+    if not _foot_open(entry, event) or event.get("event") != "Bounty":
         return False
-    if not entry.get("target_faction"):
-        return False
-    if str(event.get("timestamp", "")) < str(entry.get("accepted", "")):
+    target = str(event.get("Target", "")).lower()
+    if "suitai" not in target or event.get("VictimFaction") != entry["target_faction"]:
         return False
     kind = str(entry.get("target_type", "")).lower()
-    if event.get("event") == "CommitCrime":
-        if "murder" not in str(event.get("CrimeType", "")).lower() \
-                or "onfoot" not in str(event.get("CrimeType", "")).lower():
-            return False
-        return (event.get("Faction") or owner) == entry["target_faction"]
-    target = str(event.get("Target", "")).lower()
-    if "suitai" not in target:
-        return False
-    if (event.get("VictimFaction") or owner) != entry["target_faction"]:
-        return False
     citizen = target.startswith("citizensuitai")
     if "guard" in kind:
         return not citizen
     if "citizen" in kind:
         return citizen
     return True  # faction members: anyone of the faction
+
+
+def foot_murder(entry: dict, event: dict, owner: str = "") -> bool:
+    """A murder on foot at a settlement ``owner`` holds, for a mission against
+    that faction. The journal names neither the victim's faction nor what they
+    were, and the game does not count these by that alone: shown apart, unconfirmed."""
+    if not _foot_open(entry, event) or event.get("event") != "CommitCrime":
+        return False
+    crime = str(event.get("CrimeType", "")).lower()
+    if "murder" not in crime or "onfoot" not in crime:
+        return False
+    return bool(owner) and (event.get("Faction") or owner) == owner == entry["target_faction"]
+
+
+def _foot_open(entry: dict, event: dict) -> bool:
+    return (entry.get("category") == "On foot" and entry.get("status") != "Ready"
+            and bool(entry.get("target_faction"))
+            and str(event.get("timestamp", "")) >= str(entry.get("accepted", "")))
 
 
 #: Events that set or clear the settlement's owner.
@@ -284,7 +290,7 @@ class MissionsPlugin(BasePlugin):
 
     @staticmethod
     def _settlement(state, event) -> None:
-        """The owner of the settlement being approached; cleared on leaving."""
+        """The owner of the settlement being approached, for murders there; cleared on leaving."""
         if event.get("event") == "ApproachSettlement" or (event.get("event") == "Location" and event.get("Docked")):
             state.settlement_faction = (event.get("StationFaction") or {}).get("Name", "") or ""
         else:
@@ -297,8 +303,11 @@ class MissionsPlugin(BasePlugin):
         hit = False
         owner = getattr(state, "settlement_faction", "") or ""
         for entry in (getattr(state, "all_missions", {}) or {}).values():
-            if foot_kill(entry, event, owner):
+            if foot_kill(entry, event):
                 entry["seen"] = int(entry.get("seen", 0)) + 1
+                hit = True
+            elif foot_murder(entry, event, owner):
+                entry["unconfirmed"] = int(entry.get("unconfirmed", 0)) + 1
                 hit = True
         return hit
 
