@@ -137,8 +137,6 @@ def grounds(core, query: str = "", editable: bool = True) -> Tab:
                                                             top],
                                  "val highlight" if g == here else "val"))
         rows += _fixed_table(GROUND_HEADINGS[0], GROUND_COLUMNS, cells)
-        rows.append(R.text("Share of the bodies of each kind with deposits recorded that "
-                           "had that commodity: where to look, not what a site holds.", "dim"))
     rows.append(R.hdr("TONS PER RIG"))
     for density in ("High", "Medium", "Low"):
         lo, hi = S.TONS_PER_RIG[density]
@@ -146,6 +144,4 @@ def grounds(core, query: str = "", editable: bool = True) -> Tab:
         mine = (f"yours {m['per_rig']:,.0f} t over {m['cycles']} cycle"
                 f"{'s' if m['cycles'] != 1 else ''}" if m else "none measured yet")
         rows.append(R.kv(f"{density} density", f"field {lo}–{hi} t · {mine}"))
-    rows.append(R.text("Yours come from sites recorded as High when full and mined until "
-                       "marked depleted.", "dim"))
     return Tab("grounds", "Grounds", rows)

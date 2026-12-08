@@ -164,12 +164,6 @@ class SurfaceSettings(QDialog):
         ret.addWidget(self._return)
         ret.addStretch(1)
         v.addLayout(ret)
-        note = QLabel("Automatic takes the role you come from: the ship's, or the SRV's on foot. "
-                      "A mode picked on the panel holds until you board the ship; fighting "
-                      "switches to Combat until two quiet minutes pass.")
-        note.setWordWrap(True)
-        note.setProperty("role", "dim")
-        v.addWidget(note)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)

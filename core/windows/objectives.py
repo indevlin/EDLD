@@ -79,7 +79,10 @@ def _destination(m: dict) -> str:
 
 
 def _foot_kills(m: dict) -> str:
-    """Kills seen of kills asked for; kills seen alone when none are asked."""
+    """Kills seen of kills asked for; kills seen alone when none are asked; blank
+    for a mission that asks for an item."""
+    if m.get("commodity"):
+        return "done" if m.get("status") == "Ready" else ""
     seen = int(m.get("seen", 0) or 0)
     need = int(m.get("count", 0) or 0)
     if m.get("status") == "Ready":
@@ -92,6 +95,10 @@ def _foot_detail(m: dict) -> str:
     if m.get("status") == "Ready":
         return "Hand in at " + _destination(m)
     faction = m.get("target_faction", "")
+    if m.get("commodity"):
+        what = f"Get {int(m.get('count') or 1)} {m['commodity']}"
+        where = m.get("dest_settlement", "")
+        return what + (f" at {where}" if where else "")
     if m.get("count"):
         who = " ".join(x for x in (str(m["count"]), m.get("target_type") or "people") if x)
         what = f"Kill {who} of {faction}" if faction else f"Kill {who}"
@@ -112,10 +119,7 @@ def _foot_detail(m: dict) -> str:
 
 #: A line under each mission of these kinds.
 _DETAILS = {"On foot": _foot_detail}
-FOOT_NOTE = ("Kills: a bounty kill counts when the journal names the victim's faction and what they were "
-             "(a citizen or a guard), as the mission asks. A murder names neither, and the game does not count "
-             "one for being at the faction's settlement, so murders there show apart, not confirmed. A mission "
-             "shows READY when the game says it is done.")
+
 
 
 #: Kind → (heading: what each row is, the asked-for column, what labels a row,
@@ -227,10 +231,11 @@ def _kind_table(category: str, ms: list, now) -> list:
         elif qty_head == "CREDITS":
             tq = fmt_reward(sum(int(m.get("donation", 0) or 0) for m in ms))
         elif qty_head == "KILLS":
-            need = sum(int(m.get("count", 0) or 0) for m in ms)
+            killing = [m for m in ms if not m.get("commodity")]
+            need = sum(int(m.get("count", 0) or 0) for m in killing)
             got = sum(int(m.get("count", 0) or 0) if m.get("status") == "Ready"
                       else min(int(m.get("seen", 0) or 0), int(m.get("count", 0) or 0))
-                      for m in ms)
+                      for m in killing)
             tq = kills_cell(got, need) if need else ""
         rows.append(R.cells("Totals", ([tq] if qty_head else []) + ["", fmt_reward(total)]))
     return rows
@@ -345,8 +350,6 @@ def missions(core, now: datetime | None = None) -> Tab:
             rows.append(R.text(""))
         ms = sorted(by_kind[kind], key=lambda m: -int(m.get("reward", 0) or 0))
         rows.extend(_kind_table(kind, ms, now))
-        if kind == "On foot":
-            rows.append(R.note(FOOT_NOTE, "", "dim"))
         if kind == "Mining":
             rows.extend(_ore_held(core, ms))
     if not rows:
@@ -413,9 +416,7 @@ def community_goals(core, now: datetime | None = None) -> list:
 
 
 #: Neither CAPI nor Inara has answered.
-NO_GOAL_SOURCE = ("Goals you have not joined come from Frontier's CAPI or from "
-                  "Inara: connect either under Options › Services. A goal you "
-                  "join at its station shows here from your journal.")
+NO_GOAL_SOURCE = "Open goals need Frontier's CAPI or Inara (Options › Services)."
 
 
 def open_goals_known(core) -> bool:

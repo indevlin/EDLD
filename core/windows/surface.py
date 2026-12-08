@@ -179,8 +179,7 @@ def _pin_rows(view: dict) -> list:
     pin, r = view.get("pin"), view.get("pin_reading") or {}
     if pin is None:
         if view["mode"] == "foot":
-            return [R.hdr("SRV"), R.text("No SRV parked: the pin is set when you step "
-                                         "out of one", "dim")]
+            return [R.hdr("SRV"), R.text("No SRV parked", "dim")]
         return []
     rows = [R.hdr("SRV")]
     state = r.get("state")
@@ -201,8 +200,7 @@ def _sample_rows(view: dict) -> list:
     sv = view.get("samples")
     rows = [R.hdr("EXOBIOLOGY")]
     if sv is None:
-        rows.append(R.text("No species being sampled: log one and its samples are "
-                           "placed here", "dim"))
+        rows.append(R.text("No species being sampled", "dim"))
         return rows
     rows.append(R.kv("Species", sv["species"]))
     rows.append(R.kv("Samples", f"{len(sv['at'])} of 3",
@@ -288,11 +286,9 @@ def _combat_rows(core) -> list:
         rows.append(R.kv("Settlement", f"{z.place} · {z.system}"))
     elif t.likely_ground_zone():
         rows.append(R.kv("Settlement", t.settlement["name"]))
-        rows.append(R.text("Its faction is at war: a kill or a drop starts the count",
-                           "dim"))
+        rows.append(R.text("Its faction is at war", "dim"))
     else:
-        rows.append(R.text("No ground conflict zone: a kill bond on foot, or a drop "
-                           "by dropship, starts one", "dim"))
+        rows.append(R.text("No ground conflict zone", "dim"))
     war = t.war()
     if war is not None:
         a, b = war["sides"]
@@ -315,8 +311,6 @@ def _combat_rows(core) -> list:
         if z.shield_breaks:
             rows.append(R.kv("Shield down", f"{z.shield_breaks}×"))
         rows.append(R.kv("Time", f"{int(mins)} min"))
-        rows.append(R.text("The game does not say when a zone is won: kills and bonds "
-                           "are counted, not the result", "dim"))
     rows.append(R.hdr("SUIT"))
     hp, o2 = getattr(st, "suit_health", None), getattr(st, "suit_oxygen", None)
     if hp is not None:

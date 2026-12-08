@@ -515,3 +515,18 @@ def test_faction_member_missions_count_anyone_and_murders_stay_unconfirmed():
     assert state.all_missions[78]["unconfirmed"] == 2
     notes = [r[1] for r in _foot_rows(state) if r[0] == "note"]
     assert any(n.endswith("; 2 murders at their settlements, not confirmed") for n in notes)
+
+def test_on_foot_item_missions_ask_for_the_item_not_kills():
+    p, state, _said = _component()
+    p.on_event(_snapshot("07:00:00"), state)
+    p.on_event(_ev("07:10:00", "MissionAccepted", Faction="The Dark Armada", Name="Mission_OnFoot_Salvage_MB",
+                   LocalisedName="Grab the Vehicle Schematic from a crash site", Commodity="$VehicleSchematic_Name;",
+                   Commodity_Localised="Vehicle Schematic", Count=1, Expiry="2026-11-02T15:00:00Z",
+                   Reward=83000, MissionID=90), state)
+    p.on_event(FOOT_MASSACRE, state)
+    rows = _foot_rows(state)
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    notes = [r[1] for r in rows if r[0] == "note"]
+    assert cells["Grab the Vehicle Schematic from a crash site"][0] == ""
+    assert "Get 1 Vehicle Schematic" in notes
+    assert cells["Totals"][0].replace(" ", "").startswith("0/6"), cells["Totals"]

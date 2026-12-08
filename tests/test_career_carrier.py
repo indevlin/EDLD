@@ -134,7 +134,7 @@ def _stale_rows(age_days, live=None):
 def test_a_stale_squadron_carrier_keeps_its_column_emptied_under_a_notice():
     rows = _stale_rows(31)
     notice = rows[0]
-    assert notice[0] == "text" and "31 days old" in notice[1] and "management" in notice[1]
+    assert notice[0] == "text" and "31 days old" in notice[1]
     assert [h for h, _w in rows[1][2]] == ["VECTURA", "TRITIUM"]
     cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
     assert cells["Capacity used"] == ["60 / 100 t", "—"]

@@ -141,8 +141,7 @@ class ShoppingModal(ModalScreen):
     def compose(self) -> ComposeResult:
         with Vertical(id="eng-modal-outer"):
             yield Label(" Shopping list ", classes="block-title")
-            yield Label("Trades are suggestions, from what you hold beyond the build's "
-                        "own needs.", id="eng-shop-note", classes="dim")
+            yield Label("", id="eng-shop-note", classes="dim")
             yield VerticalScroll(id="eng-shop-rows")
             with Horizontal(classes="eng-modal-buttons"):
                 yield Button("Close", id="eng-shop-close")
@@ -163,7 +162,7 @@ class ShoppingModal(ModalScreen):
 
     def _traders(self, found) -> None:
         from core.windows import engineering as EW
-        self._note("Trades are suggestions, from what you hold beyond the build's own needs.")
+        self._note("")
         self._show(EW.shopping(self._block.core, self._key, found or {}))
 
     def _show(self, rows) -> None:

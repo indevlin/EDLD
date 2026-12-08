@@ -153,8 +153,7 @@ class ShoppingDialog(QDialog):
         _dress(self, theme)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 12, 12, 12)
-        self._note = QLabel("Trades are suggestions, from what you hold beyond the "
-                            "build's own needs.")
+        self._note = QLabel("")
         self._note.setWordWrap(True)
         self._note.setProperty("role", "dim")
         lay.addWidget(self._note)
@@ -167,7 +166,7 @@ class ShoppingDialog(QDialog):
         self._scroll.set_rows(block.render_rows(EW.shopping(block.core, key)))
         self._traders.connect(self._show_traders)
         if kinds and find is not None:
-            self._note.setText(self._note.text() + "  Finding the nearest traders…")
+            self._note.setText((self._note.text() + "  Finding the nearest traders…").strip())
 
             def work():
                 try:
@@ -179,8 +178,7 @@ class ShoppingDialog(QDialog):
 
     def _show_traders(self, found) -> None:
         from core.windows import engineering as EW
-        self._note.setText("Trades are suggestions, from what you hold beyond the "
-                           "build's own needs.")
+        self._note.setText("")
         self._scroll.set_rows(self._block.render_rows(
             EW.shopping(self._block.core, self._key, found or {})))
 

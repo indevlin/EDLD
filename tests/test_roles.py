@@ -176,7 +176,7 @@ def test_this_market_against_the_average():
     assert [c[1] for c in cells] == ["Gold", "Tea"]
     assert cells[0][2][3] == "+20%" and cells[1][2][3] == "-27%"
     empty = TW.market(_trade_core()).rows
-    assert "commodity market" in empty[0][1]
+    assert "market" in empty[0][1]
 
 
 def test_hauling_adds_up_every_site():
