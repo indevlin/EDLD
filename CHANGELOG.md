@@ -19,6 +19,10 @@ Last updated: 20261207
 ### Added: an alerts panel on the overlay
 - `alerts`, a HUD panel: callouts raised as alerts until they fade, and lasting notices, leaving out what the game's own HUD shows (shields, hull, fuel). One line or three, set under Shows. With more waiting, it steps through them while the pointer rests on it, without a scrollbar.
 
+### Fixed: the squadron carrier reported as the fleet carrier
+- On starting, EDLD took the newest carrier statistics in the journals as the fleet carrier's, so a commander who had last looked at the squadron carrier saw it as their fleet carrier, in the Monitoring Active summary among other places. Each type is now read for itself, and a squadron carrier saved as the fleet carrier by an earlier version is moved back.
+- The summary lists both carriers, each named for what it is: Fleet Carrier and Squadron Carrier.
+
 ### Fixed: "$Lightassaultsuitai Class1 Name;" in the combat callout and summary
 - The game can leave an on-foot target's name unresolved in a Bounty (`$LightAssaultSuitAI_Class1_Name;`), and the callout and the Discord summary showed it as it came. On-foot targets are now named from their type and grade: Scout G1, Commando G3, Striker, Sharpshooter, Researcher, Technician, Administrator, Pilot.
 
@@ -35,8 +39,8 @@ Last updated: 20261207
 
 ### Fixed: on-foot kills for "faction members" missions
 - An on-foot massacre asking for faction members counted only kills of soldiers and guards, so killing technicians and other workers at a settlement showed 0 until the mission was done. It now counts anyone of the target faction; a mission asking for guards still counts only guards, and one asking for citizens only citizens.
-- A murder on foot counts too, as does a kill the journal gives no victim faction for: everyone at a settlement belongs to the faction owning it, taken from the settlement approached.
-- The journal still writes nothing for a kill that is neither wanted nor a crime, as at an anarchy's settlement, so the count can stay below the game's; the note under the missions says so.
+- Only a bounty kill counts: it is the one record that names the victim's faction and what they were (citizen or guard), as the mission asks. Murders at the target faction's own settlement do not count in the game (twenty of them left a citizens massacre at 0 / 12), and the journal names neither who the victim was nor their faction, so they show apart on the mission's line, as murders at their settlements not confirmed.
+- The note under the missions says how kills are counted; a mission shows READY when the game says it is done.
 
 ### Changed: no surface map in the ship after boarding
 - Boarding the ship from the SRV or on foot turns off the overlay's map in the ship, which otherwise showed while low over ground already mapped. It comes back on the next time out of the ship, or at another body.

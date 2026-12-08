@@ -103,14 +103,19 @@ def _foot_detail(m: dict) -> str:
         where = "its settlements"
     else:
         where = m.get("dest_system", "")
-    return what + (f" at {where}" if where else "")
+    line = what + (f" at {where}" if where else "")
+    n = int(m.get("unconfirmed", 0) or 0)
+    if n:
+        line += f"; {n} murder{'s' if n != 1 else ''} at their settlements, not confirmed"
+    return line
 
 
 #: A line under each mission of these kinds.
 _DETAILS = {"On foot": _foot_detail}
-FOOT_NOTE = ("Kills: those the journal records. It writes a kill only for a target with a bounty on "
-             "them or as a murder, so where neither applies (an anarchy's settlement) the count runs "
-             "short; a mission shows READY when the game says it is done.")
+FOOT_NOTE = ("Kills: a bounty kill counts when the journal names the victim's faction and what they were "
+             "(a citizen or a guard), as the mission asks. A murder names neither, and the game does not count "
+             "one for being at the faction's settlement, so murders there show apart, not confirmed. A mission "
+             "shows READY when the game says it is done.")
 
 
 #: Kind → (heading: what each row is, the asked-for column, what labels a row,
