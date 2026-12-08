@@ -268,6 +268,29 @@ bound to nothing EDLD can press — is grayed, and its tooltip says why. See
 </p>
 </details>
 
+### Objectives
+
+**Missions** lists every mission held, a table per kind. On-foot missions
+have a KILLS column and a line saying what each asks and where:
+
+- A kill counts when it is a bounty kill whose victim is of the mission's
+  target faction and of the type it asks for: citizens (Administrator,
+  Technician, Researcher), guards (soldiers) or any faction member. Only a
+  bounty records both.
+- A murder records neither, and the game does not count one for being at the
+  target faction's settlement, so murders there show apart on the mission's
+  line as not confirmed.
+- A mission for an item (salvage, a sample) has no kill count: its line says
+  what to get.
+- A mission shows READY once the game says it is done.
+
+**Community Goals** come from your journal for goals you have joined, and
+from Frontier's CAPI or Inara for the rest (Options › Services).
+
+A squadron carrier's figures are hidden once its last report is older than
+the set number of days; opening its carrier management screen in game (with
+the squadron's permission to manage it) refreshes them.
+
 The radio has no section. It runs along the foot of the window as a single
 strip — station, add, edit, remove, play, volume, mute — under whichever
 section is showing, so the music never has to be looked for.

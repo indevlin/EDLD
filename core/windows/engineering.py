@@ -79,8 +79,6 @@ def materials(core) -> Tab:
                     each = plug.price(r.name)
                     vals.append(f"{each:,}" if each else "—")
                 rows.append(R.cells(r.name, vals, cls))
-            if foot:
-                rows.append(R.note("Value: what a bartender last paid you for one.", "", "dim"))
         pages.append(Tab(key, label, rows))
     return Tab("materials", "Materials", pages=pages)
 
@@ -140,10 +138,6 @@ def mat_rows(core, need: dict[str, int], plug=None) -> list:
                 each = plug.price(name)
                 vals.append(f"{each:,}" if each else "—")
             rows.append(R.cells(name, vals, "val health-crit" if short else "val health-good"))
-    if rows:
-        rows.append(R.note("Surplus: beyond what every plan and unlock requires."
-                           + (" Value: what a bartender last paid you for one." if plug else ""),
-                           "", "dim"))
     return rows
 
 
@@ -837,8 +831,7 @@ def shopping(core, key: Optional[str] = None, traders: Optional[dict] = None) ->
             rows.append(R.note(where + (f"  ·  {float(ly):,.1f} ly" if ly is not None else "")
                                + ("  ·  traded here" if st.get("seen") else ""), "  "))
         if traders is not None and not (traders or {}).get(k):
-            rows.append(R.note("None known: you have not traded at one of these, and Spansh "
-                               "named none nearby.", "  "))
+            rows.append(R.note("None known", "  "))
     if left:
         rows.append(R.hdr("Still to collect"))
         for n in left:

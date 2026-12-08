@@ -351,7 +351,7 @@ def test_squad_window_shows_standings():
 
 @pytest.mark.parametrize("view, want", [
     ({"state": "off"}, "Options › ED Commanders"),
-    ({"state": "switched-off", "name": "X"}, "Take part in my squadron"),
+    ({"state": "switched-off", "name": "X"}, "Not taking part"),
     ({"state": "unverified", "name": "X"}, "Verifying CMDR X"),
     ({"state": "on", "events": [], "note": "Sign in to Frontier to count in Squad Goals."}, "Sign in to Frontier"),
     ({"state": "on", "events": []}, "No events running"),

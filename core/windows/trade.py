@@ -39,8 +39,7 @@ def market(core) -> Tab:
     comms = info.get("commodities") or {}
     if not comms:
         return Tab("market", "This Market",
-                   [R.text("Open the commodity market at a station to compare it with the "
-                           "galactic average. Carrier markets are left out.", "dim")])
+                   [R.text("No station market open", "dim")])
     rows: list = []
     where = " · ".join(x for x in (info.get("station_name"), info.get("star_system")) if x)
     if where:

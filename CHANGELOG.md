@@ -1,6 +1,18 @@
 # EDLD CHANGELOG
 
-Last updated: 20261207
+Last updated: 20261208
+
+---
+
+## Released in 20261208
+
+### Changed: explanations out of the windows
+- Standing explanations are gone from the windows and kept in the docs: the note under the on-foot missions (it ran past the window's width and made it scroll sideways), the materials' Surplus and Value legends, the Grounds tab's two notes, the conflict zone's note on results, the Surface settings' note, the shopping list's note on trades, and the Squad Goals form's introduction. The form's field help is in each field's tooltip.
+- Empty states say what is so, not what to do: No ground conflict zone, No SRV parked, No species being sampled, No station market open, None known. The squadron carrier's stale figures, the open-goals source and not taking part in squadron events each take one line; the Squad Goals beta notice is one line.
+- EDCARS.md has an Objectives section with how on-foot kills are counted, where community goals come from and how a squadron carrier's figures are refreshed.
+
+### Fixed: on-foot item missions asked for kills
+- An on-foot salvage or sample mission showed 0 / 1 in KILLS and "Kill 1 people", from the item count it asks for, and that count went into the kills total. Its KILLS cell is now blank, its line says what to get ("Get 1 Vehicle Schematic"), and the total counts only kill missions.
 
 ---
 

@@ -444,10 +444,7 @@ def _carrier(core, carrier, fc_stat, state, squad=None, now=None) -> list:
         if age is not None and age > STALE_DAYS:
             name = squad.get("name") or squad.get("callsign") or "the squadron carrier"
             notice = R.text(
-                f"{name}'s figures are hidden: its last report is {int(age)} days old, "
-                f"older than {STALE_DAYS} days. To refresh them, open {name}'s carrier "
-                "management screen in game (this needs the squadron's permission to "
-                "manage it); EDLD shows the new figures as soon as the game writes them.",
+                f"{name}'s figures are hidden: last report {int(age)} days old",
                 "health-warn")
             figs = [(s, label, "—") for s, label, _v in _carrier_figures(squad, {}, {})
                     if label != "Name"]

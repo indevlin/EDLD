@@ -32,10 +32,6 @@ from gui.block_base import GuiBlock, RowScroll
 
 REFRESH_MS = 3000
 
-HELP_INTRO = (
-    "Make an event for your squadron. Everyone in the squadron who is signed in to Frontier in EDLD or the EDCMDR "
-    "client takes part automatically, and only what Frontier's own journal shows counts. Events run whole days, "
-    "UTC: from the start of the first day to the end of the last.")
 HELP_POOL = "The credits you will pay out. Leave blank for an event with standings only."
 HELP_TIERS = ("Optional. Unlock the pool in steps as the squadron's combined total grows, top tier first: for "
               "example all of the pool at 25,000 t, then 50% of it at 10,000 t. Rows may be entered in any order; "
@@ -289,12 +285,6 @@ class LeaderForm(QWidget):
         top = QVBoxLayout(page)
         top.setContentsMargins(4, 0, 4, 0)
         top.setSpacing(12)
-        intro = QLabel(HELP_INTRO)
-        intro.setWordWrap(True)
-        intro.setProperty("role", "dim")
-        intro.setMaximumWidth(2 * (W_WIDE + 260))
-        top.addWidget(intro)
-        self._intro = intro
         cols = QHBoxLayout()
         cols.setSpacing(18)
         self._col = [QVBoxLayout(), QVBoxLayout()]
@@ -355,8 +345,6 @@ class LeaderForm(QWidget):
         self.measure.setCurrentIndex(self.measure.findData("mined_tons"))
         self.measure.currentIndexChanged.connect(self._units)
         f.addRow("Measure", self.measure)
-        self.where_hint = self._hint(HELP_WHERE.format("", ""))
-        f.addRow("", self.where_hint)
         srow = QHBoxLayout()
         self.system = _sized(QLineEdit(), W_MID)
         self.system.setPlaceholderText("Anywhere, or a system such as Ogmar")
@@ -387,9 +375,8 @@ class LeaderForm(QWidget):
         self.factions = _sized(QLineEdit(), W_WIDE)
         self.factions.setPlaceholderText("Any faction, or names such as Ogmar Front, Sol Party")
         f.addRow("Factions", self.factions)
-        self.faction_note = self._hint("The faction paying the bounty or bond, or giving the mission. Exact names, "
-                                       "comma between them; capitals do not matter.")
-        f.addRow("", self.faction_note)
+        self.factions.setToolTip("The faction paying the bounty or bond, or giving the mission. Exact names, "
+                                 "comma between them; capitals do not matter.")
         self.power = _sized(QComboBox(), W_MID)
         self.power.addItem("Any power", None)
         for pw in POWERS:
@@ -403,27 +390,27 @@ class LeaderForm(QWidget):
         self.pool = _sized(QLineEdit(), W_SHORT)
         self.pool.setPlaceholderText("100M")
         self.pool.textChanged.connect(self._preview)
+        self.pool.setToolTip(HELP_POOL)
         f.addRow("Prize pool (credits)", self.pool)
-        f.addRow("", self._hint(HELP_POOL))
         self.tiers = _Table(("Squadron total reaches", "Share of the pool paid (%)"), self._preview)
         self.tiers.setFixedWidth(W_TABLE)
+        self.tiers.setToolTip(HELP_TIERS)
         f.addRow("Reward tiers", self.tiers)
-        f.addRow("", self._hint(HELP_TIERS))
         self.places = _sized(QLineEdit(), W_MID)
         self.places.setPlaceholderText("50, 30, 20")
         self.places.textChanged.connect(self._preview)
+        self.places.setToolTip(HELP_PLACES)
         f.addRow("Shares for the top places", self.places)
-        f.addRow("", self._hint(HELP_PLACES))
         self.bands = _Table(("The next … % of the rest", "Shares each"), self._preview)
         self.bands.setFixedWidth(W_TABLE)
+        self.bands.setToolTip(HELP_BANDS)
         f.addRow("Shares for everyone else", self.bands)
-        f.addRow("", self._hint(HELP_BANDS))
         self.floor = _sized(QLineEdit(), W_SHORT)
         self.floor.setPlaceholderText("0")
         self.floor.textChanged.connect(self._preview)
         self.floor_label = QLabel("Participation floor")
+        self.floor.setToolTip(HELP_FLOOR)
         f.addRow(self.floor_label, self.floor)
-        f.addRow("", self._hint(HELP_FLOOR))
         self.preview = _Wrapped("", W_WIDE)
         self.preview.setProperty("role", "highlight")
         f.addRow("Example", self.preview)
@@ -434,7 +421,6 @@ class LeaderForm(QWidget):
         self.auto = QCheckBox("Post to Discord automatically")
         self.auto.setToolTip(HELP_AUTO)
         f.addRow("Announcements", self.auto)
-        f.addRow("", self._hint(HELP_AUTO))
         hook = QHBoxLayout()
         self.hook = _sized(QLineEdit(), W_WIDE)
         self.hook.setPlaceholderText("https://discord.com/api/webhooks/…")
@@ -517,9 +503,6 @@ class LeaderForm(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._place(2 if event.size().width() >= TWO_COLUMNS else 1)
-        # A wrapped label's minimum is one line; at the width it gets it may need more, taken from the groups.
-        w = min(self._scroll.viewport().width() - 8, self._intro.maximumWidth())
-        self._intro.setMinimumHeight(self._intro.heightForWidth(w) if w > 0 else 0)
 
     # ── helpers ─────────────────────────────────────────────────────────────
     @staticmethod
@@ -547,13 +530,12 @@ class LeaderForm(QWidget):
         show = self._has_commodities()
         for w in (self.commodities, self.commodity_note):
             self.where_form.setRowVisible(w, show)
-        for w in (self.factions, self.faction_note):
-            self.where_form.setRowVisible(w, key in FACTION_METRICS)
+        self.where_form.setRowVisible(self.factions, key in FACTION_METRICS)
         self.where_form.setRowVisible(self.power, own == "power")
         extra = {"commodity": (", and only for the commodities you name", " or anything"),
                  "faction": (", and only for the factions you name", " or any faction"),
                  "power": (", and only for one power", " or any power")}.get(own, ("", ""))
-        self._set(self.where_hint, HELP_WHERE.format(*extra))
+        self.system.setToolTip(HELP_WHERE.format(*extra))
         u = {"cr": "credits", "t": "tons"}.get(self._unit(), self._unit())
         self.floor_label.setText(f"Participation floor ({u})")
         self.tiers.t.setHorizontalHeaderLabels([f"Squadron total reaches ({u})", "Share of the pool paid (%)"])
@@ -857,9 +839,7 @@ class LeaderForm(QWidget):
         self.win.call(lambda: self.win.plugin().squad_admin("forget-webhook"), done)
 
 
-BETA_TEXT = ("BETA · Squad Goals is new and still being tested. Standings, payouts and announcements may "
-             "change as it is fixed, so check them before paying anyone. Feedback and bug reports are very welcome "
-             "on the Indevlin Discord: discord.indevlin.com")
+BETA_TEXT = "BETA · feedback: discord.indevlin.com"
 
 
 class SquadGoalsPanel(QWidget):

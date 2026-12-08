@@ -120,8 +120,7 @@ def event_rows(ev: dict, me_pub: str | None, now=None) -> list:
         rows.append(R.kv("Status", _STATE.get(state, state),
                          "val health-good" if state == "closed" else "val dim"))
         if state == "settling" and ev.get("finalizes"):
-            rows.append(R.text("Results are final " + time_left(_iso(ev["finalizes"]), now)
-                               + " from now: keep EDLD running so your journal is read in.", "dim"))
+            rows.append(R.kv("Final in", time_left(_iso(ev["finalizes"]), now), "val dim"))
     rows.append(R.kv("Squadron total", amount(ev.get("total"), unit)))
     payout = ev.get("payout") or {}
     if payout.get("pool"):
@@ -153,8 +152,7 @@ def event_rows(ev: dict, me_pub: str | None, now=None) -> list:
     return rows
 
 
-BETA_NOTE = ("[bold yellow]BETA[/bold yellow] · Squad Goals is new and still being tested: check standings and payouts before "
-             "paying anyone. Feedback and bug reports are welcome on the Indevlin Discord (discord.indevlin.com).")
+BETA_NOTE = "[bold yellow]BETA[/bold yellow] · feedback: discord.indevlin.com"
 
 
 def events_tab(core, now: datetime | None = None, beta: bool = True) -> Tab:
@@ -167,8 +165,7 @@ def events_tab(core, now: datetime | None = None, beta: bool = True) -> Tab:
     elif st == "none":
         rows = [R.text("Waiting for EDLD to read your journals.", "dim")]
     elif st == "switched-off":
-        rows = [R.text("You are not taking part in your squadron's events: switch on "
-                       "\"Take part in my squadron's events\" under Options › ED Commanders.", "dim")]
+        rows = [R.text("Not taking part in your squadron's events", "dim")]
     elif st == "unverified":
         rows = [R.text(f"Verifying CMDR {view.get('name', '')} with your Frontier sign-in…", "dim")]
     else:
