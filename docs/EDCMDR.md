@@ -165,7 +165,8 @@ follows the game as you play.
 Release builds carry EDLD's own build key, which ED Commanders lists; a build
 without one runs, but ED Commanders refuses what it sends. EDCMDR-core is
 pinned by release tag in `requirements.txt`; `scripts/pre_release.sh` (run by
-`grel`) stops a release whose pinned tag is not on GitHub yet.
+`grel`) moves the pin to EDCMDR-core's newest release tag on GitHub, or to
+`EDCMDR_CORE_PIN` when that is set, and stops a release whose tag is not there.
 
 What is sent, and what ED Commanders keeps, is in [PRIVACY.md](PRIVACY.md)
 and edcmdr.com's [privacy policy](https://edcmdr.com/privacy).

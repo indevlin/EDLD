@@ -1,10 +1,13 @@
 # EDLD CHANGELOG
 
-Last updated: 20261209
+Last updated: 20261208
 
 ---
 
-## Released in 20261209
+## Unreleased
+
+### Changed: the EDCMDR-core pin follows its releases
+- `scripts/pre_release.sh` moves `requirements.txt`'s EDCMDR-core pin to the newest release tag on GitHub before the release commit, so a core release no longer needs a hand edit here. `EDCMDR_CORE_PIN=YYYYMMDD` holds a given tag; a tag that is not on GitHub still stops the release.
 
 ### Added: the Copperhead
 - The Copperhead (`mediumsmuggler01`) by name everywhere a ship is shown, and as an EDOMH hull in the Engineering window's builds. EDSY's database, which EDLD ships, already has its slots.

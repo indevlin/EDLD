@@ -4,18 +4,30 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# The edcmdr-core tag requirements.txt pins must already be on GitHub: the release builds install it from there.
-pin="$(sed -n 's/^edcmdr-core @ \(.*\)@\([0-9]\{8\}\)$/\1 \2/p' requirements.txt)"
+# requirements.txt pins edcmdr-core to its newest release tag on GitHub (YYYYMMDD, or with a letter
+# after it), which must already be there: the release builds install it from there.
+# EDCMDR_CORE_PIN=YYYYMMDD holds a given tag instead.
+pin="$(sed -n 's/^edcmdr-core @ \(.*\)@\([0-9]\{8\}[a-z]\?\)$/\1 \2/p' requirements.txt)"
 if [ -z "$pin" ]; then
     echo "pre_release: no edcmdr-core @ …@YYYYMMDD line in requirements.txt" >&2
     exit 1
 fi
 url="${pin% *}"; url="${url#git+}"; tag="${pin##* }"
-if ! git ls-remote --exit-code --tags "$url" "refs/tags/$tag" >/dev/null; then
-    echo "pre_release: edcmdr-core tag $tag is not on $url; release EDCMDR-core first" >&2
+want="${EDCMDR_CORE_PIN:-$(git ls-remote --tags --refs "$url" | sed -n 's|.*refs/tags/\([0-9]\{8\}[a-z]\?\)$|\1|p' | sort | tail -n1)}"
+if [ -z "$want" ]; then
+    echo "pre_release: no edcmdr-core release tags on $url" >&2
     exit 1
 fi
-echo "pre_release: edcmdr-core $tag is on $url"
+if ! git ls-remote --exit-code --tags "$url" "refs/tags/$want" >/dev/null; then
+    echo "pre_release: edcmdr-core tag $want is not on $url; release EDCMDR-core first" >&2
+    exit 1
+fi
+if [ "$want" != "$tag" ]; then
+    sed -i "s|^\(edcmdr-core @ .*@\)$tag\$|\1$want|" requirements.txt
+    echo "pre_release: edcmdr-core pinned to $want (was $tag)"
+else
+    echo "pre_release: edcmdr-core $tag is on $url"
+fi
 
 # Refresh the bundled EDDB snapshot.
 if [ -f data/eddb.sqlite ]; then
