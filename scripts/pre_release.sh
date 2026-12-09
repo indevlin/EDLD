@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run by grel on dev before a release: steps that must land in the release commit, and checks that must pass.
+# Run by grel on dev after it writes version and rolls CHANGELOG.md: steps that must land in
+# the release commit, and checks that must pass. $1 is the release version.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -15,3 +16,14 @@ if ! git ls-remote --exit-code --tags "$url" "refs/tags/$tag" >/dev/null; then
     exit 1
 fi
 echo "pre_release: edcmdr-core $tag is on $url"
+
+# Refresh the bundled EDDB snapshot.
+if [ -f data/eddb.sqlite ]; then
+    eddb2sqlite="${EDDB2SQLITE:-$HOME/.local/bin/ed/eddb2sqlite}"
+    [ -x "$eddb2sqlite" ] || { echo "pre_release: $eddb2sqlite not found (set EDDB2SQLITE)" >&2; exit 1; }
+    "$eddb2sqlite" data/eddb.sqlite
+fi
+
+# The sheet files carry the version, which grel has already written.
+python3 sheets/build_dashboard.py
+python3 sheets/build_bundle.py --check

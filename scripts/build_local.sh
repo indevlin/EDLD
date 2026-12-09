@@ -15,7 +15,7 @@
 # Linux runs it directly; on Windows use Git Bash or MSYS2.
 #
 # Usage:
-#   scripts/build_local.sh                 build, test, package
+#   scripts/build_local.sh                 build, test, package into dist/
 #   scripts/build_local.sh --no-package    build and test only
 #   scripts/build_local.sh --skip-tests    build and package, no smoke test
 #   scripts/build_local.sh --dir           directory layout instead of onefile
@@ -174,6 +174,22 @@ if [ "$RUN_TESTS" -eq 1 ] && [ "$ONEDIR" -eq 0 ]; then
   [ "$RC" -eq 0 ] || die "Selftest failed with status $RC."
 fi
 
+# ── Name ─────────────────────────────────────────────────────────────────────
+# The loose binary (or --dir folder) in dist/ is named for the release:
+# EDLD-VERSION-PLATFORM, EDLD-server-VERSION-PLATFORM. Runs after packaging,
+# which archives it under its plain name.
+name_binary() {
+  local final="dist/EDLD-${SUFFIX}${VERSION}-${PLATFORM}"
+  if [ "$ONEDIR" -eq 1 ]; then
+    rm -rf "$final"; mv "dist/${NAME}" "$final"
+  elif [ "$OS" = windows ]; then
+    mv -f "dist/${NAME}.exe" "${final}.exe"; final="${final}.exe"
+  else
+    mv -f "dist/${NAME}" "$final"
+  fi
+  echo "  binary: $final"
+}
+
 # ── Package ──────────────────────────────────────────────────────────────────
 # Every archive carries the licence texts: LGPLv3 section 4(b) wants a copy to
 # accompany the binary, and a link does not satisfy it.
@@ -236,9 +252,11 @@ EOF
     fi
     cat "EDLD-${VERSION}.sha256" | sed 's/^/  /' )
 
+  name_binary
   say "Done"
   ls -la dist/
 else
+  name_binary
   say "Done"
   ls -la dist/
 fi

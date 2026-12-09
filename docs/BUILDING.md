@@ -45,7 +45,7 @@ this machine: the preflight on the checkout, the PyInstaller build, both smoke
 tests, the archive with the license texts, and the SHA-256 file.
 
 ```sh
-scripts/build_local.sh                 # build, test, package into out/
+scripts/build_local.sh                 # build, test, package into dist/
 scripts/build_local.sh --no-package    # build and test only
 scripts/build_local.sh --dir           # directory layout instead of onefile
 scripts/build_local.sh --skip-tests    # skip the smoke tests
@@ -54,11 +54,12 @@ scripts/build_local.sh --server        # EDLD-server: no dashboards
 ```
 
 `--server` builds **EDLD-server**, the same program without either dashboard —
-no Qt, no Textual, about a fifth of the size — named `EDLD-<version>-server-…`.
+no Qt, no Textual, about a fifth of the size — named `EDLD-server-<version>-…`.
 By hand it is `EDLD_VARIANT=server pyinstaller packaging/edld.spec`. See
 [SERVER.md](SERVER.md#starting-it).
 
-Artefacts land in `out/`, named exactly as the release ones are. On Windows run
+Artefacts land in `dist/`, named exactly as the release ones are, beside the
+binary itself: `dist/EDLD-<version>-linux` or `dist/EDLD-<version>-windows.exe`. On Windows run
 it from Git Bash or MSYS2. PyInstaller does not cross-compile, so this builds
 for the platform it runs on — three machines are still needed for a full set.
 

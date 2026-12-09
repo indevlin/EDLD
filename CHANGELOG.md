@@ -13,6 +13,11 @@ Last updated: 20261208
 - On starting, EDLD took the newest carrier statistics in the journals as the fleet carrier's, so a commander who had last looked at the squadron carrier saw it as their fleet carrier, in the Monitoring Active summary among other places. Each type is now read for itself, and a squadron carrier saved as the fleet carrier by an earlier version is moved back.
 - The summary lists both carriers, each named for what it is: Fleet Carrier and Squadron Carrier.
 
+### Changed: local builds and releases
+- `scripts/build_local.sh` names the binary in `dist/` for the release, `EDLD-<version>-linux` or `EDLD-<version>-windows.exe` (`EDLD-server-<version>-…` with `--server`), after the archive and checksum are made. docs/BUILDING.md says `dist/`, where the script has always put them.
+- `scripts/pre_release.sh` refreshes `data/eddb.sqlite` with `eddb2sqlite` (`$EDDB2SQLITE`, else `~/.local/bin/ed/eddb2sqlite`) and rebuilds the sheet files for the new version, steps grel used to run itself.
+- `.gitignore` covers more key material and editor files.
+
 ## Released in 20261208
 
 ### Changed: explanations out of the windows
