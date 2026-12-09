@@ -4,11 +4,16 @@ Last updated: 20261208
 
 ---
 
-## Released in 20261208
+## Unreleased
+
+### Changed: EDCMDR-core 20261208
+- Built on EDCMDR-core 20261208 (was 20261205): Squad Goals refusals are logged with their code and the server's reference, the protocol spec carries all 20 measures and the factions filter, and the leader's form says when a Discord webhook is saved for the squadron.
 
 ### Fixed: the squadron carrier reported as the fleet carrier
 - On starting, EDLD took the newest carrier statistics in the journals as the fleet carrier's, so a commander who had last looked at the squadron carrier saw it as their fleet carrier, in the Monitoring Active summary among other places. Each type is now read for itself, and a squadron carrier saved as the fleet carrier by an earlier version is moved back.
 - The summary lists both carriers, each named for what it is: Fleet Carrier and Squadron Carrier.
+
+## Released in 20261208
 
 ### Changed: explanations out of the windows
 - Standing explanations are gone from the windows and kept in the docs: the note under the on-foot missions (it ran past the window's width and made it scroll sideways), the materials' Surplus and Value legends, the Grounds tab's two notes, the conflict zone's note on results, the Surface settings' note, the shopping list's note on trades, and the Squad Goals form's introduction. The form's field help is in each field's tooltip.
