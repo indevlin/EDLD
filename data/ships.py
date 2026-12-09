@@ -138,6 +138,7 @@ FIGHTER_LOADOUT_NAMES: dict[tuple, str] = {
 #   • Added: explorer_nx → Caspian Explorer
 #   • Added: clipper → Panther Clipper (base variant)
 #   • Added: scout → Taipan Fighter
+#   • Added: mediumsmuggler01 → Copperhead
 
 SHIP_NAME_MAP: dict[str, str] = {
     # ── Faulcon DeLacy ────────────────────────────────────────────────────────
@@ -158,6 +159,8 @@ SHIP_NAME_MAP: dict[str, str] = {
     "cobra mk iv":              "Cobra Mk IV",
     "cobra mk. iv":             "Cobra Mk IV",
     "cobramkv":                 "Cobra Mk V",
+    "mediumsmuggler01":         "Copperhead",          # confirmed in journal
+    "copperhead":               "Copperhead",
     "cobra mkv":                "Cobra Mk V",
     "cobra mk v":               "Cobra Mk V",
     "cobra mk. v":              "Cobra Mk V",

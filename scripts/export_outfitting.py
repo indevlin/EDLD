@@ -57,6 +57,14 @@ EDSY = {
     "hpt_guardian_shardcannon_turret_medium": (2, "A", "Guardian Shard Cannon", "Turret"),
     # Not in FDevIDs.
     "int_largecargorack_size6_class1":          (6, "D", "Mk II Cargo Rack", ""),
+    # Law and Disorder (the Copperhead): in EDSY, not yet in FDevIDs.
+    "int_largecargorack_size5_class1":          (5, "D", "Mk II Cargo Rack", ""),
+    "int_silentrunning_mkii_size2_class3":      (2, "F", "Emissions Sink Stabiliser", ""),
+    "hpt_manifestscanneutraliser":              (0, "E", "Manifest Scan Neutraliser", ""),
+    "hpt_scanjammer":                           (0, "F", "Scanner Scrambler", ""),
+    "hpt_fsddestabiliserminelauncher_fixed_small":  (1, "I", "FSD Destabiliser Mine Launcher", "Fixed"),
+    "hpt_fsddestabiliserminelauncher_fixed_medium": (2, "I", "FSD Destabiliser Mine Launcher", "Fixed"),
+    "hpt_fsddestabiliserminelauncher_fixed_large":  (3, "I", "FSD Destabiliser Mine Launcher", "Fixed"),
     "int_corrosionproofcargorack_size2_class1": (2, "E", "Corrosion Resistant Cargo Rack", ""),
     "int_corrosionproofcargorack_size5_class1": (5, "E", "Corrosion Resistant Cargo Rack", ""),
     "int_corrosionproofcargorack_size6_class1": (6, "E", "Corrosion Resistant Cargo Rack", ""),

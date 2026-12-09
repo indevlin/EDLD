@@ -460,6 +460,7 @@ def _norm(s: str) -> str:
 _EDOMH_SHIPS = {
     "LYNX_HIGHLINER": "mediumtransport01", "KESTREL_MK_II": "smallcombat01_nx",
     "PANTHER_CLIPPER_MK_II": "panthermkii", "TYPE_9_MILITARY": "type9_military",
+    "COPPERHEAD": "mediumsmuggler01",
 }
 
 #: EDOMH module names that differ from the game's.
@@ -469,6 +470,9 @@ _EDOMH_NAMES = {
     "FIGHTERHANGAR": ["Vessel Hangar"],
     "MKIIFIGHTERHANGAR": ["Mk II Vessel Hangar"],
     "LARGECARGORACK": ["Mk II Cargo Rack"],
+    "EMISSIONSINKSTABILISER": ["Emissions Sink Stabiliser"],
+    "FRAMESHIFTDRIVEDESTABILISER": ["FSD Destabiliser Mine Launcher"],
+    "FSDDESTABILISER": ["FSD Destabiliser Mine Launcher"],
     "GUARDIANSHIELDREINFORCEMENTPACKAGE": ["Guardian Shield Reinforcement Package",
                                            "Guardian Shield Reinforcement"],
     "HULLREINFORCEMENTPACKAGE": ["Hull Reinforcement Package", "Hull Reinforcement"],

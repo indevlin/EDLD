@@ -6,6 +6,11 @@ Last updated: 20261208
 
 ## Unreleased
 
+### Added: the Copperhead
+- The Copperhead (`mediumsmuggler01`) by name everywhere a ship is shown, and as an EDOMH hull in the Engineering window's builds. EDSY's database, which EDLD ships, already has its slots.
+- Its modules and the update's by name, class and rating: Manifest Scan Neutraliser (0E), Scanner Scrambler (0F), Emissions Sink Stabiliser (2F), the size 5 Mk II Cargo Rack (5D) and the FSD Destabiliser Mine Launcher (1I to 3I, fixed). EDOMH's names for the stabiliser and the mine launcher are mapped to the game's.
+- Built on EDCMDR-core 20261209, which names the Copperhead for ED Commanders.
+
 ### Changed: EDCMDR-core 20261208
 - Built on EDCMDR-core 20261208 (was 20261205): Squad Goals refusals are logged with their code and the server's reference, the protocol spec carries all 20 measures and the factions filter, and the leader's form says when a Discord webhook is saved for the squadron.
 
