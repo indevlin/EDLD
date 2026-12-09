@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261208
+Last updated: 20261209
 
 ---
 
-## Unreleased
+## Released in 20261209
 
 ### Changed: the EDCMDR-core pin follows its releases
 - `scripts/pre_release.sh` moves `requirements.txt`'s EDCMDR-core pin to the newest release tag on GitHub before the release commit, so a core release no longer needs a hand edit here. `EDCMDR_CORE_PIN=YYYYMMDD` holds a given tag; a tag that is not on GitHub still stops the release.
