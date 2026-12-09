@@ -6,6 +6,10 @@ Last updated: 20261208
 
 ## Released in 20261208
 
+### Fixed: the squadron carrier reported as the fleet carrier
+- On starting, EDLD took the newest carrier statistics in the journals as the fleet carrier's, so a commander who had last looked at the squadron carrier saw it as their fleet carrier, in the Monitoring Active summary among other places. Each type is now read for itself, and a squadron carrier saved as the fleet carrier by an earlier version is moved back.
+- The summary lists both carriers, each named for what it is: Fleet Carrier and Squadron Carrier.
+
 ### Changed: explanations out of the windows
 - Standing explanations are gone from the windows and kept in the docs: the note under the on-foot missions (it ran past the window's width and made it scroll sideways), the materials' Surplus and Value legends, the Grounds tab's two notes, the conflict zone's note on results, the Surface settings' note, the shopping list's note on trades, and the Squad Goals form's introduction. The form's field help is in each field's tooltip.
 - Empty states say what is so, not what to do: No ground conflict zone, No SRV parked, No species being sampled, No station market open, None known. The squadron carrier's stale figures, the open-goals source and not taking part in squadron events each take one line; the Squad Goals beta notice is one line.
@@ -30,10 +34,6 @@ Last updated: 20261208
 
 ### Added: an alerts panel on the overlay
 - `alerts`, a HUD panel: callouts raised as alerts until they fade, and lasting notices, leaving out what the game's own HUD shows (shields, hull, fuel). One line or three, set under Shows. With more waiting, it steps through them while the pointer rests on it, without a scrollbar.
-
-### Fixed: the squadron carrier reported as the fleet carrier
-- On starting, EDLD took the newest carrier statistics in the journals as the fleet carrier's, so a commander who had last looked at the squadron carrier saw it as their fleet carrier, in the Monitoring Active summary among other places. Each type is now read for itself, and a squadron carrier saved as the fleet carrier by an earlier version is moved back.
-- The summary lists both carriers, each named for what it is: Fleet Carrier and Squadron Carrier.
 
 ### Fixed: "$Lightassaultsuitai Class1 Name;" in the combat callout and summary
 - The game can leave an on-foot target's name unresolved in a Bounty (`$LightAssaultSuitAI_Class1_Name;`), and the callout and the Discord summary showed it as it came. On-foot targets are now named from their type and grade: Scout G1, Commando G3, Striker, Sharpshooter, Researcher, Technician, Administrator, Pilot.

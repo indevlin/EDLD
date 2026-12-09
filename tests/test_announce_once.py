@@ -45,3 +45,19 @@ def test_a_new_journal_does_not_announce_again(tmp_path, monkeypatch):
         assert nxt == files[i + 1]
     assert len(embeds) == 1
     assert state.monitoring_announced is True
+
+
+def test_each_carrier_is_named_for_what_it_is():
+    from core import journal as J
+
+    embeds = []
+    emitter = SimpleNamespace(post_embed=embeds.append, emit=lambda **k: None)
+    state = MonitorState()
+    state.pilot_name = "MERRICK CALBRUIN"
+    state.assets_carrier = {"name": "VECTURA", "system": "Sol", "carrier_type": "FleetCarrier"}
+    state.assets_squadron_carrier = {"name": "TRITIUM", "system": "Ogmar",
+                                     "carrier_type": "SquadronCarrier"}
+    J._announce_monitoring(state, emitter)
+    fields = {f["name"]: f["value"] for f in embeds[0].data["fields"]}
+    assert fields["Fleet Carrier"].startswith("VECTURA — Sol")
+    assert fields["Squadron Carrier"].startswith("TRITIUM — Ogmar")

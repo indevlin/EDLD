@@ -1747,15 +1747,21 @@ def _announce_monitoring(state: MonitorState, emitter: Emitter) -> None:
         if state.pp_merits_total: _pp_val += f" ({state.pp_merits_total:,} merits)"
         embed.add_field(name="Powerplay", value=_pp_val, inline=False)
 
-    # A carrier parked somewhere else is easy to forget about.
-    _carrier = getattr(state, "assets_carrier", None)
-    if _carrier:
+    # A carrier parked somewhere else is easy to forget about: each, named
+    # for what it is.
+    for _attr, _label in (("assets_carrier", "Fleet Carrier"),
+                          ("assets_squadron_carrier", "Squadron Carrier")):
+        _carrier = getattr(state, _attr, None)
+        if not _carrier:
+            continue
+        if _attr == "assets_carrier" and "Squadron" in str(_carrier.get("carrier_type", "")):
+            _label = "Squadron Carrier"
         _c_name = _carrier.get("name") or _carrier.get("callsign") or "Carrier"
         _c_val = f"{_c_name} — {_carrier.get('system') or 'unknown system'}"
         _c_fuel = _carrier.get("fuel")
         if _c_fuel is not None:
             _c_val += f"\n{int(_c_fuel)} t tritium"
-        embed.add_field(name="Fleet Carrier", value=_c_val, inline=False)
+        embed.add_field(name=_label, value=_c_val, inline=False)
 
     if state.stack_value > 0:
         _done = state.missions_complete; _tot = len(state.active_missions)

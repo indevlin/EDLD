@@ -853,18 +853,31 @@ class AssetsPlugin(BasePlugin):
             # StoredModules only fires when the player opens outfitting —
             # this could be in any journal, not just recent ones.
             found_modules = False
-            found_carrier = False
-            # Every journal, newest first — StoredModules may be old.
+            found_fleet = found_squad = False
+            # Every journal, newest first — StoredModules may be old. The
+            # newest CarrierStats of each type: fleet and squadron carrier.
             for _f, ev in idx.events(("StoredModules", "CarrierStats"), newest_first=True):
-                if found_modules and found_carrier:
+                if found_modules and found_fleet and found_squad:
                     break
                 name = ev.get("event")
                 if not found_modules and name == "StoredModules":
                     state.assets_stored_modules = self._parse_stored_modules(ev)
                     found_modules = True
-                elif not found_carrier and name == "CarrierStats":
-                    state.assets_carrier = self._parse_carrier_stats(ev)
-                    found_carrier = True
+                elif name == "CarrierStats":
+                    parsed = self._parse_carrier_stats(ev)
+                    squad = bool(parsed and "Squadron" in str(parsed.get("carrier_type", "")))
+                    if squad and not found_squad:
+                        state.assets_squadron_carrier = parsed
+                        found_squad = True
+                    elif not squad and not found_fleet:
+                        state.assets_carrier = parsed
+                        found_fleet = True
+            # A squadron carrier kept as the fleet carrier by earlier versions.
+            fc = getattr(state, "assets_carrier", None) or {}
+            if "Squadron" in str(fc.get("carrier_type", "")):
+                if not getattr(state, "assets_squadron_carrier", None):
+                    state.assets_squadron_carrier = fc
+                state.assets_carrier = None
 
             # Commit: prefer the CAPI-loaded roster (set by
             # _load_capi_profile_from_disk). If it exists, apply loadout cache
