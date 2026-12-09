@@ -498,6 +498,7 @@ SellModal { align: center middle; }
 #eng-lower { height: 2fr; }
 .eng-pair { height: auto; width: 100%; }
 .eng-half { width: 1fr; height: auto; }
+.eng-whole { width: 1fr; height: auto; }
 #eng-lower .eng-half { height: 100%; }
 .eng-pair .eng-half:first-child, #eng-work { margin-right: 1; }
 .eng-line { height: 1; width: 100%; padding: 0 0 0 1; }

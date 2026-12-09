@@ -110,9 +110,13 @@ class EngineeringBlock(TuiBlock):
         except Exception:
             pass
         self._fill_slots(v)
+        try:
+            self.query_one("#eng-lower").display = v.working
+        except Exception:
+            pass
         self._fill("#eng-work", [EW.R.hdr("Work left")]
-                   + (v.work if v.has_target else []))
-        self._fill("#eng-needs", [EW.R.hdr("Materials")] + v.needs)
+                   + (v.work if v.working else []))
+        self._fill("#eng-needs", [EW.R.hdr("Materials")] + (v.needs if v.working else []))
 
     def _fill_slots(self, v) -> None:
         try:
@@ -124,25 +128,27 @@ class EngineeringBlock(TuiBlock):
         lead = max((len(s.label) for s in v.slots), default=4)
         right_head = "BUILD" if v.planned else "TARGET"
         lead = max(lead, 4)
+        split = v.working
         widgets.append(self._pair(
             self._cell("SLOT", lead, right_head if v.planned else "FITTED", "",
                        "section-hdr", ""),
-            [] if v.planned else [Label(right_head, classes="eng-mod section-hdr")]))
+            [Label(right_head, classes="eng-mod section-hdr")] if split and not v.planned else [],
+            split))
         for s in v.slots:
             if v.planned:
                 left = self._cell(s.label, lead, s.target, s.target_eng, "", "dim")
-                widgets.append(self._pair(left, []))
+                widgets.append(self._pair(left, [], split))
                 continue
             left = self._cell(s.label, lead, s.current, s.current_eng,
                               "dim" if s.state == "removed" else "", "dim")
             right: list = []
-            if v.has_target:
+            if split:
                 eng_cls = "health-warn" if s.state in ("eng", "module", "added") else "dim"
                 right = self._cell("", 0, s.target if s.state != "removed" else "—",
                                    s.target_eng,
                                    _STATE_CLS.get(s.state, "") if s.state != "eng" else "",
                                    eng_cls)
-            widgets.append(self._pair(left, right))
+            widgets.append(self._pair(left, right, split))
         scroll.mount(*widgets)
 
     @staticmethod
@@ -161,7 +167,9 @@ class EngineeringBlock(TuiBlock):
         return out
 
     @staticmethod
-    def _pair(left: list, right: list) -> Horizontal:
+    def _pair(left: list, right: list, split: bool = True) -> Horizontal:
+        if not split:
+            return Horizontal(Vertical(*left, classes="eng-whole"), classes="eng-pair")
         return Horizontal(Vertical(*left, classes="eng-half"),
                           Vertical(*right, classes="eng-half"), classes="eng-pair")
 

@@ -517,6 +517,10 @@ class SlotRow:
     state: str = ""
 
 
+#: Fitting status once the ship matches its target.
+DONE_STATUS = "Build complete: the ship matches its target."
+
+
 @dataclass
 class FittingView:
     key: str = ""
@@ -530,6 +534,7 @@ class FittingView:
     work: list = field(default_factory=list)        # model rows
     needs: list = field(default_factory=list)       # model rows
     short: int = 0                                  # materials short, units
+    working: bool = False                           # a target with work left
     apply_to: list = field(default_factory=list)    # [(key, label)]
     status: str = ""
 
@@ -628,12 +633,15 @@ def fitting(core, key: Optional[str] = None) -> FittingView:
     steps = P.delta(fitted(current), {"modules": fitted(target.get("modules"))}, stored)
     db = eddb.load()
     view.work = work_rows(steps, db)
+    view.working = bool(steps)
+    if not steps:
+        view.status = DONE_STATUS
     if db is None:
         view.status = f"The engineering tables could not be read ({eddb.last_error()})."
         return view
     needs, unknown = P.materials(steps, db)
     rows = P.shortfall(needs, P.holdings(core.state))
-    view.needs = need_rows(rows)
+    view.needs = need_rows(rows) if steps else []
     view.short = sum(n.short for n in rows)
     if unknown:
         view.status = "Not priced: " + ", ".join(unknown)
@@ -865,15 +873,16 @@ def fitting_tab(core) -> Tab:
         cls = {"": "val dim", "eng": "val health-warn", "module": "val health-crit",
                "added": "val health-crit", "removed": "val dim"}.get(s.state, "val")
         cur = s.current or "—"
-        rows.append(R.kv(f"{s.label}: {cur}", s.target if v.has_target else "", cls))
+        rows.append(R.kv(f"{s.label}: {cur}", s.target if v.working else "",
+                         cls if v.working else "val"))
         if s.current_eng:
             rows.append(R.note(s.current_eng, "  "))
-        if v.has_target and s.target_eng and s.target_eng != s.current_eng:
+        if v.working and s.target_eng and s.target_eng != s.current_eng:
             rows.append(R.note(f"→ {s.target_eng}", "  ", "health-warn"))
-    if v.has_target and v.work:
+    if v.working:
         rows += [R.rule(), R.hdr("Work left")] + v.work
-    if v.needs:
-        rows += [R.rule(), R.hdr("Materials")] + v.needs
+        if v.needs:
+            rows += [R.rule(), R.hdr("Materials")] + v.needs
     return Tab("fitting", "Fitting", rows)
 
 
@@ -884,7 +893,7 @@ def head_rows(v: FittingView) -> list:
         rows.append(R.hdr(v.label))
     if v.status:
         rows.append(R.text(v.status, "dim"))
-    if v.has_target:
+    if v.working:
         rows.append(R.text(f"Target: {v.target_source or 'build'}", "dim"))
     if v.planned and v.has_target and not v.apply_to:
         rows.append(R.text(f"No {_ship_type_name(v.ship_type)} owned to apply it to yet.",

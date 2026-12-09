@@ -106,8 +106,11 @@ class EngineeringBlock(GuiBlock):
             col.addWidget(self.hdr(title))
             col.addWidget(scroll, 1)
             lower.addWidget(half, 1)
+        self._lower_host = QWidget()
+        self._lower_host.setLayout(lower)
+        lower.setContentsMargins(0, 0, 0, 0)
         self._lower = lower
-        fl.addLayout(lower, 2)
+        fl.addWidget(self._lower_host, 2)
         self._tabs.addTab(fit, "Fitting")
 
         # ── On foot ──────────────────────────────────────────────────────────
@@ -230,7 +233,7 @@ class EngineeringBlock(GuiBlock):
         self._shop_btn.setEnabled(v.short > 0)
 
         parts = []
-        if v.has_target:
+        if v.working:
             src = v.target_source or "build"
             if v.target_url.startswith("http"):
                 src = f'<a href="{v.target_url}">{src}</a>'
@@ -241,8 +244,9 @@ class EngineeringBlock(GuiBlock):
         self._status.setVisible(bool(parts))
 
         self._fill_grid(v)
-        self._work.set_rows(self.render_rows(v.work if v.has_target else []))
-        self._mats.set_rows(self.render_rows(v.needs))
+        self._lower_host.setVisible(v.working)
+        self._work.set_rows(self.render_rows(v.work if v.working else []))
+        self._mats.set_rows(self.render_rows(v.needs if v.working else []))
 
     def _fill_ships(self, key: str) -> None:
         self._filling = True
@@ -286,7 +290,8 @@ class EngineeringBlock(GuiBlock):
             if w is not None:
                 w.setParent(None)
                 w.deleteLater()
-        heads = ["Slot", "Fitted", "Target"] if not v.planned else ["Slot", "Build"]
+        heads = (["Slot", "Build"] if v.planned
+                 else ["Slot", "Fitted", "Target"] if v.working else ["Slot", "Fitted"])
         for col, h in enumerate(heads):
             lbl = QLabel(h.upper())
             lbl.setProperty("role", "section")
@@ -303,15 +308,17 @@ class EngineeringBlock(GuiBlock):
             self._grid.addWidget(self._cell(s.current, s.current_eng,
                                             "dim" if s.state == "removed" else ""),
                                  r, 1, Qt.AlignTop)
-            if v.has_target:
+            if v.working:
                 self._grid.addWidget(self._cell(
                     s.target if s.state != "removed" else "—", s.target_eng,
                     tone if s.state in ("module", "added") else "",
                     "amber" if s.state in ("eng", "module", "added") else ""), r, 2, Qt.AlignTop)
+        two = not v.working
         self._grid.setColumnStretch(0, 0)
-        self._grid.setColumnStretch(1, 0)
-        self._grid.setColumnStretch(2, 1)
+        self._grid.setColumnStretch(1, 1 if two else 0)
+        self._grid.setColumnStretch(2, 0 if two else 1)
         self._grid.setRowStretch(len(v.slots) + 1, 1)
+        self._split = not two
         self._sync_halves()
 
     def eventFilter(self, obj, event) -> bool:
@@ -324,6 +331,10 @@ class EngineeringBlock(GuiBlock):
         right half starting where Materials does below."""
         g = self._grid
         if not g.count():
+            return
+        if not getattr(self, "_split", True):
+            g.setColumnMinimumWidth(1, 0)
+            g.setColumnMinimumWidth(2, 0)
             return
         lead = max((item.widget().sizeHint().width() for i in range(g.rowCount())
                     if (item := g.itemAtPosition(i, 0)) is not None and item.widget()),

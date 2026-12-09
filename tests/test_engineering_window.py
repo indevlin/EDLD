@@ -618,7 +618,7 @@ def test_the_fitting_compares_and_prices_what_is_left(tmp_path, db):
         _m("PowerPlant", "int_powerplant_size4_class5", "PowerPlant_Boosted", 5,
            fx="special_powerplant_highcharge")]})
     v = EW.fitting(core, "ship:3")
-    assert v.key == "ship:3" and v.has_target and not v.planned
+    assert v.key == "ship:3" and v.has_target and v.working and not v.planned
     (row,) = v.slots
     assert (row.label, row.state) == ("Power Plant", "eng")
     assert row.current_eng == "G3 Overcharged" and row.target_eng == "G5 Overcharged (Monstered)"
@@ -627,6 +627,27 @@ def test_the_fitting_compares_and_prices_what_is_left(tmp_path, db):
     assert cells["Sulphur"] == ["G1", "5", "2", "3"]
     labels = [r[1] for r in v.work]
     assert labels[0] == "Power Plant: 4A Power Plant"
+
+
+def test_a_finished_build_drops_its_target_work_and_materials(tmp_path, db):
+    core, store = _fit_core(tmp_path, db)
+    store.set_target("ship:3", {"ship": "testhull", "source": "EDSY", "url": "", "modules": [
+        _m("PowerPlant", "int_powerplant_size4_class5", "PowerPlant_Boosted", 3)]})
+    v = EW.fitting(core, "ship:3")
+    assert v.has_target and not v.working and v.needs == [] and v.short == 0
+    assert v.status == EW.DONE_STATUS
+    texts = [r[1] for r in EW.fitting_tab(core).rows]
+    assert "Work left" not in texts and "Materials" not in texts
+    assert not any(str(t).startswith("Target:") for t in texts)
+
+
+def test_a_ship_without_a_target_shows_only_what_is_fitted(tmp_path, db):
+    core, _store = _fit_core(tmp_path, db)
+    v = EW.fitting(core, "ship:3")
+    assert not v.has_target and not v.working
+    rows = EW.fitting_tab(core).rows
+    assert ("kv", "Power Plant: 4A Power Plant", "", "val") in [tuple(r[:4]) for r in rows]
+    assert "Work left" not in [r[1] for r in rows]
 
 
 def test_a_plan_moves_onto_an_owned_hull_of_its_type(tmp_path, db):
