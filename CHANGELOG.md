@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261208
+Last updated: 20261209
 
 ---
 
-## Unreleased
+## Released in 20261209
 
 ### Added: the Copperhead
 - The Copperhead (`mediumsmuggler01`) by name everywhere a ship is shown, and as an EDOMH hull in the Engineering window's builds. EDSY's database, which EDLD ships, already has its slots.
