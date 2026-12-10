@@ -4,12 +4,10 @@ Last updated: 20261209
 
 ---
 
-## Unreleased
+## Released in 20261209
 
 ### Changed: Engineering › Fitting shows only what is fitted when there is no work
 - A ship with no target build, or one that already matches it, drops the Target column and the Work left and Materials halves; Slot and Fitted take the space, and the status reads "Build complete" once the target is met. The terminal and devices (EDAM) follow, since they draw the same tab.
-
-## Released in 20261209
 
 ### Changed: the EDCMDR-core pin follows its releases
 - `scripts/pre_release.sh` moves `requirements.txt`'s EDCMDR-core pin to the newest release tag on GitHub before the release commit, so a core release no longer needs a hand edit here. `EDCMDR_CORE_PIN=YYYYMMDD` holds a given tag; a tag that is not on GitHub still stops the release.
