@@ -117,6 +117,42 @@ _GROUP_LABELS = {("ship", FIGHTER): "Fighter", ("orders", FIGHTER): "Orders"}
 #: Options key, for the button's AUTO lamp.
 AUTOMATIC = {HONK: "AutoHonk", NEXT_STOP: "AutoTarget"}
 
+#: Status.json Flags bit, or GuiFocus value, that says a control's toggle or
+#: view is on: id → ("flags", bit) or ("focus", value). Lit while it holds.
+_FLAG, _FOCUS = "flags", "focus"
+LAMPS: dict[str, tuple[str, int]] = {
+    "gear": (_FLAG, 0x4), "scoop": (_FLAG, 0x200), "hardpoints": (_FLAG, 0x40),
+    "silent": (_FLAG, 0x400), "lights": (_FLAG, 0x100), "nightvision": (_FLAG, 0x10000000),
+    "fa": ("flags_clear", 0x20), "hudmode": (_FLAG, 0x8000000),
+    "srv-assist": (_FLAG, 0x8000), "srv-brake": (_FLAG, 0x1000), "srv-lights": (_FLAG, 0x100),
+    "srv-nightvision": (_FLAG, 0x10000000), "srv-scoop": (_FLAG, 0x200),
+    "srv-turret": (_FLAG, 0x2000), "srv-hudmode": (_FLAG, 0x8000000),
+    "pnl-right": (_FOCUS, 1), "pnl-left": (_FOCUS, 2), "pnl-comms": (_FOCUS, 3),
+    "pnl-role": (_FOCUS, 4), "srv-right": (_FOCUS, 1), "srv-left": (_FOCUS, 2),
+    "srv-comms": (_FOCUS, 3), "srv-role": (_FOCUS, 4), "foot-comms": (_FOCUS, 3),
+    "galmap": (_FOCUS, 6), "sysmap": (_FOCUS, 7), "fss": (_FOCUS, 9), "codex": (_FOCUS, 11),
+    "srv-galmap": (_FOCUS, 6), "srv-sysmap": (_FOCUS, 7), "srv-codex": (_FOCUS, 11),
+    "foot-galmap": (_FOCUS, 6), "foot-sysmap": (_FOCUS, 7),
+}
+
+
+def lit(cid: str, state) -> Optional[bool]:
+    """Whether control ``cid``'s toggle or view is on, from the last
+    Status.json; None for a control with no lamp, or with no Status.json read
+    yet."""
+    lamp = LAMPS.get(cid)
+    flags = getattr(state, "status_flags", None)
+    if lamp is None or flags is None:
+        return None
+    kind, v = lamp
+    if kind == _FOCUS:
+        return int(getattr(state, "status_gui_focus", 0) or 0) == v
+    if not flags:                                  # at the menu: nothing on
+        return False
+    on = bool(int(flags) & v)
+    return not on if kind == "flags_clear" else on
+
+
 CONTROLS: tuple[Control, ...] = (
     # The ship. First EDLD's own sequences: what auto honk and the next stop
     # do on their own, on demand; both press the ship's bindings.
@@ -344,6 +380,9 @@ class Button:
     #: For a sequence that also runs on its own (AUTOMATIC): whether Options
     #: has it on, for the button's AUTO lamp; None for any other.
     auto: Optional[bool] = None
+    #: For a toggle or view the game reports (LAMPS): whether it is on now,
+    #: drawn as the button lit; None for any other.
+    on: Optional[bool] = None
 
 
 @dataclass
@@ -411,12 +450,13 @@ def status_line(view: "View") -> str:
 
 def build_view(enabled: bool, bound, why_unbound, note: str = "",
                status: str = "", context: str = SHIP, shown=None,
-               where: str = "", auto=None) -> View:
+               where: str = "", auto=None, lamp=None) -> View:
     """The panel from what the automation knows: ``bound(control)`` whether
     a control can be pressed, ``why_unbound(control)`` why not, ``shown``
     whether a control belongs on the panel at all (default: all),
-    ``auto(control)`` whether an AUTOMATIC sequence runs on its own. Only the
-    controls for ``context`` are drawn."""
+    ``auto(control)`` whether an AUTOMATIC sequence runs on its own,
+    ``lamp(control)`` whether a LAMPS control is on. Only the controls for
+    ``context`` are drawn."""
     groups: list[Group] = []
     for gid in group_order(context):
         g = Group(gid, group_label(gid, context))
@@ -428,7 +468,8 @@ def build_view(enabled: bool, bound, why_unbound, note: str = "",
             ok = bool(bound(c))
             tip = c.tip if ok else (why_unbound(c) or c.tip)
             on = bool(auto(c)) if auto is not None and c.id in AUTOMATIC else None
-            g.buttons.append(Button(c.id, c.label, enabled and ok, tip, on))
+            state = lamp(c) if lamp is not None and c.id in LAMPS else None
+            g.buttons.append(Button(c.id, c.label, enabled and ok, tip, on, state))
         if g.buttons:
             groups.append(g)
     return View(enabled, note, status, groups, context, where or context_label(context))

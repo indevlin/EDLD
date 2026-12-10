@@ -202,6 +202,7 @@ def _poll_status_json(
     """
     status_path  = journal_dir / "Status.json"
     last_flags   = None
+    last_lamps   = None
     last_fuel    = None
     last_balance = None
     last_on_foot = False
@@ -308,6 +309,12 @@ def _poll_status_json(
                     state.suit_armed = weapon.lower().startswith("$wpn_")
                     state.suit_hazard = bool(flags2 & 0xF40)
                     state.srv_turret = bool(flags & 0x04000000) and bool(flags & 0x2000)
+                    lamps = (int(flags or 0), int(flags2 or 0), int(data.get("GuiFocus") or 0))
+                    (state.status_flags, state.status_flags2, state.status_gui_focus) = lamps
+                    if lamps != last_lamps:
+                        last_lamps = lamps
+                        if gui_queue:
+                            gui_queue.put(("plugin_refresh", "automation"))
                     if has_ll:
                         state.surface_latitude  = data.get("Latitude")
                         state.surface_longitude = data.get("Longitude")

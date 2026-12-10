@@ -47,6 +47,14 @@ def test_no_controls_unless_both_switches_are_on():
     assert p.press_control("nonsense") == (False, "not a control")
 
 
+def test_a_device_is_told_which_toggles_are_on():
+    p, state = _auto({"Enabled": True, "AllowControl": True})
+    state.status_flags = 0x4
+    assert p.controls() == [{"id": "gear", "label": "Landing gear", "group": "ship", "on": True}]
+    state.status_flags = 0x40
+    assert p.controls()[0]["on"] is False
+
+
 def test_nothing_happens_while_off_or_replaying(monkeypatch):
     started = []
     import components.automation as AM

@@ -150,6 +150,7 @@ TuiBlock > TabbedContent  { height: 1fr; }
     color: $fg;
 }
 .helm-buttons Button:hover { background: $border; color: $accent; }
+.helm-buttons Button.helm-on { background: #2b6a37; color: #e8ffe8; text-style: bold; }
 .helm-buttons Button:focus { text-style: bold; color: $accent; }
 .helm-buttons Button.-disabled { color: $dim; background: $block-bg; }
 .helm-buttons Button.helm-bar { content-align: center middle; text-align: center; }

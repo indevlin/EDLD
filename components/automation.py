@@ -283,7 +283,8 @@ class AutomationPlugin(SettingsSpecMixin, BasePlugin):
         ctx, where = self.helm_context()
         return H.build_view(enabled, self._bound, self._why_unbound, note, status,
                             context=ctx, shown=self._listed, where=where,
-                            auto=lambda c: cfg.get(H.AUTOMATIC[c.id]))
+                            auto=lambda c: cfg.get(H.AUTOMATIC[c.id]),
+                            lamp=lambda c: H.lit(c.id, getattr(self.core, "state", None)))
 
     #: How long the panel's foot says what the last press came to.
     RESULT_SECONDS = 8.0
@@ -310,6 +311,9 @@ class AutomationPlugin(SettingsSpecMixin, BasePlugin):
             d = {"id": c.id, "label": c.label, "group": c.group}
             if c.id in H.AUTOMATIC:
                 d["auto"] = bool(cfg.get(H.AUTOMATIC[c.id]))
+            on = H.lit(c.id, getattr(self.core, "state", None))
+            if on is not None:
+                d["on"] = on
             out.append(d)
         return out
 

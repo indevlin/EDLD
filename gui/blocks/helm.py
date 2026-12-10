@@ -21,17 +21,23 @@ QPushButton[shape="bar"], QPushButton[shape="pair"] {
 #: The AUTO lamp: on, off.
 LAMP = (QColor("#3fb950"), QColor("#d9534f"))
 
+#: A toggle or view that is on: a wash over the button, and a bar along its foot.
+ON_WASH = QColor(63, 185, 80, 70)
+ON_BAR = QColor("#3fb950")
+
 PREV, NEXT = "◀", "▶"
 
 
 class _Button(QPushButton):
     """A Helm button: one control, or a pair (``ids`` two long) pressed by
-    the half clicked; ``auto`` lights the AUTO lamp in its top corner."""
+    the half clicked; ``auto`` lights the AUTO lamp in its top corner; ``on``
+    lights the button while the game says its toggle or view is on."""
 
     def __init__(self, text: str, ids: tuple[str, ...]) -> None:
         super().__init__(text)
         self.ids = ids
         self.auto: bool | None = None
+        self.on: bool | None = None
         self.side = 1 if len(ids) > 1 else 0
 
     def mousePressEvent(self, event) -> None:      # noqa: N802 (Qt naming)
@@ -44,6 +50,12 @@ class _Button(QPushButton):
 
     def paintEvent(self, event) -> None:           # noqa: N802 (Qt naming)
         super().paintEvent(event)
+        if self.on:
+            p = QPainter(self)
+            r = self.rect()
+            p.fillRect(r, ON_WASH)
+            p.fillRect(QRect(r.left(), r.bottom() - 2, r.width(), 3), ON_BAR)
+            p.end()
         if self.auto is None:
             return
         p = QPainter(self)
@@ -335,8 +347,9 @@ class HelmBlock(GuiBlock):
                 if btn.toolTip() != tip:
                     btn.setToolTip(tip)
                 auto = cell[0].auto
-                if btn.auto != auto:
-                    btn.auto = auto
+                on = cell[0].on if len(cell) == 1 else None
+                if btn.auto != auto or btn.on != on:
+                    btn.auto, btn.on = auto, on
                     btn.update()
 
     # ── Pressing ──────────────────────────────────────────────────────────────

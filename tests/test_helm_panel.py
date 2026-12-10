@@ -79,6 +79,25 @@ def test_the_automatic_sequences_carry_their_lamp():
     assert by["gear"].auto is None
 
 
+def test_toggles_and_views_light_from_status_json():
+    st = SimpleNamespace(status_flags=None, status_gui_focus=0)
+    assert H.lit("gear", st) is None, "nothing read yet"
+    st.status_flags = 0x4 | 0x40 | 0x200 | 0x400
+    assert all(H.lit(c, st) for c in ("gear", "hardpoints", "scoop", "silent"))
+    assert H.lit("lights", st) is False and H.lit("fa", st) is True
+    st.status_flags = 0x20
+    assert H.lit("fa", st) is False and H.lit("gear", st) is False
+    st.status_flags, st.status_gui_focus = 0, 6
+    assert H.lit("galmap", st) is True and H.lit("sysmap", st) is False
+    assert H.lit("boost", st) is None and H.lit("heatsink", st) is None
+    for cid in H.LAMPS:
+        assert cid in H.BY_ID, cid
+    st.status_flags, st.status_gui_focus = 0x4, 0
+    v = H.build_view(True, lambda c: True, lambda c: "", lamp=lambda c: H.lit(c.id, st))
+    by = {b.id: b for g in v.groups for b in g.buttons}
+    assert by["gear"].on is True and by["scoop"].on is False and by["boost"].on is None
+
+
 def test_what_a_device_could_press_before_it_still_can():
     """The old control rail's ids are kept, so a device's buttons mean what
     they did."""

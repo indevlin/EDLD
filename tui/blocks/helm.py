@@ -136,6 +136,7 @@ class HelmBlock(TuiBlock):
                 face = cell_label(cell)
                 if str(face) != str(btn.label):
                     btn.label = face
+                btn.set_class(len(cell) == 1 and bool(cell[0].on), "helm-on")
 
     def _build(self, v: H.View) -> None:
         sig = (v.context,) + tuple((g.id, tuple(b.id for b in g.buttons)) for g in v.groups)

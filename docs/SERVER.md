@@ -424,6 +424,9 @@ are absent from an EDLD before 20261116.
 
 A control that EDLD also runs on its own when Options says so — `honk`,
 `nextstop` — carries `auto`: whether it is on, for the button's AUTO lamp.
+A toggle or view the game reports in Status.json (`gear`, `scoop`,
+`hardpoints`, `silent`, `lights`, the maps, the cockpit panels and so on,
+core/helm.py `LAMPS`) carries `on`: whether it is on now, for the button lit.
 
 `theme` is the theme EDLD is drawing with:
 

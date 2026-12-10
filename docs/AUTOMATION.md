@@ -158,6 +158,15 @@ it came to, for a few seconds.
 while Options has EDLD do them on its own (auto honk on arriving, the next
 stop after a supercharge), red while it does not.
 
+The toggles and views the game reports light up while they are on: a green
+wash and a bar along the button's foot, from Status.json as the game writes
+it, so a key pressed in the game shows too. Landing gear down, cargo scoop
+out, hardpoints deployed, silent running, lights, night vision, flight assist
+on and the HUD in analysis mode; in an SRV its drive assist, handbrake,
+headlights, night vision, cargo scoop and turret view; and the cockpit panel,
+map, FSS or Codex in focus. Controls the game does not report (rotational
+correction, reverse throttle, orbit lines, on-foot toggles) stay plain.
+
 The groups are drawn in lines — in the ship Ship and Throttle; Targeting,
 Wing and Fighter orders; Systems and Views; Combat and Power. A line is cut
 wherever that makes the panel shorter, and its groups sit side by side, the

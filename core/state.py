@@ -260,6 +260,11 @@ class MonitorState:
         self.suit_armed = False
         self.suit_hazard = False
         self.srv_turret = False
+        #: Status.json's Flags, Flags2 and GuiFocus as last read: the Helm's
+        #: lamps (core/helm.py LAMPS). None until it is read.
+        self.status_flags: int | None = None
+        self.status_flags2 = 0
+        self.status_gui_focus = 0
         #: Limpet controllers fitted (Loadout), by kind: "prospector",
         #: "collection", "repair", ... — the undocking limpet reminder.
         self.ship_limpet_controllers: list[str] = []
