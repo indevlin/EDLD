@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261209
+Last updated: 20261210
 
 ---
 
-## Unreleased
+## Released in 20261210
 
 ### Added: the Helm lights the toggles and views that are on
 - Landing gear down, cargo scoop out, hardpoints deployed, silent running, lights, night vision, flight assist on and the HUD in analysis mode light their buttons (a green wash and a bar along the foot) while they are on; in an SRV its drive assist, handbrake, headlights, night vision, cargo scoop and turret view; and the cockpit panel, map, FSS or Codex in focus. Read from Status.json, so a key pressed in the game shows too. In the window, the terminal and on devices (`on` on each such control).
