@@ -101,6 +101,7 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
         self._lock = threading.Lock()
         self._scans: dict[str, dict] = {}       # BodyName → Scan flags, this system
         self._system = ""
+        self._populated = False                 # no first footfall in a populated system
         self._run: dict | None = None           # the sample run in progress
         self._run_thread: threading.Thread | None = None
         self._target_seq = 0
@@ -119,6 +120,8 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
                         self._scans.clear()
                         self._footfall_notice()
                     self._system = system
+                    if "Population" in event:
+                        self._populated = bool(event.get("Population"))
                 case "Scan":
                     self._on_scan(event, state)
                 case "FSSAllBodiesFound":
@@ -219,16 +222,22 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
                         f"{self._system or body}: undiscovered system",
                         sigil="*  EXPL", sound="found")
         s = self._scans[body]
-        if s["landable"] and s["was_footfalled"] is False and not s.get("told"):
+        if s["landable"] and s["was_footfalled"] is False and self._eligible(s) and not s.get("told"):
             s["told"] = True
             callout.say(self.core, "FirstsWatch", "👣",
                         f"{body}: no one has set foot here — land for first footfall",
                         sigil="*  EXPL", sound="found")
             self._footfall_notice()
 
+    def _eligible(self, s: dict) -> bool:
+        """Whether the game pays a first footfall here at all."""
+        return not getattr(self, "_populated", False) and not (s["was_mapped"] and not s["was_discovered"])
+
     def untrodden(self) -> list[str]:
-        """Landable bodies scanned in this system that no one has set foot on."""
-        return [b for b, s in self._scans.items() if s["landable"] and s["was_footfalled"] is False]
+        """Landable bodies scanned in this system that no one has set foot on
+        and whose first footfall the game pays."""
+        return [b for b, s in self._scans.items()
+                if s["landable"] and s["was_footfalled"] is False and self._eligible(s)]
 
     def _footfall_notice(self) -> None:
         """The alerts panel's line for this system's untrodden worlds."""
@@ -267,7 +276,7 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
         if (self._quiet(state) or not s or not event.get("PlayerControlled", True)
                 or not self.settings().get("FirstsWatch", True)):
             return
-        if s["was_footfalled"] is False:
+        if s["was_footfalled"] is False and self._eligible(s):
             callout.say(self.core, "FirstsWatch", "👣",
                         f"{body}: no one has set foot here — step out for first footfall",
                         sigil="*  EXPL", sound="attention")
@@ -281,6 +290,9 @@ class CalloutsPlugin(SettingsSpecMixin, BasePlugin):
         if s["was_footfalled"] is False:
             s["was_footfalled"] = True
             s["trodden"] = True
+            if not self._eligible(s):
+                self._footfall_notice()
+                return
             callout.say(self.core, "FirstsWatch", "👣", f"{body}: first footfall",
                         sigil="*  EXPL", sound="found")
             self._footfall_notice()

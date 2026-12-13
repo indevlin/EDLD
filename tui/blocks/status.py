@@ -15,7 +15,8 @@ and is shared with the desktop window — this file only draws it.
 from __future__ import annotations
 from datetime import datetime, timezone
 from textual.app       import ComposeResult
-from textual.widgets   import Label, Select, Static, TabbedContent, TabPane
+from textual.widgets   import Label, Static, TabbedContent, TabPane
+from tui.select import Select
 from textual.containers import VerticalScroll, Horizontal, Vertical
 from rich.text         import Text
 from core.radio        import AlertWatcher, RadioController, RadioError

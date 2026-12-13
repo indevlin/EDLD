@@ -680,6 +680,14 @@ def main(argv: list[str] | None = None) -> int:
         _fail(f"PySide6 is not installed in this build ({exc})")
         return 0
 
+    if not os.environ.get("FONTCONFIG_FILE", "").endswith("fonts-no-svg.conf"):
+        try:
+            from core.state import EDLD_DATA_DIR
+            from gui.emoji_font import hide_svg_fonts
+            hide_svg_fonts(EDLD_DATA_DIR / "cache")
+        except Exception:
+            pass
+
     try:
         app = QApplication(sys.argv[:1])
     except Exception as exc:

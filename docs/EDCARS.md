@@ -125,7 +125,10 @@ minutes pass outside a conflict zone. The order in full is in
 [SURFACE_SURVEY.md](SURFACE_SURVEY.md#modes); the same choices, with
 **Automatic**, are in Surface's **Settings…**.
 
-**Combat** on the surface follows a ground conflict zone: the war (both
+**Combat** out of the ship is headed COMBAT, with the settlement you are at,
+and the kills, bounties and murders since you left the ship, until a
+conflict zone is known; then it is headed CONFLICT ZONE and follows the
+ground conflict zone: the war (both
 sides, what each has at stake, days won, which side you are on), this zone
 (kills, bonds and their rate, drops by dropship, deaths and what killed you,
 how often your shield went down, time), your suit (health, oxygen when it is
@@ -280,8 +283,16 @@ have a KILLS column and a line saying what each asks and where:
 - A murder records neither, and the game does not count one for being at the
   target faction's settlement, so murders there show apart on the mission's
   line as not confirmed.
-- A mission for an item (salvage, a sample) has no kill count: its line says
-  what to get.
+- At an anarchy settlement only a kill with a bounty on it is logged; the
+  rest write nothing. A kill mission against the faction that holds one shows
+  its count with a + (3+ / 10) once you are at one of its settlements: at
+  least that many.
+- An assassination asks for its target, by name and place (Kill Warner Gould
+  at …), and counts 0 / 1 until the target's bounty or murder names them, or
+  the game marks it done; often it writes neither and only the redirect says.
+- A mission for an item (salvage, a sample, a heist, a hack) has no kill
+  count: its line says what to do with what — get it, take it to a contact,
+  get it from one, upload or download it, sabotage or restore the power.
 - A mission shows READY once the game says it is done.
 
 **Community Goals** come from your journal for goals you have joined, and
@@ -339,7 +350,7 @@ Opening the section, or clearing the alerts, settles the pill.
 
 ## Consoles
 
-EDCARS can be drawn as four consoles. The layout is the same in all of them —
+EDCARS can be drawn as ten consoles. The layout is the same in all of them —
 the band and the strip of facts, the rail of sections, the same windows
 framed in the same places, the radio along the foot, the same shortcuts and
 the same alerts. What differs is how the band, the pills and the frames are
@@ -352,6 +363,12 @@ drawn, and the faces the chrome is set in. **Options → Interface →
 | **ORDER** | An Imperial fleet console: gray steel pills each with an indicator light, a black band over a rule of the accent, readouts behind chamfered black glass, a bank of panel lights over the rail | Rajdhani |
 | **REBEL** | A Rebel ops board: a cream band between an orange elbow and an amber cap, cream console pills with round lamps, each window's screen set in a cream bezel under a label plate | Saira Condensed |
 | **ROGUE** | An independent freighter's cockpit: worn plate and rivets, the title glowing on an amber CRT, each section a strip of masking tape with a lamp and a toggle switch, windows in rounded CRT bezels, a rust patch where the rail runs out | VT323, labels in Permanent Marker |
+| **DRIFTER** | A mid-bulk transport's bridge: an olive plate band over a brass rule, hazard stripes over the rail and at its foot, olive pills edged in brass with an amber lamp, windows in brass frames with screws at the corners | Saira Stencil One |
+| **VECTOR** | A vector terminal: black, outlined in thin blue lines with square corners, a wire mark over the rail and a grid where it runs out | Orbitron |
+| **CIRCUIT** | Edge-lit glass: rounded outlines of white-cyan light with a halo, a lit ring over the rail, circuit traces down it | Orbitron |
+| **PULSE** | Red light lines with corners cut, a triangle over the rail, chevrons stacked at its foot | Orbitron |
+| **HUNTER** | Machine vision: a red-tinted band with scan lines, readouts in brackets, the section showing bracketed, columns of figures down the rail | Share Tech Mono |
+| **VISOR** | Inside a sealed helmet: a band darkening toward the lenses' rims, a heading tape along its foot, two lens rims over the rail, segmented gauges where it runs out | Rajdhani |
 
 <div align="center">
 <img src="../images/edcars-order.png" alt="EDCARS as ORDER" width="900"/><br><em>ORDER, with the order theme</em><br><br>
@@ -359,11 +376,11 @@ drawn, and the faces the chrome is set in. **Options → Interface →
 <img src="../images/edcars-rogue.png" alt="EDCARS as ROGUE" width="900"/><br><em>ROGUE, with the rogue theme</em>
 </div>
 
-A console's panels are its own paint: ORDER's steel, REBEL's cream and
-ROGUE's plate, tape and rust stay as they are whatever the theme. The
-lights, the screens and the text are the theme's, so any theme — custom ones
-included — can be worn by any console, and each of the three has a theme of
-its own name made to match it (see [THEMING.md](THEMING.md#built-in-themes)).
+A console's panels are its own paint: ORDER's steel, REBEL's cream,
+ROGUE's plate, tape and rust and DRIFTER's olive and brass stay as they are
+whatever the theme. The lights, the screens, the lines and the text are the
+theme's, so any theme — custom ones included — can be worn by any console,
+and each but EDCARS has a theme of its own name made to match it (see [THEMING.md](THEMING.md#built-in-themes)).
 The section's pill lights its lamp, throws its toggle on ROGUE, and an
 urgent alert turns the Alerts lamp red.
 
@@ -373,10 +390,10 @@ are dressed as the console too: Options picks its pages from the console's
 own pills, and every dialog's headings, Apply / OK / Cancel buttons and
 scrollbars are the console's.
 
-The three names are homages, not borrowings: no insignia, no alien
-lettering, no names from anywhere but Elite. The faces are free: Rajdhani,
-Saira Condensed and VT323 under the SIL Open Font License, Permanent Marker
-under the Apache License 2.0, each shipped in `fonts/` with its license (see
+The names are homages, not borrowings: no insignia, no alien lettering, no
+names from anywhere but Elite. The faces are free: Rajdhani, Saira Condensed,
+VT323, Saira Stencil One, Orbitron and Share Tech Mono under the SIL Open
+Font License, Permanent Marker under the Apache License 2.0, each shipped in `fonts/` with its license (see
 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)).
 
 EDAM draws all four. Its **Settings → Console** follows EDLD by default —

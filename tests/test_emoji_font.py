@@ -65,3 +65,31 @@ def test_other_platforms_untouched(monkeypatch):
     monkeypatch.setattr(E, "color_fonts", lambda: [("Svg Moji", {"SVG "})])
     monkeypatch.setattr(E.sys, "platform", "win32")
     assert E.steer() == []
+
+
+def test_the_reject_config_loads_the_base_and_hides_the_files():
+    conf = E.reject_conf("/etc/fonts/fonts.conf", ["/f/Twemoji.ttf", "/f/a&b.otf"])
+    assert '<include ignore_missing="yes">/etc/fonts/fonts.conf</include>' in conf
+    assert "<glob>/f/Twemoji.ttf</glob>" in conf and "<glob>/f/a&amp;b.otf</glob>" in conf
+
+
+def test_svg_fonts_are_hidden_from_fontconfig(tmp_path, monkeypatch):
+    base = tmp_path / "fonts.conf"
+    base.write_text("<fontconfig/>")
+    monkeypatch.setenv("FONTCONFIG_FILE", str(base))
+    monkeypatch.setattr(E.sys, "platform", "linux")
+    monkeypatch.setattr(E, "svg_font_files", lambda: ["/f/Twemoji.ttf"])
+    assert E.hide_svg_fonts(tmp_path / "cache") == ["/f/Twemoji.ttf"]
+    made = tmp_path / "cache" / "fonts-no-svg.conf"
+    assert E.os.environ["FONTCONFIG_FILE"] == str(made)
+    assert str(base) in made.read_text()
+    # Run again with our own file in place: nothing changes.
+    assert E.hide_svg_fonts(tmp_path / "cache") == []
+
+
+def test_no_svg_fonts_changes_nothing(tmp_path, monkeypatch):
+    monkeypatch.delenv("FONTCONFIG_FILE", raising=False)
+    monkeypatch.setattr(E.sys, "platform", "linux")
+    monkeypatch.setattr(E, "svg_font_files", lambda: [])
+    assert E.hide_svg_fonts(tmp_path) == []
+    assert "FONTCONFIG_FILE" not in E.os.environ

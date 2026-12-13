@@ -528,5 +528,78 @@ def test_on_foot_item_missions_ask_for_the_item_not_kills():
     cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
     notes = [r[1] for r in rows if r[0] == "note"]
     assert cells["Grab the Vehicle Schematic from a crash site"][0] == ""
-    assert "Get 1 Vehicle Schematic" in notes
+    assert "Get the Vehicle Schematic" in notes
     assert cells["Totals"][0].replace(" ", "").startswith("0/6"), cells["Totals"]
+
+
+def _foot(ts, mid, name, **kw):
+    return _ev(ts, "MissionAccepted", Faction="The Dukes of Mikunn", Name=name,
+               Expiry="2026-11-02T15:00:00Z", Reward=200000, MissionID=mid, **kw)
+
+
+def test_an_on_foot_assassination_asks_for_its_target():
+    p, state, _said = _component()
+    p.on_event(_snapshot("07:00:00"), state)
+    p.on_event(_foot("07:10:00", 101, "Mission_OnFoot_Assassination_MB", LocalisedName="Kill Warner Gould",
+                     DestinationSystem="Col 285 Sector PX-Q a48-3",
+                     DestinationSettlement="Mia Khalifa's Twin Peaks", Target="Warner Gould"), state)
+    p.on_event(_foot("07:11:00", 102, "Mission_OnFoot_AssassinationIllegal_MB",
+                     LocalisedName="Eliminate Gonzalo Medina", DestinationSettlement="Hickey's Forge",
+                     Target="Gonzalo Medina"), state)
+    p.on_event(_bounty("07:20:00", "closesuitai_class1"), state)
+    rows = _foot_rows(state)
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    notes = [r[1] for r in rows if r[0] == "note"]
+    assert cells["Kill Warner Gould"][0] == "0 / 1"
+    assert "Kill Warner Gould at Mia Khalifa's Twin Peaks, Col 285 Sector PX-Q a48-3" in notes
+    p.on_event(_ev("07:31:41", "CommitCrime", CrimeType="onFoot_murder", Faction="The Dukes of Mikunn",
+                   Victim="Gonzalo Medina", Bounty=1000), state)
+    assert state.all_missions[102]["seen"] == 1 and not state.all_missions[101].get("seen")
+    p.on_event(_ev("07:40:00", "Bounty", Target="flightsuitai", TotalReward=1,
+                   PilotName="$npc_name_decorate:#name=Warner Gould;", VictimFaction="Broke Gear Gang",
+                   Rewards=[]), state)
+    assert state.all_missions[101]["seen"] == 1
+    cells = {r[1]: r[2] for r in _foot_rows(state) if r[0] == "cells"}
+    assert cells["Totals"][0] == "2 / 2"
+
+
+def test_contact_missions_name_the_contact_and_the_direction():
+    p, state, _said = _component()
+    p.on_event(_snapshot("07:00:00"), state)
+    p.on_event(_foot("07:10:00", 111, "Mission_OnFoot_Delivery_Contact_MB",
+                     LocalisedName="Take a package to Sena Morrison", Commodity="$PersonalDocuments_Name;",
+                     Commodity_Localised="Personal Documents", Count=1,
+                     DestinationSettlement="Mia Khalifa's Twin Peaks", Target="Sena Morrison"), state)
+    p.on_event(_foot("07:11:00", 112, "Mission_OnFoot_Collect_Contact_MB",
+                     LocalisedName="Secure a package from Ezra Gaines", Commodity="$WeaponSchematic_Name;",
+                     Commodity_Localised="Weapon Schematic", Count=1,
+                     DestinationSettlement="Armstrong Industrial Base", Target="Ezra Gaines"), state)
+    p.on_event(_foot("07:12:00", 113, "Mission_OnFoot_Hack_Upload_MB",
+                     LocalisedName="Breach the network", Commodity="$Spyware_Name;",
+                     Commodity_Localised="Spyware", Count=1, DestinationSettlement="Hickey's Forge"), state)
+    p.on_event(_ev("07:20:00", "CommitCrime", CrimeType="onFoot_murder", Victim="Ezra Gaines"), state)
+    notes = [r[1] for r in _foot_rows(state) if r[0] == "note"]
+    assert "Take the Personal Documents to Sena Morrison at Mia Khalifa's Twin Peaks" in notes
+    assert "Get the Weapon Schematic from Ezra Gaines at Armstrong Industrial Base" in notes
+    assert "Upload the Spyware at Hickey's Forge" in notes
+    assert not state.all_missions[112].get("seen")
+
+
+def test_kills_at_an_anarchy_settlement_are_marked_as_not_all_logged():
+    p, state, _said = _component()
+    p.on_event(_snapshot("07:00:00"), state)
+    p.on_event(FOOT_MASSACRE, state)
+    p.on_event(_ev("07:40:00", "ApproachSettlement", Name="Welleweerd Botanical Enterprise",
+                   StationFaction={"Name": "Someone Else"}, StationGovernment="$government_Anarchy;"), state)
+    assert not state.all_missions[45].get("unlogged")
+    p.on_event(_ev("07:50:00", "ApproachSettlement", Name="Welleweerd Botanical Enterprise",
+                   StationFaction={"Name": "Broke Gear Gang"}, StationGovernment="$government_Anarchy;"), state)
+    p.on_event(_bounty("07:51:58", "citizensuitai_scientific"), state)
+    rows = _foot_rows(state)
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    notes = [r[1] for r in rows if r[0] == "note"]
+    assert cells["Take out Broke Gear Gang personnel"][0] == "1+ / 6"
+    assert any(n.endswith("; kills at its anarchy settlements are not all logged") for n in notes)
+    p.on_event(_redirect("08:14:48", 45, "Mission_OnFoot_MassacreIllegal_MB"), state)
+    cells = {r[1]: r[2] for r in _foot_rows(state) if r[0] == "cells"}
+    assert cells["Take out Broke Gear Gang personnel"][0] == "6 / 6"

@@ -96,7 +96,8 @@ def test_gui_every_selector_fits_at_the_smallest_size(qt, tmp_path, edcars):
     dlg.close()
 
 
-@pytest.mark.parametrize("console", ["edcars", "order", "rebel", "rogue"])
+@pytest.mark.parametrize("console", ["edcars", "order", "rebel", "rogue", "drifter", "vector",
+                                     "circuit", "pulse", "hunter", "visor"])
 def test_gui_every_selector_is_wide_enough_in_every_console(qt, tmp_path, console):
     # ORDER and REBEL letter-space their labels: "NOTIFICATIONS" and
     # "SESSION MGMT" were wider than the column and lost their first letters.

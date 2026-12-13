@@ -139,6 +139,8 @@ class Tracker:
         self.suit: dict | None = None
         self.soldier: int | None = None        # from Promotion
         self._last: Zone | None = None
+        self.out = False                       # out of the ship: on foot or in an SRV
+        self.outing = Counter()                # kills, bounty, murders since leaving the ship
 
     # ── the journal ─────────────────────────────────────────────────────────
 
@@ -154,6 +156,8 @@ class Tracker:
             self.wars = conflicts(event)
             if name == "Location":
                 self.on_foot = bool(event.get("OnFoot"))
+                if self.on_foot and not self.out:
+                    self._leave_ship()
             else:
                 self.settlement = None
         elif name == "SupercruiseEntry":
@@ -172,10 +176,26 @@ class Tracker:
                                "war": state in WAR_STATES}
         elif name == "Disembark":
             self.on_foot = True
+            if not event.get("SRV"):
+                self._leave_ship()
         elif name == "Embark":
             self.on_foot = False
+            if not event.get("SRV"):
+                self.out = False
+        elif name == "LaunchSRV":
+            self._leave_ship()
+        elif name == "Bounty":
+            if self.out:
+                self.outing["kills"] += 1
+                self.outing["bounty"] += int(event.get("TotalReward") or sum(
+                    int(r.get("Reward", 0) or 0) for r in event.get("Rewards") or [])
+                    or event.get("Reward") or 0)
+        elif name == "CommitCrime":
+            if self.out and "murder" in str(event.get("CrimeType", "")).lower():
+                self.outing["murders"] += 1
         elif name == "DropshipDeploy":
             self.on_foot = True
+            self._leave_ship()
             out = self._ground(ts)
             self.zone.drops += 1
         elif name == "FactionKillBond":
@@ -227,6 +247,10 @@ class Tracker:
         elif name == "Promotion" and "Soldier" in event:
             self.soldier = int(event["Soldier"])
         return out
+
+    def _leave_ship(self) -> None:
+        self.out = True
+        self.outing = Counter()
 
     def _start(self, kind: str, place: str, level: str | None, ts: float) -> str:
         out = "start"

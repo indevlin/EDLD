@@ -142,7 +142,8 @@ class ServerPlugin(BasePlugin):
         def _compose():
             from rich.markup import escape
             from textual.containers import Horizontal
-            from textual.widgets import Button, Input, Label, Select
+            from textual.widgets import Button, Input, Label
+            from tui.select import Select
 
             bools = [("Off", "false"), ("On", "true")]
 

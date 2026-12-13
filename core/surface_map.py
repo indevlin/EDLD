@@ -142,7 +142,8 @@ def build(pos, *, zoom=SITE, cover: Optional[C.CoverageMap] = None,
     dashed circle shows what an SRV put down here would scan. ``show`` is the
     Surface panel's mode (core/surface_modes.py): rigs and one-stop groups for
     mining, deposits for mining and vehicle, samples for exobiology. ``pin``
-    (a surface_nav.Target) is where the SRV was left, drawn whatever the mode.
+    (a surface_nav.Target, or a list of them) is where the SRV or the ship was
+    left, drawn whatever the mode, labelled with its own label.
     ``samples`` is the species being sampled: positions taken in "at", rings
     of its clonal "distance" round each.
     """
@@ -152,7 +153,8 @@ def build(pos, *, zoom=SITE, cover: Optional[C.CoverageMap] = None,
         run, trace, groups = None, None, ()
     if show != "exobiology":
         samples = None
-    extra = [(pin.latitude, pin.longitude)] if pin is not None else []
+    pins = [] if pin is None else (list(pin) if isinstance(pin, (list, tuple)) else [pin])
+    extra = [(p.latitude, p.longitude) for p in pins]
     extra += list((samples or {}).get("at") or [])
     to_xy = frame(pos, cover)
     px, py = to_xy(pos.latitude, pos.longitude)
@@ -226,11 +228,11 @@ def build(pos, *, zoom=SITE, cover: Optional[C.CoverageMap] = None,
             shapes.append(M.ring(x, y, float(samples.get("distance") or 0), "warn"))
             shapes.append(M.dot(x, y, "good", "", 1))
 
-    if pin is not None:
-        qx, qy = rel(pin.latitude, pin.longitude)
+    for p in pins:
+        qx, qy = rel(p.latitude, p.longitude)
         if mode == "foot":
             shapes.append(M.line([(sx, sy), (qx, qy)], "good", dash=True))
-        shapes.append(M.dot(qx, qy, "good", "SRV", 3))
+        shapes.append(M.dot(qx, qy, "good", getattr(p, "label", "") or "SRV", 3))
 
     if target is not None and target.latitude is not None and show != "foot":
         tx, ty = rel(target.latitude, target.longitude)

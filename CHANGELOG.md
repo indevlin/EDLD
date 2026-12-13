@@ -4,6 +4,50 @@ Last updated: 20261210
 
 ---
 
+## Unreleased
+
+### Fixed: the terminal closed on opening Options
+- Moving from one page of Options to the next closed the terminal window: the Overlay page offered a panel's own Shows choice (the alerts panel's 1 line or 3 lines) as Session, Career or Both, and a saved value the list did not hold stopped the window. The panel's own choices are offered, and every list in the terminal opens on its first choice, or blank, when a saved value is no longer one of them.
+
+### Fixed: "render glyph failed err=84" with a color emoji font in SVG
+- Qt cannot draw a font's SVG glyphs, and the emoji fallback alone did not keep it from them: a symbol any other font lacked still reached them. Before the window or the overlay starts, every installed font file with SVG glyphs is hidden from Qt, through a fontconfig file of EDLD's own (in the data folder's `cache/`) that loads the system's configuration and rejects those files. The system's configuration is untouched.
+
+### Fixed: on-foot missions
+- An assassination said "Clear the settlement" and counted every kill: it now names its target and where ("Kill Warner Gould at Mia Khalifa's Twin Peaks, …") and counts 0 / 1 until the target's bounty or murder names them, or the game marks it done.
+- An item mission said what to get whatever it asked: a delivery now says what to take to whom, a contact pick-up whom to get it from, and a hack, sabotage or power mission what to do there.
+- At an anarchy settlement the game logs only kills with a bounty on them. A kill mission against the faction that holds one shows its count with a + (3+ / 10, at least that many) and says so on its line, once you are at one of its settlements.
+
+### Fixed: kills and bounties by faction
+- A conflict zone kill was counted against no faction in the combat summary and the Discord kill line: the bond's victim faction is now read. A bounty is valued at its total, every paying faction included, not the first faction's share, and a bounty with no list of rewards (a skimmer's) no longer stops the kill being counted.
+
+### Fixed: Combat out of the ship is not always a conflict zone
+- Surface's Combat mode headed every fight CONFLICT ZONE. Outside a known conflict zone it is now COMBAT, with the settlement you are at, "Not a conflict zone", and the kills, bounties and murders since you left the ship; the war shows only at a settlement whose faction is at war.
+
+### Added: the ship's pin
+- Step out of the ship, or launch an SRV from it, and the ship is pinned where it touched down, beside the SRV's pin: in Surface, on its map, and on the overlay's compass and map. Dismissed, its pin goes; called back, it is pinned where it lands. **Clear ship pin** clears it by hand.
+
+### Fixed: first footfall offered where the game pays none
+- Checked against every footfall in the journals: the game paid no first footfall in a populated system (48 of 48 landings, whatever the scan said), nor on a body mapped before it was ever discovered. Neither is called out, listed as untrodden, marked in Exploration or Exobiology, or counted among your firsts any more.
+
+### Fixed: rolls counted at engineer rank 5
+- The Engineering window counted every grade as rolled at rank 5 (G1 one roll, G5 five). A roll moves a grade 1 / (grade + 5 − rank) of the way, so below rank 5 a build took more rolls and materials than shown, and the shopping list's trades fell short. Rolls are now counted at your best rank among the engineers who work that module to the grade, or at the grade's own rank where none is unlocked; checked against the journals' crafts. `data/engineer_mtypes.py` carries which engineers work which module types.
+
+### Fixed: the fleet from Frontier when its ship ids start at 0
+- Frontier sends a commander's ships as a list rather than an object when their ids run 0, 1, 2…, and the fleet, the squadron and Inara's fleet reconcile all stopped on it ("'list' object has no attribute 'items'"). Both shapes are read.
+
+### Fixed: the overlay's deposits
+- The overlay's compass could fail to read the deposits ("bad parameter or other API misuse") while the window read them at the same moment: the surface database now serves one reader at a time.
+
+### Fixed: Copy waited five seconds on xclip
+- xclip and wl-copy leave a process behind to hold the selection, and copying waited for it, then reported a timeout though the copy had worked. It no longer waits.
+
+### Added: six consoles
+- DRIFTER, a transport's bridge of olive plate, brass trim and hazard stripes; VECTOR, CIRCUIT and PULSE, black panels outlined in lines of light (blue with square corners and a grid; white-cyan, rounded, with a halo and circuit traces; red with corners cut and chevrons); HUNTER, a machine's red view with scan lines, bracketed readouts and columns of figures; and VISOR, the view through a sealed helmet's red lenses, with a heading tape and segmented gauges. Each has a theme of its own name, usable with any console. In the desktop window, the terminal (the themes) and on EDAM.
+- Their faces ship in `fonts/` with their licenses: Saira Stencil One, Orbitron and Share Tech Mono, under the SIL Open Font License 1.1.
+
+### Changed: TODO.md
+- `docs/ROADMAP.md` is gone; `TODO.md` holds planned features, open bugs, questions and what has been fixed.
+
 ## Released in 20261210
 
 ### Added: the Helm lights the toggles and views that are on

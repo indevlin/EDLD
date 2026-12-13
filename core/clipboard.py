@@ -93,17 +93,23 @@ def _copy_windows(text: str) -> tuple[bool, str]:
 
 
 def _run(cmd: list[str], text: str) -> tuple[bool, str]:
+    # xclip and wl-copy leave a child behind to own the selection; it keeps
+    # any pipe it inherits open, so output goes to a file, not a pipe.
+    import tempfile
     try:
-        proc = subprocess.run(
-            cmd,
-            input=text.encode("utf-8"),
-            capture_output=True,
-            timeout=5,
-        )
+        with tempfile.TemporaryFile() as err:
+            proc = subprocess.run(
+                cmd,
+                input=text.encode("utf-8"),
+                stdout=subprocess.DEVNULL,
+                stderr=err,
+                timeout=5,
+            )
+            err.seek(0)
+            detail = err.read().decode("utf-8", "replace").strip()
     except Exception as exc:
         return False, f"{cmd[0]}: {type(exc).__name__}"
     if proc.returncode != 0:
-        detail = proc.stderr.decode("utf-8", "replace").strip()
         return False, f"{cmd[0]} exited {proc.returncode}{': ' + detail if detail else ''}"
     return True, cmd[0]
 

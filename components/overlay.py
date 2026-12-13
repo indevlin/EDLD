@@ -714,7 +714,8 @@ class OverlayPlugin(BasePlugin):
 
     def tui_preferences_tab(self):
         def _compose():
-            from textual.widgets import Label, Select, Input
+            from textual.widgets import Label, Input
+            from tui.select import Select
             from textual.containers import Horizontal
 
             bools = [("Off", "false"), ("On", "true")]
@@ -846,8 +847,13 @@ class OverlayPlugin(BasePlugin):
                                       value=mode, id=f"ovp-{pid}-mode",
                                       classes="pref-choice", allow_blank=False))
                 if scoped:
+                    own = self._shows_choices(pid)
+                    choices = ([(s, s) for s in own] if own
+                               else list(op.SCOPE_CHOICES))
+                    values = [v for _l, v in choices]
                     yield from row(f"{pid} shows",
-                                   Select(list(op.SCOPE_CHOICES), value=scope,
+                                   Select(choices,
+                                          value=scope if scope in values else values[0],
                                           id=f"ovp-{pid}-scope",
                                           classes="pref-choice-lg",
                                           allow_blank=False))

@@ -495,7 +495,8 @@ CFG_DEFAULTS_UI = {
     # to the Alerts section.
     "EdcarsAlerts": "pulse",
     # EDCARS: the console it is drawn as (core/edcars.py CONSOLES): "edcars",
-    # "order", "rebel" or "rogue".
+    # "order", "rebel", "rogue", "drifter", "vector", "circuit", "pulse",
+    # "hunter" or "visor".
     "Console": "edcars",
     # The desktop windows (not the terminal dashboard, nor the overlay, which
     # has its own): the text's face ("" for the system's), the fixed-width

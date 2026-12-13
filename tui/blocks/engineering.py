@@ -11,7 +11,8 @@ from __future__ import annotations
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import Label, Select, Static, TabbedContent, TabPane
+from textual.widgets import Label, Static, TabbedContent, TabPane
+from tui.select import Select
 
 from core.windows import engineering as EW
 from tui.block_base import TuiBlock

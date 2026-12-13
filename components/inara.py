@@ -1420,7 +1420,8 @@ class InaraPlugin(BasePlugin):
             return
 
         capi_profile = (getattr(state, "capi_raw", {}) or {}).get("profile") or {}
-        capi_ships   = capi_profile.get("ships") or {}
+        from core.capi_shape import as_map
+        capi_ships   = as_map(capi_profile.get("ships"))
         if not capi_ships:
             return  # CAPI not yet populated — try again next event
 
@@ -1608,7 +1609,8 @@ class InaraPlugin(BasePlugin):
         if ship_id is None:
             return None
         capi_profile = (getattr(state, "capi_raw", {}) or {}).get("profile") or {}
-        capi_ships   = capi_profile.get("ships") or {}
+        from core.capi_shape import as_map
+        capi_ships   = as_map(capi_profile.get("ships"))
         ship         = capi_ships.get(str(ship_id)) or capi_ships.get(int(ship_id)) or {}
         mod_val      = (ship.get("value") or {}).get("modules")
         if isinstance(mod_val, (int, float)) and mod_val > 0:

@@ -219,3 +219,35 @@ def test_every_controller_in_the_game_has_a_switch():
     src = (ROOT / "data" / "outfitting.py").read_text(encoding="utf-8")
     kinds = {re.sub(r"v\d+$", "", m) for m in re.findall(r"'int_[a-z]*dronecontrol_([a-z0-9]+)", src)}
     assert kinds and kinds <= {t for t, _k, _n in LIMPET_TYPES}
+
+
+def test_no_first_footfall_is_offered_in_a_populated_system():
+    alerts = _Alerts()
+    p, state, said = _plugin(plugins={"alerts": alerts})
+    p.on_event({"event": "FSDJump", "StarSystem": "Col 285 Sector PX-Q a48-3",
+                "Population": 142517030}, state)
+    p.on_event({"event": "Scan", "ScanType": "Detailed", "BodyName": "Col 285 7 a",
+                "WasDiscovered": True, "WasMapped": False, "WasFootfalled": False,
+                "Landable": True}, state)
+    p.on_event({"event": "Touchdown", "Body": "Col 285 7 a", "PlayerControlled": True}, state)
+    p.on_event({"event": "Disembark", "Body": "Col 285 7 a", "OnPlanet": True}, state)
+    assert said == [] and "footfall" not in alerts.notices
+    assert p.untrodden() == []
+
+
+def test_no_first_footfall_on_a_body_mapped_before_it_was_discovered():
+    p, state, said = _plugin()
+    p.on_event({"event": "FSDJump", "StarSystem": "Shana Bei", "Population": 0}, state)
+    p.on_event({"event": "Scan", "ScanType": "Detailed", "BodyName": "Shana Bei 8 d",
+                "WasDiscovered": False, "WasMapped": True, "WasFootfalled": False,
+                "Landable": True}, state)
+    assert said == [] and p.untrodden() == []
+
+
+def test_the_footfall_rule():
+    from core.exobio_predict import first_footfall_potential as ff
+    assert ff(False, False, False) is True
+    assert ff(True, False, False) is True
+    assert ff(True, False, False, populated=True) is False
+    assert ff(False, False, False, was_mapped=True) is False
+    assert ff(False, True, False) is False

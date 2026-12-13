@@ -61,10 +61,22 @@ ALERTS_KEY = "EdcarsAlerts"
 ORDER_NAME = "ORDER"      # Imperial fleet console
 REBEL_NAME = "REBEL"      # Rebel / New Republic ops board
 ROGUE_NAME = "ROGUE"      # independent freighter cockpit
+DRIFTER_NAME = "DRIFTER"  # mid-bulk transport's bridge
+VECTOR_NAME = "VECTOR"    # vector-line grid terminal
+CIRCUIT_NAME = "CIRCUIT"  # edge-lit glass, white light lines
+PULSE_NAME = "PULSE"      # red light lines, cut corners
+HUNTER_NAME = "HUNTER"    # machine vision overlay
+VISOR_NAME = "VISOR"      # inside a sealed helmet's lenses
 
 ORDER_ID = "order"
 REBEL_ID = "rebel"
 ROGUE_ID = "rogue"
+DRIFTER_ID = "drifter"
+VECTOR_ID = "vector"
+CIRCUIT_ID = "circuit"
+PULSE_ID = "pulse"
+HUNTER_ID = "hunter"
+VISOR_ID = "visor"
 
 
 @dataclass(frozen=True)
@@ -89,6 +101,23 @@ CONSOLES: tuple[Console, ...] = (
     Console(ROGUE_ID, ROGUE_NAME, ROGUE_ID,
             "an independent freighter's cockpit: worn plate, tape labels, "
             "toggle switches, amber CRTs"),
+    Console(DRIFTER_ID, DRIFTER_NAME, DRIFTER_ID,
+            "a mid-bulk transport's bridge: olive plate, brass trim, "
+            "hazard stripes, stencilled labels"),
+    Console(VECTOR_ID, VECTOR_NAME, VECTOR_ID,
+            "a vector terminal: black field, thin blue lines, square corners, "
+            "a grid underfoot"),
+    Console(CIRCUIT_ID, CIRCUIT_NAME, CIRCUIT_ID,
+            "edge-lit glass: white light lines with a halo, rounded corners, "
+            "traces down the rail"),
+    Console(PULSE_ID, PULSE_NAME, PULSE_ID,
+            "red light lines on black, corners cut, chevrons down the rail"),
+    Console(HUNTER_ID, HUNTER_NAME, HUNTER_ID,
+            "machine vision: a red field, scan lines, target brackets, "
+            "columns of figures"),
+    Console(VISOR_ID, VISOR_NAME, VISOR_ID,
+            "inside a sealed helmet: red lenses, a heading tape, "
+            "segmented gauges"),
 )
 CONSOLE_IDS: tuple[str, ...] = tuple(c.id for c in CONSOLES)
 CONSOLE_BY_ID: dict[str, Console] = {c.id: c for c in CONSOLES}
@@ -112,7 +141,7 @@ def console_note() -> str:
     """What the choice offers, worded once for both front ends' Options."""
     kinds = "; ".join(f"{c.name}, {c.blurb}" for c in CONSOLES)
     return (f"The console is how {EDCARS_NAME}'s band, rail and frames are drawn: "
-            f"{kinds}. Each of the last three has a theme of its own name under "
+            f"{kinds}. Each but {EDCARS_NAME} has a theme of its own name under "
             "Theme, though any theme will do. Used from the next start.")
 
 

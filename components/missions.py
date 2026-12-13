@@ -47,6 +47,44 @@ _MISSION_CATEGORIES = (
 _is_massacre = _massacre.is_massacre
 
 
+def foot_kind(raw: str) -> str:
+    """What an on-foot mission asks, from its journal name."""
+    low = (raw or "").lower()
+    for stem, kind in (("assassination", "assassination"), ("massacre", "massacre"),
+                       ("onslaught", "onslaught"), ("delivery_contact", "deliver"),
+                       ("delivery", "deliver"), ("collect_contact", "contact"),
+                       ("hack_upload", "upload"), ("hack_download", "download"),
+                       ("sabotage_power", "power"), ("sabotage", "sabotage"),
+                       ("reboot", "reboot"), ("salvage", "item"), ("heist", "item"),
+                       ("collect", "item")):
+        if stem in low:
+            return kind
+    return ""
+
+
+def _named(event: dict, target: str) -> bool:
+    """Whether a Bounty or murder names ``target``."""
+    t = target.casefold()
+    for key in ("PilotName_Localised", "Victim_Localised", "Victim"):
+        if str(event.get(key, "")).strip().casefold() == t:
+            return True
+    raw = str(event.get("PilotName", ""))
+    return f"#name={target};".casefold() in raw.casefold()
+
+
+def foot_target_kill(entry: dict, event: dict) -> bool:
+    """Whether a Bounty or murder is an on-foot assassination's target. The
+    game often writes neither; the redirect then marks it done."""
+    if (entry.get("category") != "On foot" or entry.get("foot") != "assassination"
+            or entry.get("status") == "Ready" or entry.get("seen")
+            or not entry.get("target")
+            or str(event.get("timestamp", "")) < str(entry.get("accepted", ""))):
+        return False
+    if event.get("event") == "CommitCrime" and "murder" not in str(event.get("CrimeType", "")).lower():
+        return False
+    return event.get("event") in ("Bounty", "CommitCrime") and _named(event, str(entry["target"]))
+
+
 def foot_kill(entry: dict, event: dict) -> bool:
     """Whether a kill is one an on-foot mission asks for: of its target faction,
     of its target type, after it was accepted, while it is not yet done.
@@ -80,6 +118,7 @@ def foot_murder(entry: dict, event: dict, owner: str = "") -> bool:
 
 def _foot_open(entry: dict, event: dict) -> bool:
     return (entry.get("category") == "On foot" and entry.get("status") != "Ready"
+            and entry.get("foot") != "assassination"
             and bool(entry.get("target_faction"))
             and str(event.get("timestamp", "")) >= str(entry.get("accepted", "")))
 
@@ -290,9 +329,20 @@ class MissionsPlugin(BasePlugin):
 
     @staticmethod
     def _settlement(state, event) -> None:
-        """The owner of the settlement being approached, for murders there; cleared on leaving."""
+        """The owner of the settlement being approached, for murders there; cleared on leaving.
+        At an anarchy settlement kills without a bounty write nothing: the
+        kill missions against its owner are marked as missing some."""
         if event.get("event") == "ApproachSettlement" or (event.get("event") == "Location" and event.get("Docked")):
-            state.settlement_faction = (event.get("StationFaction") or {}).get("Name", "") or ""
+            owner = (event.get("StationFaction") or {}).get("Name", "") or ""
+            state.settlement_faction = owner
+            if owner and "anarchy" in str(event.get("StationGovernment", "")).lower():
+                at = str(event.get("timestamp", ""))
+                for entry in (getattr(state, "all_missions", {}) or {}).values():
+                    if (entry.get("category") == "On foot" and entry.get("status") != "Ready"
+                            and entry.get("target_faction") == owner
+                            and entry.get("foot") in ("massacre", "onslaught")
+                            and at >= str(entry.get("accepted", ""))):
+                        entry["unlogged"] = True
         else:
             state.settlement_faction = ""
 
@@ -303,7 +353,10 @@ class MissionsPlugin(BasePlugin):
         hit = False
         owner = getattr(state, "settlement_faction", "") or ""
         for entry in (getattr(state, "all_missions", {}) or {}).values():
-            if foot_kill(entry, event):
+            if foot_target_kill(entry, event):
+                entry["seen"] = 1
+                hit = True
+            elif foot_kill(entry, event):
                 entry["seen"] = int(entry.get("seen", 0)) + 1
                 hit = True
             elif foot_murder(entry, event, owner):
@@ -452,6 +505,8 @@ class MissionsPlugin(BasePlugin):
             "status":       "Active",
             "accepted":     str(event.get("timestamp", "") or ""),
         }
+        if entry["category"] == "On foot":
+            entry["foot"] = foot_kind(raw_name)
         for src, key in (("KillCount", "count"), ("Count", "count"),
                          ("TargetFaction", "target_faction"),
                          ("TargetType_Localised", "target_type"),

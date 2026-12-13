@@ -24,7 +24,8 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, Select, SelectionList, TextArea
+from textual.widgets import Button, Input, Label, SelectionList, TextArea
+from tui.select import Select
 
 from core.windows.engineering import FOOT_HINT, IMPORT_HINT
 

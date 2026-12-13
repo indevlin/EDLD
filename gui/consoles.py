@@ -7,6 +7,12 @@
               (Saira Condensed)
     ROGUE     independent: worn plate, tape labels, toggles, amber CRTs
               (VT323, the labels in Permanent Marker)
+    DRIFTER   olive plate, brass trim, hazard stripes (Saira Stencil One)
+    VECTOR    blue lines on black, square corners, a grid (Orbitron)
+    CIRCUIT   edge-lit glass, rounded light lines, traces (Orbitron)
+    PULSE     red light lines, cut corners, chevrons (Orbitron)
+    HUNTER    a red field, scan lines, brackets, figures (Share Tech Mono)
+    VISOR     red lenses, a heading tape, segmented gauges (Rajdhani)
 
 The faces are bundled in fonts/ with their licenses (THIRD-PARTY-NOTICES.md).
 """
@@ -736,7 +742,630 @@ class Rogue(Console):
 """
 
 
-CONSOLES: dict[str, Console] = {c.id: c for c in (Console(), Order(), Rebel(), Rogue())}
+# ── Shared light ──────────────────────────────────────────────────────────────
+
+def _alpha(colour: str, a: int) -> QColor:
+    c = QColor(colour)
+    c.setAlpha(a)
+    return c
+
+
+def _light(p: QPainter, path: QPainterPath, colour: str, width: float = 1.5,
+           halo: int = 60) -> None:
+    """A line of light: a wide faint halo under the line itself."""
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(Qt.NoBrush)
+    if halo:
+        p.setPen(QPen(_alpha(colour, halo), width + 4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(path)
+    p.setPen(QPen(QColor(colour), width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.drawPath(path)
+
+
+def _cut(r: QRectF, k: float) -> QPainterPath:
+    """A rectangle with its top-left and bottom-right corners cut ``k`` in."""
+    path = QPainterPath()
+    path.addPolygon(QPolygonF([QPointF(r.left() + k, r.top()), QPointF(r.right(), r.top()),
+                               QPointF(r.right(), r.bottom() - k),
+                               QPointF(r.right() - k, r.bottom()),
+                               QPointF(r.left(), r.bottom()), QPointF(r.left(), r.top() + k)]))
+    path.closeSubpath()
+    return path
+
+
+def _outline(r: QRectF, radius: float, cut: float) -> QPainterPath:
+    if cut:
+        return _cut(r, cut)
+    path = QPainterPath()
+    if radius:
+        path.addRoundedRect(r, radius, radius)
+    else:
+        path.addRect(r)
+    return path
+
+
+def _brackets(p: QPainter, r: QRectF, colour: str, arm: float = 12, width: float = 2) -> None:
+    """Four corner brackets round ``r``."""
+    p.setRenderHint(QPainter.Antialiasing, False)
+    p.setPen(QPen(QColor(colour), width, Qt.SolidLine, Qt.SquareCap))
+    l, t, rt, b = r.left(), r.top(), r.right(), r.bottom()
+    for (x, y, dx, dy) in ((l, t, 1, 1), (rt, t, -1, 1), (l, b, 1, -1), (rt, b, -1, -1)):
+        p.drawLine(QPointF(x, y), QPointF(x + dx * arm, y))
+        p.drawLine(QPointF(x, y), QPointF(x, y + dy * arm))
+
+
+def _scanlines(p: QPainter, r: QRectF, colour: str, a: int = 18, step: int = 3) -> None:
+    line = _alpha(colour, a)
+    y = r.top()
+    while y < r.bottom():
+        p.fillRect(QRectF(r.left(), y, r.width(), 1), line)
+        y += step
+
+
+# ── DRIFTER ───────────────────────────────────────────────────────────────────
+
+OLIVE = "#3b3a29"          # painted plate
+OLIVE_HI = "#4a4834"
+OLIVE_EDGE = "#2a291d"
+OLIVE_TEXT = "#e9dfbf"
+BRASS = "#c98a2c"
+BRASS_HI = "#e0a445"
+BRASS_INK = "#1a160e"
+HAZARD = "#e2b230"
+HAZARD_INK = "#16130c"
+
+
+def _hazard(p: QPainter, r: QRectF, step: float = 14) -> None:
+    """Diagonal yellow and black stripes filling ``r``."""
+    p.save()
+    p.setClipRect(r)
+    p.fillRect(r, QColor(HAZARD))
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(HAZARD_INK))
+    x = r.left() - r.height()
+    while x < r.right() + r.height():
+        p.drawPolygon(QPolygonF([QPointF(x, r.bottom()), QPointF(x + step / 2, r.bottom()),
+                                 QPointF(x + step / 2 + r.height(), r.top()),
+                                 QPointF(x + r.height(), r.top())]))
+        x += step
+    p.restore()
+
+
+def _screws(p: QPainter, r: QRectF, colour: str, inset: float = 5, size: float = 5) -> None:
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(QColor(OLIVE_EDGE), 1))
+    p.setBrush(QColor(colour))
+    for x, y in ((r.left() + inset, r.top() + inset), (r.right() - inset - size, r.top() + inset),
+                 (r.left() + inset, r.bottom() - inset - size),
+                 (r.right() - inset - size, r.bottom() - inset - size)):
+        p.drawEllipse(QRectF(x, y, size, size))
+
+
+class Drifter(Console):
+    id = H.DRIFTER_ID
+    face_file = "SairaStencilOne-Regular.ttf"
+    face_fallback = "Arial Narrow"
+    synthetic_bold = False
+    scale = 1.0
+
+    def weight(self) -> str:
+        return "normal"
+
+    def header_margins(self) -> tuple[int, int]:
+        from gui.edcars import RAIL_W
+        return RAIL_W + 22, 24
+
+    def paint_header(self, p: QPainter, w: int, h: int, ink) -> None:
+        from gui.edcars import BAND_H, RAIL_W
+        p.fillRect(QRectF(0, 0, w, BAND_H), QColor(OLIVE))
+        p.fillRect(QRectF(0, BAND_H - 3, w, 3), QColor(BRASS))
+        p.fillRect(QRectF(0, BAND_H, w, 1), QColor(OLIVE_EDGE))
+        _hazard(p, QRectF(10, 10, RAIL_W - 20, BAND_H - 22))
+        _screws(p, QRectF(0, 0, w, BAND_H - 3), BRASS)
+        p.fillRect(QRectF(0, BAND_H, RAIL_W, h - BAND_H), QColor(OLIVE_EDGE))
+
+    def band_text(self, ink) -> str:
+        return OLIVE_TEXT
+
+    def paint_fill(self, p: QPainter, w: int, h: int, ink) -> None:
+        p.fillRect(QRectF(0, 0, w, h), QColor(OLIVE_EDGE))
+        if h > 40:
+            _hazard(p, QRectF(10, h - 26, w - 20, 16))
+        if h > 90:
+            p.setPen(_alpha(OLIVE_TEXT, 40))
+            p.setFont(self.font(22, bold=False))
+            p.drawText(QRectF(0, h - 80, w, 44), Qt.AlignCenter, "03")
+
+    def paint_pill(self, p: QPainter, btn, ink) -> None:
+        colour, glow = _lamp_colour(btn, ink, ink.amber, "#4b4530")
+        p.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(btn.width() - 22, (btn.height() - 10) / 2, 10, 10)
+        if glow:
+            _glow(p, rect, colour, round_=True)
+        else:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(colour))
+            p.drawEllipse(rect)
+
+    holder_margins = (12, 10, 12, 10)
+    frame_indent = 0
+
+    def paint_frame(self, p: QPainter, frame, ink) -> None:
+        title = frame.title.geometry()
+        top = title.bottom() + 4
+        r = QRectF(1, top + 1, frame.width() - 2, frame.height() - top - 2)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(BRASS), 2))
+        p.setBrush(QColor(ink.block_bg))
+        p.drawRoundedRect(r, 4, 4)
+        _screws(p, r, BRASS_HI, inset=4, size=4)
+        x0 = title.right() + 8
+        if x0 < frame.width() - 8:
+            p.fillRect(QRectF(x0, title.center().y() - 1, frame.width() - x0, 3), QColor(OLIVE))
+
+    def qss(self, ink, s: str) -> str:
+        fam = self.family()
+        return super().qss(ink, s) + f"""
+{s} QPushButton#edcarsPill {{
+    background-color: {OLIVE};
+    color: {OLIVE_TEXT};
+    border: none;
+    border-left: 6px solid {BRASS};
+    border-bottom: 1px solid {OLIVE_EDGE};
+    font-size: {self.pt(13)};
+    letter-spacing: 1px;
+    text-align: left;
+    padding: 11px 30px 9px 12px;
+}}
+{s} QPushButton#edcarsPill:hover {{ background-color: {OLIVE_HI}; }}
+{s} QPushButton#edcarsPill:checked {{ background-color: {BRASS}; color: {BRASS_INK}; border-left-color: {BRASS_HI}; }}
+{s} QPushButton#edcarsPill[pulse="on"] {{ background-color: {ink.red}; color: {BRASS_INK}; }}
+{s} QPushButton#edcarsPill[pulse="dim"] {{ background-color: {OLIVE}; color: {OLIVE_TEXT}; }}
+{s} QLabel#edcarsFrameTitle {{ color: {BRASS_HI}; font-family: "{fam}";
+    font-size: {self.pt(13)}; font-weight: normal; letter-spacing: 1px; padding: 0px; }}
+{s} QWidget#edcarsFrameBody {{ background: transparent; }}
+{s} QWidget#edcarsRadio {{ background-color: {OLIVE}; border-top: 3px solid {BRASS}; }}
+{s} QPushButton[role="helm"] {{
+    background-color: {OLIVE};
+    color: {OLIVE_TEXT};
+    border: 1px solid {OLIVE_EDGE};
+    border-left: 4px solid {BRASS};
+    border-radius: 2px;
+    font-weight: normal;
+    text-align: left;
+    padding: 9px 10px 6px 10px;
+}}
+{s} QPushButton[role="helm"]:hover {{ background-color: {OLIVE_HI}; }}
+{s} QPushButton[role="helm"][lit="true"] {{ background-color: {BRASS}; color: {BRASS_INK}; }}
+{s} QPushButton[role="helm"]:disabled {{ background-color: {OLIVE_EDGE}; color: {ink.dim}; }}
+{s} QLabel#helmGroupTitle {{ color: {BRASS_HI}; font-weight: normal; letter-spacing: 1px; }}
+"""
+
+    def dialog_qss(self, ink, s: str) -> str:
+        return super().dialog_qss(ink, s) + f"""
+{s} QLabel[role="section"] {{ color: {BRASS_HI}; letter-spacing: 1px; }}
+{s} QDialogButtonBox QPushButton {{
+    background-color: {OLIVE}; color: {OLIVE_TEXT}; border-left: 4px solid {BRASS};
+    border-radius: 2px; font-weight: normal;
+}}
+{s} QDialogButtonBox QPushButton:hover {{ background-color: {OLIVE_HI}; }}
+{s} QDialogButtonBox QPushButton[role="primary"],
+{s} QDialogButtonBox QPushButton:default {{ background-color: {BRASS}; color: {BRASS_INK}; }}
+"""
+
+
+# ── VECTOR, CIRCUIT, PULSE: lines of light ────────────────────────────────────
+
+class _Lines(Console):
+    """Black panels outlined in light. The three differ in their corners,
+    their halo and what runs down the rail."""
+
+    face_file = "Orbitron-Bold.ttf"
+    face_fallback = "Arial"
+    synthetic_bold = False
+    scale = 0.88
+    radius = 0.0                # corners rounded this far
+    cut = 0.0                   # corners cut this far (top left, bottom right)
+    halo = 0                    # the light's halo, 0–255
+    double = False              # a second, fainter line inside the first
+    spacing = 3
+
+    def header_margins(self) -> tuple[int, int]:
+        from gui.edcars import RAIL_W
+        return RAIL_W + 24, 26
+
+    def line_colour(self, ink) -> str:
+        return ink.accent
+
+    def paint_header(self, p: QPainter, w: int, h: int, ink) -> None:
+        from gui.edcars import BAND_H, RAIL_W
+        light = self.line_colour(ink)
+        p.fillRect(QRectF(0, 0, w, h), QColor(ink.bg))
+        head = _outline(QRectF(6.5, 3.5, RAIL_W - 13, BAND_H - 5), self.radius, self.cut)
+        _light(p, head, light, 1.5, self.halo)
+        band = _outline(QRectF(RAIL_W + 6.5, 3.5, w - RAIL_W - 13, BAND_H - 5),
+                        self.radius, self.cut)
+        _light(p, band, light, 1.5, self.halo)
+        if self.double:
+            under = QPainterPath()
+            under.moveTo(RAIL_W + 6.5, BAND_H + 2.5)
+            under.lineTo(w - 6.5, BAND_H + 2.5)
+            _light(p, under, ink.dim, 1, 0)
+        self.paint_head(p, QRectF(6, 3, RAIL_W - 12, BAND_H - 4), ink)
+
+    def paint_head(self, p: QPainter, r: QRectF, ink) -> None:
+        """What sits in the block over the rail."""
+
+    def band_text(self, ink) -> str:
+        return ink.fg
+
+    def paint_fill(self, p: QPainter, w: int, h: int, ink) -> None:
+        p.fillRect(QRectF(0, 0, w, h), QColor(ink.bg))
+
+    def paint_pill(self, p: QPainter, btn, ink) -> None:
+        colour, glow = _lamp_colour(btn, ink, self.line_colour(ink), ink.border)
+        r = QRectF(0.5, 2.5, btn.width() - 1, btn.height() - 5)
+        _light(p, _outline(r, self.radius, self.cut), colour, 1.2, self.halo if glow else 0)
+        if btn.isChecked() or btn.property("pulse") in ("on", "dim"):
+            mark = QRectF(8, (btn.height() - 12) / 2, 4, 12)
+            p.fillRect(mark, QColor(colour))
+
+    holder_margins = (12, 10, 12, 10)
+    frame_indent = 0
+
+    def paint_frame(self, p: QPainter, frame, ink) -> None:
+        title = frame.title.geometry()
+        top = title.bottom() + 5
+        r = QRectF(1.5, top + 0.5, frame.width() - 3, frame.height() - top - 2)
+        path = _outline(r, self.radius, self.cut)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.fillPath(path, QColor(ink.block_bg))
+        _light(p, path, self.line_colour(ink), 1.2, self.halo)
+        x0 = title.right() + 10
+        if x0 < frame.width() - 8:
+            rule = QPainterPath()
+            rule.moveTo(x0, title.center().y())
+            rule.lineTo(frame.width() - 2, title.center().y())
+            _light(p, rule, ink.dim, 1, 0)
+
+    def qss(self, ink, s: str) -> str:
+        fam = self.family()
+        light = self.line_colour(ink)
+        return super().qss(ink, s) + f"""
+{s} QPushButton#edcarsPill {{
+    background: transparent;
+    color: {ink.fg};
+    border: none;
+    font-size: {self.pt(11)};
+    letter-spacing: {self.spacing}px;
+    text-align: right;
+    padding: 12px 16px 10px 22px;
+    min-height: 22px;
+}}
+{s} QPushButton#edcarsPill:hover {{ color: {light}; background: transparent; }}
+{s} QPushButton#edcarsPill:checked {{ color: {light}; background: transparent; }}
+{s} QPushButton#edcarsPill[pulse="on"] {{ color: {ink.red}; background: transparent; }}
+{s} QPushButton#edcarsPill[pulse="dim"] {{ color: {ink.red_dim}; background: transparent; }}
+{s} QLabel#edcarsFrameTitle {{ color: {light}; font-family: "{fam}";
+    font-size: {self.pt(11)}; font-weight: bold; letter-spacing: {self.spacing}px; padding: 0px; }}
+{s} QWidget#edcarsFrameBody {{ background: transparent; }}
+{s} QWidget#edcarsRadio {{ background-color: {ink.bg}; border-top: 1px solid {light}; }}
+{s} QPushButton[role="helm"] {{
+    background-color: {ink.bg};
+    color: {ink.fg};
+    border: 1px solid {ink.border};
+    border-radius: {int(self.radius)}px;
+    letter-spacing: {max(1, self.spacing - 1)}px;
+    text-align: center;
+    padding: 10px 8px 8px 8px;
+}}
+{s} QPushButton[role="helm"]:hover {{ border-color: {light}; color: {light}; }}
+{s} QPushButton[role="helm"][lit="true"] {{ background-color: {light}; color: {ink.bg}; border-color: {light}; }}
+{s} QPushButton[role="helm"]:disabled {{ background-color: {ink.bg}; color: {ink.dim}; border-color: {ink.title_bg}; }}
+{s} QLabel#helmGroupTitle {{ color: {light}; letter-spacing: {self.spacing}px; }}
+"""
+
+    def dialog_qss(self, ink, s: str) -> str:
+        light = self.line_colour(ink)
+        return super().dialog_qss(ink, s) + f"""
+{s} QLabel[role="section"] {{ color: {light}; font-weight: bold; letter-spacing: {self.spacing}px; }}
+{s} QDialogButtonBox QPushButton {{
+    background-color: {ink.bg}; color: {ink.fg}; border: 1px solid {light};
+    border-radius: {int(self.radius)}px; letter-spacing: {self.spacing}px;
+}}
+{s} QDialogButtonBox QPushButton:hover {{ color: {light}; }}
+{s} QDialogButtonBox QPushButton[role="primary"],
+{s} QDialogButtonBox QPushButton:default {{ background-color: {light}; color: {ink.bg}; }}
+"""
+
+
+class Vector(_Lines):
+    id = H.VECTOR_ID
+    double = True
+
+    def paint_head(self, p: QPainter, r: QRectF, ink) -> None:
+        # A small wire square in perspective: the terminal's mark.
+        light = self.line_colour(ink)
+        c = r.center()
+        path = QPainterPath()
+        for k in (16, 10, 4):
+            path.addRect(QRectF(c.x() - k, c.y() - k * 0.55, 2 * k, 2 * k * 0.55))
+        _light(p, path, light, 1, 0)
+
+    def paint_fill(self, p: QPainter, w: int, h: int, ink) -> None:
+        super().paint_fill(p, w, h, ink)
+        grid = _alpha(self.line_colour(ink), 40)
+        step = 16
+        x = 8
+        while x < w - 4:
+            p.fillRect(QRectF(x, 8, 1, h - 16), grid)
+            x += step
+        y = 8
+        while y < h - 4:
+            p.fillRect(QRectF(8, y, w - 16, 1), grid)
+            y += step
+
+
+class Circuit(_Lines):
+    id = H.CIRCUIT_ID
+    radius = 10.0
+    halo = 70
+    spacing = 2
+
+    def line_colour(self, ink) -> str:
+        return ink.accent
+
+    def paint_head(self, p: QPainter, r: QRectF, ink) -> None:
+        light = self.line_colour(ink)
+        c = r.center()
+        ring = QPainterPath()
+        ring.addEllipse(c, 11, 11)
+        _light(p, ring, light, 2, self.halo)
+        dot = QPainterPath()
+        dot.addEllipse(c, 3, 3)
+        p.fillPath(dot, QColor(ink.fg))
+
+    def paint_fill(self, p: QPainter, w: int, h: int, ink) -> None:
+        super().paint_fill(p, w, h, ink)
+        light = self.line_colour(ink)
+        # Traces down the rail, each turning once and ending in a pad.
+        for i, x in enumerate((22, 46, 70, 94, 118, 142)):
+            if x > w - 10:
+                break
+            turn = h * (0.35 + 0.1 * (i % 3))
+            end = h - 18 - (i % 2) * 22
+            if end <= turn + 10:
+                continue
+            path = QPainterPath()
+            path.moveTo(x, 6)
+            path.lineTo(x, turn)
+            path.lineTo(x + 10, turn + 10)
+            path.lineTo(x + 10, end)
+            _light(p, path, light if i % 2 == 0 else ink.dim, 1, 40 if i % 2 == 0 else 0)
+            pad = QPainterPath()
+            pad.addEllipse(QPointF(x + 10, end + 4), 3, 3)
+            _light(p, pad, light, 1, 0)
+
+
+class Pulse(_Lines):
+    id = H.PULSE_ID
+    cut = 9.0
+    halo = 55
+
+    def paint_head(self, p: QPainter, r: QRectF, ink) -> None:
+        light = self.line_colour(ink)
+        c = r.center()
+        tri = QPainterPath()
+        tri.moveTo(c.x() - 12, c.y() + 8)
+        tri.lineTo(c.x(), c.y() - 10)
+        tri.lineTo(c.x() + 12, c.y() + 8)
+        tri.closeSubpath()
+        _light(p, tri, light, 2, self.halo)
+
+    def paint_fill(self, p: QPainter, w: int, h: int, ink) -> None:
+        super().paint_fill(p, w, h, ink)
+        light = self.line_colour(ink)
+        # Chevrons stacked at the foot, fading upward.
+        n = max(0, min(8, int((h - 20) // 18)))
+        for i in range(n):
+            y = h - 16 - i * 18
+            path = QPainterPath()
+            path.moveTo(w * 0.25, y - 8)
+            path.lineTo(w * 0.5, y)
+            path.lineTo(w * 0.75, y - 8)
+            _light(p, path, _alpha(light, max(40, 255 - i * 30)).name(QColor.HexArgb), 2, 0)
+
+
+# ── HUNTER, VISOR: a view through glass ───────────────────────────────────────
+
+class _Hud(Console):
+    """No panels: readouts over a tinted view, framed by brackets."""
+
+    face_file = "ShareTechMono-Regular.ttf"
+    face_fallback = "Monospace"
+    synthetic_bold = False
+    scale = 1.08
+    spacing = 2
+
+    def weight(self) -> str:
+        return "normal"
+
+    def header_margins(self) -> tuple[int, int]:
+        from gui.edcars import RAIL_W
+        return RAIL_W + 24, 28
+
+    def band_text(self, ink) -> str:
+        return ink.fg
+
+    def paint_header(self, p: QPainter, w: int, h: int, ink) -> None:
+        from gui.edcars import BAND_H, RAIL_W
+        p.fillRect(QRectF(0, 0, w, h), QColor(ink.bg))
+        self.paint_view(p, QRectF(0, 0, w, BAND_H), ink)
+        _brackets(p, QRectF(RAIL_W + 8, 6, w - RAIL_W - 16, BAND_H - 12), ink.accent, 14, 2)
+        self.paint_head(p, QRectF(8, 6, RAIL_W - 16, BAND_H - 12), ink)
+
+    def paint_view(self, p: QPainter, r: QRectF, ink) -> None:
+        _scanlines(p, r, ink.accent, 22, 3)
+
+    def paint_head(self, p: QPainter, r: QRectF, ink) -> None:
+        pass
+
+    def paint_pill(self, p: QPainter, btn, ink) -> None:
+        colour, glow = _lamp_colour(btn, ink, ink.accent, ink.border)
+        if glow or btn.underMouse():
+            _brackets(p, QRectF(4, 4, btn.width() - 8, btn.height() - 8),
+                      colour if glow else ink.dim, 8, 2)
+
+    holder_margins = (14, 12, 14, 12)
+    frame_indent = 0
+
+    def paint_frame(self, p: QPainter, frame, ink) -> None:
+        title = frame.title.geometry()
+        top = title.bottom() + 4
+        r = QRectF(1, top + 1, frame.width() - 2, frame.height() - top - 2)
+        p.fillRect(r, QColor(ink.block_bg))
+        _scanlines(p, r, ink.accent, 8, 4)
+        _brackets(p, r, ink.accent, 16, 2)
+
+    def qss(self, ink, s: str) -> str:
+        fam = self.family()
+        return super().qss(ink, s) + f"""
+{s} QPushButton#edcarsPill {{
+    background: transparent;
+    color: {ink.fg};
+    border: none;
+    font-size: {self.pt(12)};
+    letter-spacing: {self.spacing}px;
+    text-align: left;
+    padding: 12px 10px 10px 20px;
+    min-height: 22px;
+}}
+{s} QPushButton#edcarsPill:hover {{ background: transparent; color: {ink.fg}; }}
+{s} QPushButton#edcarsPill:checked {{ background: transparent; color: {ink.accent}; }}
+{s} QPushButton#edcarsPill[pulse="on"] {{ background: transparent; color: {ink.red}; }}
+{s} QPushButton#edcarsPill[pulse="dim"] {{ background: transparent; color: {ink.red_dim}; }}
+{s} QLabel#edcarsFrameTitle {{ color: {ink.accent}; font-family: "{fam}";
+    font-size: {self.pt(11)}; font-weight: normal; letter-spacing: {self.spacing}px; padding: 0px; }}
+{s} QWidget#edcarsFrameBody {{ background: transparent; }}
+{s} QWidget#edcarsRadio {{ background-color: {ink.bg}; border-top: 1px solid {ink.border}; }}
+{s} QPushButton[role="helm"] {{
+    background-color: {ink.title_bg};
+    color: {ink.fg};
+    border: 1px solid {ink.border};
+    border-radius: 0px;
+    font-weight: normal;
+    letter-spacing: {self.spacing}px;
+    text-align: left;
+    padding: 10px 8px 8px 10px;
+}}
+{s} QPushButton[role="helm"]:hover {{ border-color: {ink.accent}; }}
+{s} QPushButton[role="helm"][lit="true"] {{ background-color: {ink.accent}; color: {ink.bg}; }}
+{s} QPushButton[role="helm"]:disabled {{ background-color: {ink.bg}; color: {ink.dim}; }}
+{s} QLabel#helmGroupTitle {{ color: {ink.accent}; font-weight: normal; letter-spacing: {self.spacing}px; }}
+"""
+
+    def dialog_qss(self, ink, s: str) -> str:
+        return super().dialog_qss(ink, s) + f"""
+{s} QLabel[role="section"] {{ color: {ink.accent}; letter-spacing: {self.spacing}px; }}
+{s} QDialogButtonBox QPushButton {{
+    background-color: {ink.title_bg}; color: {ink.fg}; border: 1px solid {ink.border};
+    border-radius: 0px; font-weight: normal;
+}}
+{s} QDialogButtonBox QPushButton:hover {{ border-color: {ink.accent}; }}
+{s} QDialogButtonBox QPushButton[role="primary"],
+{s} QDialogButtonBox QPushButton:default {{ background-color: {ink.accent}; color: {ink.bg}; }}
+"""
+
+
+#: HUNTER's columns of figures, fixed so a redraw is the same.
+_FIGURES = ("0F3A 9921", "11C7 004E", "7B2D A1F0", "3E9C 52B8", "D406 7E1A",
+            "92AF 0C3D", "5E71 B8C4", "A03B 6F29", "0C58 E7D2", "6D19 4A0B")
+
+
+class Hunter(_Hud):
+    id = H.HUNTER_ID
+
+    def paint_view(self, p: QPainter, r: QRectF, ink) -> None:
+        p.fillRect(r, _alpha(ink.accent, 30))
+        _scanlines(p, r, ink.fg, 14, 3)
+
+    def paint_head(self, p: QPainter, r: QRectF, ink) -> None:
+        p.setPen(QColor(ink.fg))
+        p.setFont(self.font(8, bold=False))
+        p.drawText(r.adjusted(4, 2, -4, -2), Qt.AlignLeft | Qt.AlignTop, "ANALYSIS")
+        p.setPen(QColor(ink.dim))
+        p.drawText(r.adjusted(4, 2, -4, -2), Qt.AlignLeft | Qt.AlignBottom, _FIGURES[0])
+
+    def paint_fill(self, p: QPainter, w: int, h: int, ink) -> None:
+        p.fillRect(QRectF(0, 0, w, h), QColor(ink.bg))
+        p.setFont(self.font(8, bold=False))
+        lh = 14
+        n = max(0, int((h - 16) // lh))
+        for i in range(n):
+            p.setPen(QColor(ink.fg if i % 5 == 0 else ink.dim))
+            p.drawText(QRectF(14, 8 + i * lh, w - 28, lh), Qt.AlignLeft | Qt.AlignVCenter,
+                       _FIGURES[(i * 3) % len(_FIGURES)])
+
+
+class Visor(_Hud):
+    id = H.VISOR_ID
+    face_file = "Rajdhani-Bold.ttf"
+    face_fallback = "Arial Narrow"
+    scale = 1.05
+    spacing = 3
+
+    def weight(self) -> str:
+        return "bold"
+
+    def paint_view(self, p: QPainter, r: QRectF, ink) -> None:
+        # Darker toward the lens's rim.
+        from PySide6.QtGui import QLinearGradient
+        g = QLinearGradient(r.topLeft(), r.bottomLeft())
+        g.setColorAt(0.0, _alpha("#000000", 150))
+        g.setColorAt(0.5, _alpha(ink.accent, 26))
+        g.setColorAt(1.0, _alpha("#000000", 150))
+        p.fillRect(r, g)
+
+    def paint_header(self, p: QPainter, w: int, h: int, ink) -> None:
+        from gui.edcars import BAND_H, RAIL_W
+        super().paint_header(p, w, h, ink)
+        # A heading tape along the band's foot.
+        y = BAND_H - 10
+        p.setPen(QPen(_alpha(ink.fg, 120), 1))
+        x = RAIL_W + 30
+        i = 0
+        while x < w - 30:
+            p.drawLine(QPointF(x, y), QPointF(x, y - (6 if i % 5 == 0 else 3)))
+            x += 9
+            i += 1
+
+    def paint_head(self, p: QPainter, r: QRectF, ink) -> None:
+        # Two lenses' rims.
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(ink.accent), 2))
+        p.setBrush(Qt.NoBrush)
+        c = r.center()
+        p.drawEllipse(QPointF(c.x() - 18, c.y()), 13, 11)
+        p.drawEllipse(QPointF(c.x() + 18, c.y()), 13, 11)
+
+    def paint_fill(self, p: QPainter, w: int, h: int, ink) -> None:
+        p.fillRect(QRectF(0, 0, w, h), QColor(ink.bg))
+        # Segmented gauges, rising from the foot.
+        bars = 6
+        gap = 8
+        bw = (w - 32 - gap * (bars - 1)) / bars
+        segs = max(0, min(10, int((h - 24) // 10)))
+        for b in range(bars):
+            lit = (3, 6, 8, 5, 9, 4)[b]
+            for k in range(segs):
+                y = h - 14 - (k + 1) * 10
+                colour = ink.accent if k < lit else ink.border
+                p.fillRect(QRectF(16 + b * (bw + gap), y, bw, 6), QColor(colour))
+
+
+CONSOLES: dict[str, Console] = {c.id: c for c in (Console(), Order(), Rebel(), Rogue(), Drifter(),
+                                                  Vector(), Circuit(), Pulse(), Hunter(),
+                                                  Visor())}
 
 # ── Which one is worn ─────────────────────────────────────────────────────────
 

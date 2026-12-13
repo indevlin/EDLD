@@ -258,7 +258,8 @@ class DossierPlugin(BasePlugin):
     def tui_preferences_tab(self):
         def _compose():
             from textual.containers import Horizontal
-            from textual.widgets import Button, Label, Select
+            from textual.widgets import Button, Label
+            from tui.select import Select
 
             bools = [("Off", "false"), ("On", "true")]
             yield Label("DOSSIER", classes="pref-section")

@@ -380,11 +380,20 @@ def my_firsts(core, which: str = "all", limit: int = 50):
     if not cid:
         return None
     q = ("SELECT p.name, ps.was_discovered, ps.mapped, ps.was_mapped, ps.footfall, "
-         "ps.was_footfalled, COALESCE(ps.mapped_at, ps.scanned_at) AS at "
+         "ps.was_footfalled, COALESCE(ps.mapped_at, ps.scanned_at) AS at, "
+         "COALESCE(sy.population, 0) AS population "
          "FROM planet_status ps JOIN planets p ON p.id = ps.planet_id "
+         "LEFT JOIN systems sy ON sy.id = p.system_id "
          "WHERE ps.commander_id = ? AND ps.discovered = 1 AND (ps.was_discovered = 0 "
          "OR (ps.mapped = 1 AND ps.was_mapped = 0) OR (ps.footfall = 1 AND ps.was_footfalled = 0))")
     rows = [dict(r) for r in db._c.execute(q, (cid,))]
+    for r in rows:
+        # The game pays no first footfall in a populated system or on a body
+        # mapped before it was discovered.
+        if r["population"] or (r["was_mapped"] and not r["was_discovered"]):
+            r["was_footfalled"] = None
+    rows = [r for r in rows if not r["was_discovered"] or (r["mapped"] and not r["was_mapped"])
+            or (r["footfall"] and r["was_footfalled"] == 0)]
     stars = [dict(r) for r in db._c.execute(
         "SELECT s.name, ss.scanned_at AS at FROM star_status ss JOIN stars s ON s.id = ss.star_id "
         "WHERE ss.commander_id = ? AND ss.discovered = 1 AND ss.was_discovered = 0", (cid,))]

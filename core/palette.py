@@ -172,6 +172,87 @@ PALETTES: dict[str, dict[str, str]] = {
         "$amber":    "#ffd27a",
         "$red":      "#ff5a3c",
     },
+    # DRIFTER — brown hull, olive plate, brass and amber lamps.
+    "drifter": {
+        "$bg":       "#14110c",
+        "$block-bg": "#0e0d09",
+        "$title-bg": "#262217",
+        "$fg":       "#eadfbf",
+        "$dim":      "#a69670",
+        "$accent":   "#c98a2c",
+        "$border":   "#3d3626",
+        "$green":    "#a6c96e",
+        "$amber":    "#f2b63d",
+        "$red":      "#e45a3d",
+    },
+    # VECTOR — black field, blue vector lines.
+    "vector": {
+        "$bg":       "#000000",
+        "$block-bg": "#01060c",
+        "$title-bg": "#04121d",
+        "$fg":       "#a6ebff",
+        "$dim":      "#4a8aa3",
+        "$accent":   "#1fb7ff",
+        "$border":   "#0b3a52",
+        "$green":    "#4dffb0",
+        "$amber":    "#ffd447",
+        "$row-alt":  "#21262c",
+        "$red":      "#ff4f6a",
+    },
+    # CIRCUIT — black glass, white-cyan edge light, orange for danger.
+    "circuit": {
+        "$bg":       "#05080a",
+        "$block-bg": "#020406",
+        "$title-bg": "#0c1418",
+        "$fg":       "#e8fbff",
+        "$dim":      "#78a3ae",
+        "$accent":   "#6ef3ff",
+        "$border":   "#16343b",
+        "$green":    "#7dffc8",
+        "$amber":    "#ffc85a",
+        "$red":      "#ff7a3d",
+    },
+    # PULSE — red light lines on black.
+    "pulse": {
+        "$bg":       "#070203",
+        "$block-bg": "#040102",
+        "$title-bg": "#170608",
+        "$fg":       "#ffdcd8",
+        "$dim":      "#a8625f",
+        "$accent":   "#ff2a1f",
+        "$border":   "#45100f",
+        "$green":    "#6dff9a",
+        "$amber":    "#ffb03a",
+        "$red":      "#ff8f88",
+    },
+    # HUNTER — a red field, pale readouts.
+    "hunter": {
+        "$bg":       "#0b0000",
+        "$block-bg": "#120000",
+        "$title-bg": "#1e0505",
+        "$fg":       "#ffe3df",
+        "$dim":      "#c0675e",
+        "$accent":   "#ff2d1a",
+        "$border":   "#4a0d08",
+        "$green":    "#8cff7a",
+        "$amber":    "#ffcf6b",
+        "$row-alt":  "#311e1d",
+        "$red":      "#ff9080",
+    },
+    # VISOR — the world through red lenses.
+    "visor": {
+        "$bg":       "#050000",
+        "$block-bg": "#0a0101",
+        "$title-bg": "#160304",
+        "$fg":       "#ff8172",
+        "$dim":      "#a8463e",
+        "$accent":   "#d82222",
+        "$border":   "#3a0a0a",
+        "$green":    "#7be08a",
+        "$amber":    "#ffb347",
+        "$row-alt":  "#2a2120",
+        "$red":      "#ffc2b8",
+    },
 }
 PALETTES["default-dark"] = PALETTES["default"]
 
@@ -245,6 +326,12 @@ THEME_CHOICES: list[tuple[str, str]] = [
     (_c.ORDER_NAME,         "order"),
     (_c.REBEL_NAME,         "rebel"),
     (_c.ROGUE_NAME,         "rogue"),
+    (_c.DRIFTER_NAME,       "drifter"),
+    (_c.VECTOR_NAME,        "vector"),
+    (_c.CIRCUIT_NAME,       "circuit"),
+    (_c.PULSE_NAME,         "pulse"),
+    (_c.HUNTER_NAME,        "hunter"),
+    (_c.VISOR_NAME,         "visor"),
 ]
 
 

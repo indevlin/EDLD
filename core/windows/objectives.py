@@ -80,14 +80,33 @@ def _destination(m: dict) -> str:
 
 def _foot_kills(m: dict) -> str:
     """Kills seen of kills asked for; kills seen alone when none are asked; blank
-    for a mission that asks for an item."""
+    for a mission that asks for an item. A + where the game logs only some."""
+    if m.get("foot") == "assassination":
+        return kills_cell(1 if m.get("status") == "Ready" or m.get("seen") else 0, 1)
     if m.get("commodity"):
         return "done" if m.get("status") == "Ready" else ""
     seen = int(m.get("seen", 0) or 0)
     need = int(m.get("count", 0) or 0)
     if m.get("status") == "Ready":
         return kills_cell(need, need) if need else "done"
-    return kills_cell(min(seen, need), need) if need else str(seen)
+    more = "+" if m.get("unlogged") else ""
+    if not need:
+        return f"{seen}{more}"
+    if more and seen < need:
+        return f"{kills_cell(seen, need).split(' / ')[0]}+ / {need}"
+    return kills_cell(min(seen, need), need)
+
+
+def _at(m: dict) -> str:
+    """The settlement and system, or what there is of them."""
+    if m.get("dest_settlement"):
+        return m["dest_settlement"] + (f", {m['dest_system']}" if m.get("dest_system") else "")
+    return m.get("dest_system", "")
+
+
+def _item(m: dict) -> str:
+    n = int(m.get("count") or 1)
+    return f"the {m['commodity']}" if n == 1 else f"{n} {m['commodity']}"
 
 
 def _foot_detail(m: dict) -> str:
@@ -95,22 +114,40 @@ def _foot_detail(m: dict) -> str:
     if m.get("status") == "Ready":
         return "Hand in at " + _destination(m)
     faction = m.get("target_faction", "")
+    kind = m.get("foot", "")
+    where = _at(m)
+    at = f" at {where}" if where else ""
+    if kind == "assassination":
+        return f"Kill {m.get('target') or 'the target'}{at}"
     if m.get("commodity"):
-        what = f"Get {int(m.get('count') or 1)} {m['commodity']}"
-        where = m.get("dest_settlement", "")
-        return what + (f" at {where}" if where else "")
+        who = m.get("target", "")
+        if kind == "deliver":
+            return f"Take {_item(m)}" + (f" to {who}" if who else "") + at
+        if kind == "contact":
+            return f"Get {_item(m)}" + (f" from {who}" if who else "") + at
+        if kind == "upload":
+            return f"Upload {_item(m)}{at}"
+        if kind == "download":
+            return f"Download {_item(m)}{at}"
+        if kind == "sabotage":
+            return f"Sabotage production{at}"
+        if kind == "power":
+            return f"Cut the power{at}"
+        if kind == "reboot":
+            return f"Restore the power{at}"
+        return f"Get {_item(m)}{at}"
     if m.get("count"):
         who = " ".join(x for x in (str(m["count"]), m.get("target_type") or "people") if x)
         what = f"Kill {who} of {faction}" if faction else f"Kill {who}"
     else:
         what = f"Clear out {faction}" if faction else "Clear the settlement"
     if m.get("dest_settlement"):
-        where = m["dest_settlement"] + (f", {m['dest_system']}" if m.get("dest_system") else "")
+        where = _at(m)
     elif faction and m.get("count"):
         where = "its settlements"
-    else:
-        where = m.get("dest_system", "")
     line = what + (f" at {where}" if where else "")
+    if m.get("unlogged"):
+        line += "; kills at its anarchy settlements are not all logged"
     n = int(m.get("unconfirmed", 0) or 0)
     if n:
         line += f"; {n} murder{'s' if n != 1 else ''} at their settlements, not confirmed"
@@ -232,11 +269,17 @@ def _kind_table(category: str, ms: list, now) -> list:
             tq = fmt_reward(sum(int(m.get("donation", 0) or 0) for m in ms))
         elif qty_head == "KILLS":
             killing = [m for m in ms if not m.get("commodity")]
-            need = sum(int(m.get("count", 0) or 0) for m in killing)
-            got = sum(int(m.get("count", 0) or 0) if m.get("status") == "Ready"
-                      else min(int(m.get("seen", 0) or 0), int(m.get("count", 0) or 0))
+
+            def asked(m):
+                return 1 if m.get("foot") == "assassination" else int(m.get("count", 0) or 0)
+            need = sum(asked(m) for m in killing)
+            got = sum(asked(m) if m.get("status") == "Ready"
+                      else min(int(m.get("seen", 0) or 0), asked(m))
                       for m in killing)
             tq = kills_cell(got, need) if need else ""
+            if tq and got < need and any(m.get("unlogged") and m.get("status") != "Ready"
+                                         for m in killing):
+                tq = tq.replace(" / ", "+ / ", 1)
         rows.append(R.cells("Totals", ([tq] if qty_head else []) + ["", fmt_reward(total)]))
     return rows
 

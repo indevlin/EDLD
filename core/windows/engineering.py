@@ -630,8 +630,9 @@ def fitting(core, key: Optional[str] = None) -> FittingView:
     if not current and not view.planned:
         view.status = "No Loadout seen for this ship yet: board it once to read its fitting."
     stored = list(getattr(core.state, "assets_stored_modules", None) or [])
-    steps = P.delta(fitted(current), {"modules": fitted(target.get("modules"))}, stored)
     db = eddb.load()
+    steps = P.delta(fitted(current), {"modules": fitted(target.get("modules"))}, stored,
+                    P.rank_lookup(core.state, db))
     view.work = work_rows(steps, db)
     view.working = bool(steps)
     if not steps:
@@ -815,7 +816,8 @@ def shopping(core, key: Optional[str] = None, traders: Optional[dict] = None) ->
     kind, _, ident = key.partition(":")
     current = current_fit(core, ident) if kind == "ship" else []
     steps = P.delta(fitted(current), {"modules": fitted(target.get("modules"))},
-                    list(getattr(core.state, "assets_stored_modules", None) or []))
+                    list(getattr(core.state, "assets_stored_modules", None) or []),
+                    P.rank_lookup(core.state, db))
     needs, _unknown = P.materials(steps, db)
     held = P.holdings(core.state)
     rows_n = P.shortfall(needs, held)

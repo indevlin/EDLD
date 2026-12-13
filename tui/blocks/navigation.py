@@ -12,7 +12,8 @@ import time
 
 from textual.app        import ComposeResult
 from textual.widgets    import (Label, Static, TabbedContent, TabPane, Input, Button,
-                                Select, Checkbox)
+                                Checkbox)
+from tui.select         import Select
 from textual.containers import VerticalScroll, Horizontal
 
 from tui.block_base     import TuiBlock, KVRow, SecHdr

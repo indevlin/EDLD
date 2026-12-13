@@ -177,6 +177,48 @@ def test_stepping_out_of_the_ship_sets_no_pin(tmp_path):
     assert p.pin() is None and p.situation() == "foot"
 
 
+def _touch(lat, player=True):
+    return {"event": "Touchdown", "PlayerControlled": player, "Taxi": False, "OnPlanet": True,
+            "SystemAddress": SYS, "BodyID": BODY, "Body": "Body P", "Latitude": lat,
+            "Longitude": LON0}
+
+
+def test_the_ship_is_pinned_where_it_touched_down(tmp_path):
+    p = _plugin(tmp_path)
+    p.on_event(_touch(LAT0), LIVE)
+    _at(LAT0)
+    p.on_event({"event": "Disembark", "SRV": False, "OnPlanet": True}, LIVE)
+    assert p.pin() is None and p.ship_pin() is not None
+    _at(_north(250), heading=0.0)
+    view = p.live_view()
+    assert abs(view["ship_reading"]["distance_m"] - 250) < 1
+    tab = SW.surface(p._core)
+    assert any(r[0] == "hdr" and r[1] == "SHIP" for r in tab.rows)
+    assert p.surface_footer().startswith("Ship")
+    p._cover_tick()
+    assert any(s["t"] == "dot" and s["label"] == "Ship" for s in p.map_scene()["shapes"])
+    # Dismissed, then called back to land somewhere else.
+    p.on_event({"event": "Liftoff", "PlayerControlled": False}, LIVE)
+    assert p.ship_pin() is None
+    p.on_event(_touch(_north(100), player=False), LIVE)
+    assert abs(p.ship_pin().latitude - _north(100)) < 1e-9
+    p.on_event({"event": "Embark", "SRV": False}, LIVE)
+    assert p.ship_pin() is None
+
+
+def test_the_srv_keeps_the_ship_pin_and_boarding_it_does_not_clear_it(tmp_path):
+    p = _plugin(tmp_path)
+    p.on_event(_touch(LAT0), LIVE)
+    p.on_event({"event": "LaunchSRV", "SRVType": "testbuggy"}, LIVE)
+    assert p.ship_pin() is not None
+    _at(_north(50), in_srv=True)
+    p.on_event({"event": "Disembark", "SRV": True, "OnPlanet": True}, LIVE)
+    p.on_event({"event": "Embark", "SRV": True}, LIVE)
+    assert p.ship_pin() is not None and p.pin() is None
+    p.on_event({"event": "DockSRV", "SRVType": "testbuggy"}, LIVE)
+    assert p.ship_pin() is None
+
+
 # ── Exobiology samples ────────────────────────────────────────────────────────
 
 def _scan(p, kind, species="$Codex_Ent_Bacterial_Genus_01_Name;"):

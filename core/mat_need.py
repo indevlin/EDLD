@@ -74,7 +74,7 @@ def ship_demands(core, db) -> list[Demand]:
              for pid, p in (b.get("planned") or {}).items() if p.get("build")]
     for _key, label, current, target in todo:
         steps = P.delta(EW.fitted(current), {"modules": EW.fitted(target.get("modules"))},
-                        stored)
+                        stored, P.rank_lookup(core.state, db))
         needs, _unknown = P.materials(steps, db)
         d = Demand(label, ship={k: n.need for k, n in needs.items() if n.need})
         if d.ship:

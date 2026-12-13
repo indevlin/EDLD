@@ -21,7 +21,7 @@ class CombatZonesPlugin(BasePlugin):
                          "SupercruiseDestinationDrop", "ApproachSettlement", "Disembark",
                          "Embark", "DropshipDeploy", "FactionKillBond", "Died",
                          "ShieldState", "Backpack", "BackpackChange", "UseConsumable",
-                         "SuitLoadout", "Promotion"]
+                         "SuitLoadout", "Promotion", "LaunchSRV", "Bounty", "CommitCrime"]
 
     def on_load(self, core) -> None:
         self.core = core
@@ -50,7 +50,8 @@ class CombatZonesPlugin(BasePlugin):
                 except Exception:
                     pass
         if happened or self.tracker.zone is not None or event.get("event") in (
-                "Backpack", "BackpackChange", "SuitLoadout", "ApproachSettlement"):
+                "Backpack", "BackpackChange", "SuitLoadout", "ApproachSettlement") or (
+                self.tracker.out and event.get("event") in ("Bounty", "CommitCrime")):
             gq = getattr(self.core, "gui_queue", None)
             if gq:
                 gq.put(("plugin_refresh", "surface_live"))

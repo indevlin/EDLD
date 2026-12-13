@@ -27,8 +27,9 @@ from textual.app        import ComposeResult
 from textual.binding    import Binding
 from textual.screen     import ModalScreen
 from textual.widgets    import (
-    Label, Button, Input, OptionList, Select, ContentSwitcher,
+    Label, Button, Input, OptionList, ContentSwitcher,
 )
+from tui.select import Select
 from textual.widgets.option_list import Option
 from textual.containers import Horizontal, Vertical, VerticalScroll
 

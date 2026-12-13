@@ -5,7 +5,8 @@ from __future__ import annotations
 from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widget import Widget
-from textual.widgets import ContentSwitcher, Label, Select
+from textual.widgets import ContentSwitcher, Label
+from tui.select import Select
 
 #: The Select's value for "no role", which a Select cannot hold as "".
 _NONE = "none"

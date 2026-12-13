@@ -266,10 +266,13 @@ class AssetsPlugin(BasePlugin):
         # ── Profile → current ship + stored fleet ─────────────────────────
         try:
             profile_data = self.storage.read_sibling_json("core", "capi_profile.json")
+            from core.capi_shape import normalise_profile
+            profile_data = normalise_profile(profile_data) if profile_data else profile_data
             if profile_data:
                 state = self.core.state
                 ship_raw  = profile_data.get("ship")  or {}
-                ships_raw = profile_data.get("ships") or {}
+                from core.capi_shape import as_map
+                ships_raw = as_map(profile_data.get("ships"))
 
                 if ship_raw:
                     ship_type   = ship_raw.get("name", "")
@@ -293,7 +296,7 @@ class AssetsPlugin(BasePlugin):
                         "hull":         hull_pct,
                         "rebuy":        value_obj.get("free", 0),
                         "loadout":      _build_loadout_from_capi_modules(
-                                            ship_raw.get("modules") or {}),
+                                            as_map(ship_raw.get("modules"))),
                         "capi":         True,
                     }
 
@@ -324,7 +327,7 @@ class AssetsPlugin(BasePlugin):
                         "hull":         round(svhf / 10000) if svhf > 1.0 else round(svhf * 100),
                         "hot":          False,
                         "loadout":      _build_loadout_from_capi_modules(
-                                            sv.get("modules") or {}),
+                                            as_map(sv.get("modules"))),
                         "capi":         True,
                     })
                 if stored:
@@ -516,12 +519,13 @@ class AssetsPlugin(BasePlugin):
             # Read capi_profile.json directly so we have the validated
             # roster immediately — same file _load_capi_profile_from_disk used.
             capi_raw = getattr(state, "capi_raw", {})
-            capi_ships_raw = (capi_raw.get("profile") or {}).get("ships") or {}
+            from core.capi_shape import as_map
+            capi_ships_raw = as_map((capi_raw.get("profile") or {}).get("ships"))
             _capi_profile_data: dict = {}
             if not capi_ships_raw:
                 try:
                     _capi_profile_data = self.storage.read_sibling_json("core", "capi_profile.json")
-                    capi_ships_raw = (_capi_profile_data.get("ships") or {})
+                    capi_ships_raw = as_map(_capi_profile_data.get("ships"))
                 except Exception:
                     pass
             capi_owned_ids: set = set()
@@ -1552,7 +1556,8 @@ class AssetsPlugin(BasePlugin):
                     try:
                         profile = self.storage.read_sibling_json("core", "capi_profile.json")
                         if profile:
-                            ships = profile.get("ships") or {}
+                            from core.capi_shape import as_map
+                            ships = as_map(profile.get("ships"))
                             for key in list(ships.keys()):
                                 try:
                                     if int(key) in (sell_id, sell_id_i):

@@ -1,6 +1,6 @@
 # EDLD Theming
 
-EDLD ships twelve built-in color themes and supports user-defined custom
+EDLD ships eighteen built-in color themes and supports user-defined custom
 themes.  A theme is just a palette — a small set of color values.  All
 structural rules (layout, spacing, borders) are fixed in the UI and are not
 part of a theme, so switching themes only changes colors.
@@ -90,8 +90,14 @@ and the overlay has type settings of its own (Options → Overlay).
 | `order` | Red `#e03a2f` on black glass, white readouts — made for the [ORDER](EDCARS.md#consoles) console |
 | `rebel` | Orange `#e8762c`, cream text on green-tinted screens in a navy room — made for [REBEL](EDCARS.md#consoles) |
 | `rogue` | Amber CRT phosphor `#ffb347` on slate — made for [ROGUE](EDCARS.md#consoles) |
+| `drifter` | Brass `#c98a2c` and cream on a brown hull — made for [DRIFTER](EDCARS.md#consoles) |
+| `vector` | Blue `#1fb7ff` lines on pure black — made for [VECTOR](EDCARS.md#consoles) |
+| `circuit` | White-cyan `#6ef3ff` edge light on black glass, orange for danger — made for [CIRCUIT](EDCARS.md#consoles) |
+| `pulse` | Red `#ff2a1f` light lines on black — made for [PULSE](EDCARS.md#consoles) |
+| `hunter` | Red `#ff2d1a` field, pale readouts — made for [HUNTER](EDCARS.md#consoles) |
+| `visor` | Everything seen through red lenses, `#d82222` — made for [VISOR](EDCARS.md#consoles) |
 
-The last three are made for EDCARS's consoles of the same names, and work
+The last nine are made for EDCARS's consoles of the same names, and work
 anywhere: the Dashboard window and the terminal window wear them too.
 
 <div align="center">

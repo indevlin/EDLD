@@ -440,7 +440,8 @@ class KswPlugin(BasePlugin):
         s = self.core.load_setting("SessionMgmt", CFG_DEFAULTS, warn=False)
 
         def _compose():
-            from textual.widgets import Label, Select, Input
+            from textual.widgets import Label, Input
+            from tui.select import Select
             from textual.containers import Horizontal
 
             enabled  = bool(s["Enabled"])

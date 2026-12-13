@@ -1166,10 +1166,12 @@ def handle_event(
                     state.last_kill_mono = time.monotonic()
 
                 if j["event"] == "Bounty":
-                    bountyvalue = j["Rewards"][0]["Reward"]
+                    bountyvalue = int(j.get("TotalReward")
+                                      or sum(int(r.get("Reward", 0) or 0) for r in j.get("Rewards") or [])
+                                      or j.get("Reward") or 0)
                     ship        = target_display(j.get("Target"), j.get("Target_Localised"))
                 else:
-                    bountyvalue      = j["Reward"]
+                    bountyvalue      = int(j.get("Reward", 0) or 0)
                     ship             = "Bond"
                     state.reward_type = "bonds"
 

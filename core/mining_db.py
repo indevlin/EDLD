@@ -305,10 +305,11 @@ class MiningDB:
             conn.commit()
 
     def current_version(self) -> int:
-        conn = self._connect()
-        row = conn.execute(
-            "SELECT value FROM meta WHERE key='schema_version'").fetchone()
-        return int(row["value"]) if row else 0
+        with self._lock:
+            conn = self._connect()
+            row = conn.execute(
+                "SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            return int(row["value"]) if row else 0
 
     def close(self) -> None:
         with self._lock:
@@ -341,11 +342,12 @@ class MiningDB:
             conn.commit()
 
     def body(self, system_address: int, body_id: int) -> Optional[dict]:
-        conn = self._connect()
-        row = conn.execute(
-            "SELECT * FROM bodies WHERE system_address=? AND body_id=?",
-            (int(system_address), int(body_id))).fetchone()
-        return dict(row) if row else None
+        with self._lock:
+            conn = self._connect()
+            row = conn.execute(
+                "SELECT * FROM bodies WHERE system_address=? AND body_id=?",
+                (int(system_address), int(body_id))).fetchone()
+            return dict(row) if row else None
 
     def body_radius(self, system_address: int, body_id: int) -> float:
         b = self.body(system_address, body_id)
@@ -371,34 +373,36 @@ class MiningDB:
             conn.commit()
 
     def survey(self, system_address: int, body_id: int) -> Optional[dict]:
-        conn = self._connect()
-        row = conn.execute(
-            "SELECT * FROM body_survey WHERE system_address=? AND body_id=?",
-            (int(system_address), int(body_id))).fetchone()
-        return dict(row) if row else None
+        with self._lock:
+            conn = self._connect()
+            row = conn.execute(
+                "SELECT * FROM body_survey WHERE system_address=? AND body_id=?",
+                (int(system_address), int(body_id))).fetchone()
+            return dict(row) if row else None
 
-    # ── deposits ──────────────────────────────────────────────────────────────
+        # ── deposits ──────────────────────────────────────────────────────────────
 
     def find_deposit_near(self, system_address: int, body_id: int,
                           commodity: str, latitude: float, longitude: float,
                           radius_m: float | None = None) -> Optional[dict]:
         """Return the existing deposit this position belongs to, or None."""
-        conn = self._connect()
-        rows = conn.execute(
-            "SELECT * FROM deposits WHERE system_address=? AND body_id=? "
-            "AND commodity=?",
-            (int(system_address), int(body_id),
-             canonical_commodity(commodity))).fetchall()
-        if not rows:
-            return None
-        body_r = radius_m if radius_m else self.body_radius(system_address, body_id)
-        best, best_d = None, None
-        for r in rows:
-            d = surface_distance(latitude, longitude,
-                                 r["latitude"], r["longitude"], body_r)
-            if d <= DEDUPE_RADIUS_M and (best_d is None or d < best_d):
-                best, best_d = dict(r), d
-        return best
+        with self._lock:
+            conn = self._connect()
+            rows = conn.execute(
+                "SELECT * FROM deposits WHERE system_address=? AND body_id=? "
+                "AND commodity=?",
+                (int(system_address), int(body_id),
+                 canonical_commodity(commodity))).fetchall()
+            if not rows:
+                return None
+            body_r = radius_m if radius_m else self.body_radius(system_address, body_id)
+            best, best_d = None, None
+            for r in rows:
+                d = surface_distance(latitude, longitude,
+                                     r["latitude"], r["longitude"], body_r)
+                if d <= DEDUPE_RADIUS_M and (best_d is None or d < best_d):
+                    best, best_d = dict(r), d
+            return best
 
     def record_deposit(self, system_address: int, body_id: int, commodity: str,
                        latitude: float, longitude: float, *,
@@ -471,20 +475,21 @@ class MiningDB:
                         radius_m: float | None = None) -> Optional[dict]:
         """Closest deposit to a position on this body, whatever the commodity.
         """
-        conn = self._connect()
-        rows = conn.execute(
-            "SELECT * FROM deposits WHERE system_address=? AND body_id=?",
-            (int(system_address), int(body_id))).fetchall()
-        if not rows:
-            return None
-        body_r = radius_m if radius_m else self.body_radius(system_address, body_id)
-        best, best_d = None, None
-        for r in rows:
-            d = surface_distance(latitude, longitude,
-                                 r["latitude"], r["longitude"], body_r)
-            if d <= DEDUPE_RADIUS_M and (best_d is None or d < best_d):
-                best, best_d = dict(r), d
-        return best
+        with self._lock:
+            conn = self._connect()
+            rows = conn.execute(
+                "SELECT * FROM deposits WHERE system_address=? AND body_id=?",
+                (int(system_address), int(body_id))).fetchall()
+            if not rows:
+                return None
+            body_r = radius_m if radius_m else self.body_radius(system_address, body_id)
+            best, best_d = None, None
+            for r in rows:
+                d = surface_distance(latitude, longitude,
+                                     r["latitude"], r["longitude"], body_r)
+                if d <= DEDUPE_RADIUS_M and (best_d is None or d < best_d):
+                    best, best_d = dict(r), d
+            return best
 
     def annotate_deposit(self, dep_id: str, *, amount: str = "",
                          density_observed: str = "",
@@ -580,61 +585,66 @@ class MiningDB:
             return True
 
     def depletion_history(self, dep_id: str) -> list[dict]:
-        conn = self._connect()
-        return [dict(r) for r in conn.execute(
-            "SELECT noted_at, note FROM depletion_log WHERE deposit_id=? "
-            "ORDER BY noted_at", (dep_id,)).fetchall()]
+        with self._lock:
+            conn = self._connect()
+            return [dict(r) for r in conn.execute(
+                "SELECT noted_at, note FROM depletion_log WHERE deposit_id=? "
+                "ORDER BY noted_at", (dep_id,)).fetchall()]
 
     def deposits_on(self, system_address: int, body_id: int) -> list[dict]:
         """This body's deposits, each with ``depleted_on``: its latest date."""
-        conn = self._connect()
-        return [dict(r) for r in conn.execute(
-            "SELECT d.*, (SELECT MAX(noted_at) FROM depletion_log l "
-            " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
-            "FROM deposits d WHERE system_address=? AND body_id=? "
-            "ORDER BY commodity, first_seen",
-            (int(system_address), int(body_id))).fetchall()]
+        with self._lock:
+            conn = self._connect()
+            return [dict(r) for r in conn.execute(
+                "SELECT d.*, (SELECT MAX(noted_at) FROM depletion_log l "
+                " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
+                "FROM deposits d WHERE system_address=? AND body_id=? "
+                "ORDER BY commodity, first_seen",
+                (int(system_address), int(body_id))).fetchall()]
 
     def all_deposits(self) -> list[dict]:
         """Every deposit with its body's names and gravity, and ``depleted_on``
         (latest depletion date), ordered system, body, commodity."""
-        conn = self._connect()
-        return [dict(r) for r in conn.execute(
-            "SELECT d.*, b.system_name, b.body_name, b.gravity, b.planet_class, "
-            "b.volcanism, "
-            "(SELECT MAX(noted_at) FROM depletion_log l "
-            " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
-            "FROM deposits d LEFT JOIN bodies b "
-            "ON d.system_address=b.system_address AND d.body_id=b.body_id "
-            "ORDER BY b.system_name, b.body_name, d.commodity, d.first_seen").fetchall()]
+        with self._lock:
+            conn = self._connect()
+            return [dict(r) for r in conn.execute(
+                "SELECT d.*, b.system_name, b.body_name, b.gravity, b.planet_class, "
+                "b.volcanism, "
+                "(SELECT MAX(noted_at) FROM depletion_log l "
+                " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
+                "FROM deposits d LEFT JOIN bodies b "
+                "ON d.system_address=b.system_address AND d.body_id=b.body_id "
+                "ORDER BY b.system_name, b.body_name, d.commodity, d.first_seen").fetchall()]
 
     def deposit(self, dep_id: str) -> Optional[dict]:
         """One deposit as all_deposits() returns it; None if absent."""
-        conn = self._connect()
-        r = conn.execute(
-            "SELECT d.*, b.system_name, b.body_name, b.gravity, "
-            "(SELECT MAX(noted_at) FROM depletion_log l "
-            " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
-            "FROM deposits d LEFT JOIN bodies b "
-            "ON d.system_address=b.system_address AND d.body_id=b.body_id "
-            "WHERE d.deposit_id=?", (dep_id,)).fetchone()
-        return dict(r) if r else None
+        with self._lock:
+            conn = self._connect()
+            r = conn.execute(
+                "SELECT d.*, b.system_name, b.body_name, b.gravity, "
+                "(SELECT MAX(noted_at) FROM depletion_log l "
+                " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
+                "FROM deposits d LEFT JOIN bodies b "
+                "ON d.system_address=b.system_address AND d.body_id=b.body_id "
+                "WHERE d.deposit_id=?", (dep_id,)).fetchone()
+            return dict(r) if r else None
 
     def unpublished(self, limit: int = 500, include_test: bool = False) -> list[dict]:
         """Deposits changed since they were last published, oldest first."""
-        conn = self._connect()
-        sql = ("SELECT d.*, b.system_name, b.body_name, b.planet_class, "
-               "b.gravity, b.radius_m, b.atmosphere, b.volcanism, "
-               # The most recent depletion, from the log rather than the row.
-               "(SELECT MAX(noted_at) FROM depletion_log l "
-               " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
-               "FROM deposits d LEFT JOIN bodies b "
-               "ON d.system_address=b.system_address AND d.body_id=b.body_id "
-               "WHERE d.published_at=''")
-        if not include_test:
-            sql += " AND d.is_test=0"
-        sql += " ORDER BY d.last_confirmed LIMIT ?"
-        return [dict(r) for r in conn.execute(sql, (int(limit),)).fetchall()]
+        with self._lock:
+            conn = self._connect()
+            sql = ("SELECT d.*, b.system_name, b.body_name, b.planet_class, "
+                   "b.gravity, b.radius_m, b.atmosphere, b.volcanism, "
+                   # The most recent depletion, from the log rather than the row.
+                   "(SELECT MAX(noted_at) FROM depletion_log l "
+                   " WHERE l.deposit_id = d.deposit_id) AS depleted_on "
+                   "FROM deposits d LEFT JOIN bodies b "
+                   "ON d.system_address=b.system_address AND d.body_id=b.body_id "
+                   "WHERE d.published_at=''")
+            if not include_test:
+                sql += " AND d.is_test=0"
+            sql += " ORDER BY d.last_confirmed LIMIT ?"
+            return [dict(r) for r in conn.execute(sql, (int(limit),)).fetchall()]
 
     def import_deposits(self, rows: Iterable[dict],
                         log=None) -> tuple[int, int]:
@@ -795,16 +805,17 @@ class MiningDB:
 
     def learn_names(self) -> int:
         """Teach the commodity resolver every display name the store holds."""
-        conn = self._connect()
-        learned = 0
-        for r in conn.execute("SELECT DISTINCT commodity, commodity_display "
-                              "FROM deposits WHERE commodity_display != ''"):
-            # Only from rows whose key is already the game's symbol: a row
-            # keyed on a typed name would teach the name to itself.
-            if canonical_commodity(r["commodity"]) == r["commodity"]:
-                learned += learn_commodity_name(r["commodity"],
-                                                r["commodity_display"])
-        return learned
+        with self._lock:
+            conn = self._connect()
+            learned = 0
+            for r in conn.execute("SELECT DISTINCT commodity, commodity_display "
+                                  "FROM deposits WHERE commodity_display != ''"):
+                # Only from rows whose key is already the game's symbol: a row
+                # keyed on a typed name would teach the name to itself.
+                if canonical_commodity(r["commodity"]) == r["commodity"]:
+                    learned += learn_commodity_name(r["commodity"],
+                                                    r["commodity_display"])
+            return learned
 
     def repair(self) -> dict:
         """Put every deposit on the game's symbol and fold together duplicates.
@@ -898,48 +909,51 @@ class MiningDB:
             conn.commit()
 
     def tons_since(self, dep_id: str, since: str = "") -> int:
-        conn = self._connect()
-        r = conn.execute("SELECT COALESCE(SUM(tons), 0) AS t FROM refine_log "
-                         "WHERE deposit_id=? AND at > ?", (dep_id, since or "")).fetchone()
-        return int(r["t"])
+        with self._lock:
+            conn = self._connect()
+            r = conn.execute("SELECT COALESCE(SUM(tons), 0) AS t FROM refine_log "
+                             "WHERE deposit_id=? AND at > ?", (dep_id, since or "")).fetchone()
+            return int(r["t"])
 
     def cycles(self, dep_id: str | None = None) -> list[dict]:
         """Each deposit's cycles: the tons refined up to each depletion date,
         then those since. ``{"deposit_id", "start", "end", "tons", "complete",
         "rigs", "density", "amount"}``; complete when a depletion ended it and
         the site is recorded as High when full."""
-        conn = self._connect()
-        where = "WHERE d.deposit_id=?" if dep_id else ""
-        deps = conn.execute(
-            f"SELECT d.deposit_id, d.rigs, d.amount, d.density_observed, d.density_claimed "
-            f"FROM deposits d {where}", (dep_id,) if dep_id else ()).fetchall()
-        out = []
-        for d in deps:
-            refines = conn.execute("SELECT at, tons FROM refine_log WHERE deposit_id=? "
-                                   "ORDER BY at", (d["deposit_id"],)).fetchall()
-            ends = [r["noted_at"] for r in conn.execute(
-                "SELECT noted_at FROM depletion_log WHERE deposit_id=? ORDER BY noted_at",
-                (d["deposit_id"],))]
-            density = d["density_observed"] or d["density_claimed"] or ""
-            start = ""
-            for end in ends + [None]:
-                tons = sum(r["tons"] for r in refines
-                           if r["at"] > start and (end is None or r["at"] <= end))
-                if tons or end is not None:
-                    out.append({"deposit_id": d["deposit_id"], "start": start, "end": end,
-                                "tons": tons, "rigs": d["rigs"], "density": density,
-                                "amount": d["amount"],
-                                "complete": end is not None and tons > 0
-                                and d["amount"] == "High"})
-                start = end or start
-        return out
+        with self._lock:
+            conn = self._connect()
+            where = "WHERE d.deposit_id=?" if dep_id else ""
+            deps = conn.execute(
+                f"SELECT d.deposit_id, d.rigs, d.amount, d.density_observed, d.density_claimed "
+                f"FROM deposits d {where}", (dep_id,) if dep_id else ()).fetchall()
+            out = []
+            for d in deps:
+                refines = conn.execute("SELECT at, tons FROM refine_log WHERE deposit_id=? "
+                                       "ORDER BY at", (d["deposit_id"],)).fetchall()
+                ends = [r["noted_at"] for r in conn.execute(
+                    "SELECT noted_at FROM depletion_log WHERE deposit_id=? ORDER BY noted_at",
+                    (d["deposit_id"],))]
+                density = d["density_observed"] or d["density_claimed"] or ""
+                start = ""
+                for end in ends + [None]:
+                    tons = sum(r["tons"] for r in refines
+                               if r["at"] > start and (end is None or r["at"] <= end))
+                    if tons or end is not None:
+                        out.append({"deposit_id": d["deposit_id"], "start": start, "end": end,
+                                    "tons": tons, "rigs": d["rigs"], "density": density,
+                                    "amount": d["amount"],
+                                    "complete": end is not None and tons > 0
+                                    and d["amount"] == "High"})
+                    start = end or start
+            return out
 
     def pending_sheet_removals(self) -> list[str]:
         """Merged deposits the shared sheet still holds."""
-        conn = self._connect()
-        return [r["deposit_id"] for r in conn.execute(
-            "SELECT deposit_id FROM merged_deposits WHERE on_sheet=1 "
-            "ORDER BY merged_at")]
+        with self._lock:
+            conn = self._connect()
+            return [r["deposit_id"] for r in conn.execute(
+                "SELECT deposit_id FROM merged_deposits WHERE on_sheet=1 "
+                "ORDER BY merged_at")]
 
     def mark_removed_from_sheet(self, dep_id: str) -> None:
         conn = self._connect()
@@ -974,15 +988,16 @@ class MiningDB:
 
     def counts(self) -> dict:
         """Row counts, for the Options window and the startup log line."""
-        conn = self._connect()
-        def one(sql: str) -> int:
-            return int(conn.execute(sql).fetchone()[0])
-        return {
-            "bodies":   one("SELECT COUNT(*) FROM bodies"),
-            "surveyed": one("SELECT COUNT(*) FROM body_survey"),
-            "deposits": one("SELECT COUNT(*) FROM deposits"),
-            "pending":  one("SELECT COUNT(*) FROM deposits WHERE published_at=''"),
-        }
+        with self._lock:
+            conn = self._connect()
+            def one(sql: str) -> int:
+                return int(conn.execute(sql).fetchone()[0])
+            return {
+                "bodies":   one("SELECT COUNT(*) FROM bodies"),
+                "surveyed": one("SELECT COUNT(*) FROM body_survey"),
+                "deposits": one("SELECT COUNT(*) FROM deposits"),
+                "pending":  one("SELECT COUNT(*) FROM deposits WHERE published_at=''"),
+            }
 
 
 _instance: Optional[MiningDB] = None

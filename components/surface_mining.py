@@ -112,7 +112,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         "FSDJump",           # the system name, which Scan may never supply
         "ApproachBody",
         "LeaveBody",
-        "Touchdown",
+        "Touchdown",         # where the ship sat down: its pin
+        "Liftoff",
         "SupercruiseExit",
         "LaunchSRV",         # into an SRV: the Surface panel's situation
         "DockSRV",           # back aboard the ship
@@ -286,8 +287,12 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._on_refined(event, state)
         elif name == "Scan":
             self._on_scan(event)
+        elif name == "Liftoff":
+            self._on_liftoff(event)
         elif name in ("Location", "FSDJump", "ApproachBody", "Touchdown",
                       "SupercruiseExit"):
+            if name == "Touchdown":
+                self._on_touchdown(event, state)
             self._body_mismatch_warned = False
             was = (self._system_address, self._body_id)
             self._track_body(event)
@@ -303,6 +308,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._on_fight_event(name, event, state)
         elif name == "LeaveBody":
             self._clear_pin()
+            self._clear_ship_pin()
+            self._touch = None
             self._save_cover()
             self._flush_pending(force=True)
             self.publish_now()
@@ -541,10 +548,12 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._ship_map_off = True
         if name == "LaunchSRV":
             self._clear_pin()
+            self._set_ship_pin(state)
             self._srv_situation = modes.srv_situation(event.get("SRVType", ""))
             self._enter(self._srv_situation, state)
         elif name == "DockSRV":
             self._clear_pin()
+            self._clear_ship_pin()
             self._enter("ship", state)
         elif name == "Disembark":
             if not event.get("OnPlanet", True):
@@ -556,9 +565,13 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                 return
             if event.get("SRV"):
                 self._set_pin(state)
+            else:
+                self._set_ship_pin(state)
             self._enter("foot", state)
         elif name == "Embark":
             self._clear_pin()
+            if not event.get("SRV"):
+                self._clear_ship_pin()
             if event.get("SRV"):
                 self._enter(getattr(self, "_srv_situation", None) or "srv", state,
                             bring_up=False)
@@ -566,10 +579,13 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                 self._enter("ship", state)
         elif name in ("Died", "Resurrect"):
             self._clear_pin()
+            self._clear_ship_pin()
             self._fresh("ship")
             self._surfaced = False
         elif name == "LoadGame":
             self._clear_pin()
+            self._clear_ship_pin()
+            self._touch = None
             raw = str(event.get("Ship", "") or "").lower()
             from data.ships import SRV_TYPE_NAMES
             if raw in SRV_TYPE_NAMES:
@@ -645,6 +661,48 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
     def _clear_pin(self) -> None:
         if getattr(self, "_pin", None) is not None:
             self._pin = None
+            self._live_changed()
+
+    # ── the ship's pin: where it sat down ────────────────────────────────────
+
+    def ship_pin(self):
+        """Where the ship was left, as a nav.Target, or None."""
+        return getattr(self, "_ship_pin", None)
+
+    def pins(self) -> list:
+        """The SRV's and the ship's pins that are set."""
+        return [p for p in (self.pin(), self.ship_pin()) if p is not None]
+
+    def _on_touchdown(self, event: dict, state) -> None:
+        lat, lon = event.get("Latitude"), event.get("Longitude")
+        if lat is None or lon is None or not event.get("OnPlanet", True) or event.get("Taxi"):
+            self._touch = None
+            return
+        self._touch = (float(lat), float(lon), str(event.get("Body", "") or ""),
+                       event.get("BodyID"))
+        # Called back while the commander is out: it lands somewhere new.
+        if not event.get("PlayerControlled", True) and self.situation() != "ship":
+            self._set_ship_pin(state)
+
+    def _on_liftoff(self, event: dict) -> None:
+        self._touch = None
+        if not event.get("PlayerControlled", True):
+            self._clear_ship_pin()
+
+    def _set_ship_pin(self, state) -> None:
+        """Leaving the landed ship: it stays where it touched down."""
+        t = getattr(self, "_touch", None)
+        if t is None:
+            return
+        lat, lon, body, body_id = t
+        self._ship_pin = nav.Target("point", "ship", "Ship", lat, lon, body_name=body,
+                                    system_address=self._system_address,
+                                    body_id=body_id if body_id is not None else self._body_id)
+        self._live_changed()
+
+    def _clear_ship_pin(self) -> None:
+        if getattr(self, "_ship_pin", None) is not None:
+            self._ship_pin = None
             self._live_changed()
 
     # ── exobiology samples: where each was taken ─────────────────────────────
@@ -1351,9 +1409,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         rows: list[tuple[str, str]] = []
         live = (ctx.has_latlong and ctx.latitude is not None
                 and ctx.longitude is not None and bool(ctx.body_radius))
-        pin = self.pin()
-        if pin is not None and live:
-            rows.append(_target_row(nav.reading(_ctx_position(ctx), pin), pin))
+        if live:
+            for pin in self.pins():
+                rows.append(_target_row(nav.reading(_ctx_position(ctx), pin), pin))
         if target is not None:
             r = nav.reading(_ctx_position(ctx) if live else None, target)
             rows.append(_target_row(r, target))
@@ -1396,7 +1454,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         if pos is None:
             return None
         on_foot = self.situation() == "foot"
-        if on_foot and self.pin() is None:
+        if on_foot and not self.pins():
             return None
         if not pos.in_srv and not on_foot:
             if getattr(self, "_ship_map_off", False):
@@ -1554,6 +1612,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             acts.append({"id": "samples-clear", "label": "Clear samples"})
         if self.pin() is not None:
             acts.append({"id": "pin-clear", "label": "Clear SRV pin"})
+        if self.ship_pin() is not None:
+            acts.append({"id": "ship-pin-clear", "label": "Clear ship pin"})
         acts += [{"id": "map-zoom-in", "label": "Zoom in"},
                  {"id": "map-zoom-out", "label": "Zoom out"}]
         if mode in ("mining", "vehicle"):
@@ -1586,6 +1646,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         simple = {"mode-next": self.next_mode, "guide-nearest": self.guide_nearest,
                   "guide-next": self.next_target, "guide-clear": self.clear_target,
                   "samples-clear": self.clear_samples, "pin-clear": self.clear_pin,
+                  "ship-pin-clear": self.clear_ship_pin,
                   "map-zoom": self.map_zoom, "map-zoom-in": self.map_zoom_in,
                   "map-zoom-out": self.map_zoom_out, "map-centre": self.set_map_centre,
                   "map-border": self.set_map_border, "map-clear": self.clear_map_centre,
@@ -1602,14 +1663,21 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         self._clear_pin()
         return "SRV pin cleared"
 
+    def clear_ship_pin(self) -> str:
+        if self.ship_pin() is None:
+            return "no ship pin set"
+        self._clear_ship_pin()
+        return "ship pin cleared"
+
     def surface_footer(self) -> str:
         """The line beside the Surface panel's buttons."""
         mode = self.surface_mode()
         pos = self._live_position()
-        if mode == "foot" or (self.pin() is not None and mode != "mining"):
-            if self.pin() is None:
+        if mode == "foot" or (self.pins() and mode != "mining"):
+            if not self.pins():
                 return "No SRV parked"
-            return nav.describe(nav.reading(pos, self.pin()), self.pin())
+            pin = self.pins()[0]
+            return nav.describe(nav.reading(pos, pin), pin)
         if mode == "exobiology":
             sv = self.sample_view(pos)
             if sv is None:
@@ -1643,6 +1711,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             except Exception:
                 radius = None
         pin = self.pin()
+        ship = self.ship_pin()
         view = {"position": pos, "target": target,
                 "reading": nav.reading(pos, target, radius),
                 "body_name": self._body_name or (pos.body_name if pos else ""),
@@ -1651,6 +1720,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                 "mode": self.surface_mode(), "situation": self.situation(),
                 "chosen": self.mode_chosen(), "why": self.mode_why(), "pin": pin,
                 "pin_reading": nav.reading(pos, pin, radius) if pin is not None else None,
+                "ship_pin": ship,
+                "ship_reading": nav.reading(pos, ship, radius) if ship is not None else None,
                 "samples": self.sample_view(pos)}
         if self._system_address is None or self._body_id is None:
             return view
@@ -1749,7 +1820,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         rv = view["rigs"]
         rigs = (rv["state"], rv["placed"], rv["index"], rv["fixes"] // 5,
                 None if rv["nearest_m"] is None else int(rv["nearest_m"]), rv["message"])
-        pr = view["pin_reading"] or {}
+        pr = view["pin_reading"] or view.get("ship_reading") or {}
         sv = view["samples"] or {}
         rigs += (view["mode"], view["situation"], view["chosen"], pr.get("state"),
                  None if pr.get("distance_m") is None else int(pr["distance_m"] // 5),
@@ -1957,13 +2028,13 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         key = (getattr(self, "_cover_version", 0), id(cmap),
                cmap.centre if cmap else None, cmap.border_m if cmap else None,
                len(deps), self._live_signature_core(), self.surface_mode(),
-               self.pin(), len(sv["at"]) if sv else -1,
+               self.pin(), self.ship_pin(), len(sv["at"]) if sv else -1,
                round(pos.latitude, 3), round(pos.longitude, 3))
         cached = getattr(self, "_site_cache", None)
         if cached is not None and cached[0] == key:
             return cached[1]
         show = self.surface_mode()
-        pts = [(self.pin().latitude, self.pin().longitude)] if self.pin() is not None else []
+        pts = [(p.latitude, p.longitude) for p in self.pins()]
         sv = self.samples()
         if show == "exobiology" and sv is not None:
             pts += list(sv["at"])
@@ -2123,7 +2194,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                self._map_zoom(), getattr(self, "_cover_version", 0),
                id(cmap), cmap.centre if cmap else None, cmap.border_m if cmap else None,
                self._live_signature_core(), self.surface_mode(), self.pin(),
-               len((self.samples() or {}).get("at") or []))
+               self.ship_pin(), len((self.samples() or {}).get("at") or []))
         cached = getattr(self, "_scene_cache", None)
         if cached is not None and cached[0] == key:
             return cached[1]
@@ -2139,7 +2210,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                                target=self.guide_target(), run=run, trace=trace,
                                mode=mode, body_label=self._body_name or pos.body_name,
                                groups=gs, group_radius=self.group_radius(), site=site,
-                               show=self.surface_mode(), pin=self.pin(),
+                               show=self.surface_mode(), pin=self.pins(),
                                samples=self.samples())
         self._scene_cache = (key, sc)
         return sc
@@ -2568,7 +2639,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
 
     def tui_preferences_tab(self) -> tuple | None:
         def _compose():
-            from textual.widgets import Label, Select, Input
+            from textual.widgets import Label, Input
+            from tui.select import Select
             from textual.containers import Horizontal
 
             bools = [("Off", "false"), ("On", "true")]

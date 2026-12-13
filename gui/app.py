@@ -670,6 +670,10 @@ class EdldWindow(QMainWindow):
 def run_gui(core: "CoreAPI", program: str, version: str, author: str,
             github_repo: str, theme: str = "default") -> int:
     """Entry point: build and run the Qt application synchronously."""
+    if QApplication.instance() is None:
+        from core.state import EDLD_DATA_DIR
+        from gui.emoji_font import hide_svg_fonts
+        hide_svg_fonts(EDLD_DATA_DIR / "cache")
     QGuiApplication.setDesktopFileName("edld")
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(program)

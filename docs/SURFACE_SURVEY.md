@@ -210,15 +210,19 @@ The bearing is the game's own position, compared on a sphere of the body's
 radius. It does not know about terrain, so a ridge between you and the target
 is yours to drive round.
 
-### The way back to the SRV
+### The way back to the SRV and the ship
 
 Step out of an SRV and EDLD pins where you left it: the last position the game
-gave while you were still in it. On foot the panel gives its distance, bearing
-and which way to turn from where you face; the map draws it, with a line from
-you; and the overlay's `survey_compass` panel leads with it, while the
-`survey_map` panel shows on foot as long as there is a pin. The pin goes when
-you get back in the SRV, board a ship, die or leave the body, or with **Clear
-SRV pin**. Stepping out of the ship sets none: the ship comes when called.
+gave while you were still in it. Step out of the ship, or launch an SRV from
+it, and the ship is pinned where it touched down; dismissed, its pin goes, and
+called back it is pinned where it lands. On foot the panel gives each pin's
+distance, bearing and which way to turn from where you face; the map draws
+them, labelled SRV and Ship, with a line from you; and the overlay's
+`survey_compass` panel leads with them, while the `survey_map` panel shows on
+foot as long as there is a pin. The SRV's pin goes when you get back in it,
+board a ship, die or leave the body, or with **Clear SRV pin**; the ship's
+when you board it, dock the SRV, die or leave the body, or with **Clear ship
+pin**.
 
 What happens if the SRV is destroyed while you are away from it is not known
 yet; the pin may stay until one of those clears it.
@@ -265,8 +269,8 @@ count is an estimate: the ground is not flat and a lap is not the exact edge.
 The Surface panel's map stands to the right of the rest of the panel, as tall
 as the window allows, so the guide, rigs and deposits fit beside it without
 scrolling. What it draws follows the mode: rigs and one-stop groups in Mining,
-deposits in Mining and Vehicle, samples in Exobiology, the SRV pin in every
-mode. EDAM, on a phone's narrow screen, puts it in line instead. North is up.
+deposits in Mining and Vehicle, samples in Exobiology, the SRV's and the
+ship's pins in every mode. EDAM, on a phone's narrow screen, puts it in line instead. North is up.
 
 Zoomed all the way out, the map shows **the site** you are at, not the body:
 the ground driven on this map, the deposits within 10 km of you, the rigs, the

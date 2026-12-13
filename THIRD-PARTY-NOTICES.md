@@ -25,6 +25,9 @@ ships inside every release archive and every binary.
 | **Saira Condensed** (Bold) | **SIL OFL 1.1** | the REBEL console's chrome | yes — `fonts/` |
 | **VT323** | **SIL OFL 1.1** | the ROGUE console's chrome | yes — `fonts/` |
 | **Permanent Marker** | **Apache 2.0** | the ROGUE console's tape labels | yes — `fonts/` |
+| **Saira Stencil One** | **SIL OFL 1.1** | the DRIFTER console's chrome | yes — `fonts/` |
+| **Orbitron** (Bold) | **SIL OFL 1.1** | the VECTOR, CIRCUIT and PULSE consoles' chrome | yes — `fonts/` |
+| **Share Tech Mono** | **SIL OFL 1.1** | the HUNTER console's chrome | yes — `fonts/` |
 | **EliteDangerousRegionMap** (klightspeed) | MIT | which galactic region a system is in, for the codex | yes — `data/regions.py` |
 | **earcongen** callout sounds | MIT | callout chimes | yes — `sounds/` |
 
@@ -67,6 +70,19 @@ full text travels beside its font: `fonts/OFL-Rajdhani.txt`,
 `fonts/OFL-SairaCondensed.txt` and `fonts/OFL-VT323.txt`. EDLD ships the
 files unmodified, under their own names, and sells nothing. The faces come
 from the Google Fonts repository (github.com/google/fonts).
+
+
+## Saira Stencil One, Orbitron and Share Tech Mono
+
+Saira Stencil One: Copyright 2019 The Saira Stencil Project Authors.
+Orbitron: Copyright 2018 The Orbitron Project Authors.
+Share Tech Mono: Copyright (c) 2012, Carrois Type Design, Ralph du Carrois,
+with Reserved Font Name "Share".
+
+Each licensed under the SIL Open Font License, Version 1.1, and each license's
+full text travels beside its font: `fonts/OFL-SairaStencilOne.txt`,
+`fonts/OFL-Orbitron.txt` and `fonts/OFL-ShareTechMono.txt`. EDLD ships the
+Google Fonts files unmodified, under their own family names, and sells nothing.
 
 
 ## Permanent Marker

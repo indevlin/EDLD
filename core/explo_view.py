@@ -39,6 +39,9 @@ def _planet_values(p: dict) -> tuple[int, int]:
     return value_now, value_max
 
 
+from core.exobio_predict import first_footfall_potential
+
+
 def build_system_view(
     system_address: Optional[int],
     commander_id: Optional[int],
@@ -106,7 +109,9 @@ def build_system_view(
         first_disc = not was_d
         first_map  = not was_m
         was_f = p.get("was_footfalled")
-        first_ff   = landable and (not was_f if was_f is not None else not was_d)
+        first_ff   = landable and first_footfall_potential(
+            was_d, False, None if was_f is None else bool(was_f),
+            populated=bool(sysrow.get("population")), was_mapped=was_m)
         if first_disc:
             fd_count += 1
         if first_ff:

@@ -174,24 +174,26 @@ def _mode_rows(view: dict) -> list:
 
 
 def _pin_rows(view: dict) -> list:
-    """Where the SRV was left, from on foot."""
+    """Where the SRV and the ship were left."""
     from core import surface_nav as nav
-    pin, r = view.get("pin"), view.get("pin_reading") or {}
-    if pin is None:
-        if view["mode"] == "foot":
-            return [R.hdr("SRV"), R.text("No SRV parked", "dim")]
-        return []
-    rows = [R.hdr("SRV")]
-    state = r.get("state")
-    if state in ("guiding", "arrived"):
-        rows.append(R.kv("Distance", nav.fmt_distance(r["distance_m"]),
-                         "val health-good" if state == "arrived" else "val highlight"))
-        rows.append(R.kv("Bearing", f"{r['bearing']:.0f}°"))
-        if r.get("relative") is not None:
-            rows.append(R.kv("Turn", _turn(r["relative"]) if state != "arrived" else "here"))
-    else:
-        rows.append(R.kv("Parked", f"on {pin.body_name}" if pin.body_name else "on this body",
-                         "val dim"))
+    rows: list = []
+    for head, pin, r in (("SRV", view.get("pin"), view.get("pin_reading") or {}),
+                         ("SHIP", view.get("ship_pin"), view.get("ship_reading") or {})):
+        if pin is None:
+            continue
+        rows.append(R.hdr(head))
+        state = r.get("state")
+        if state in ("guiding", "arrived"):
+            rows.append(R.kv("Distance", nav.fmt_distance(r["distance_m"]),
+                             "val health-good" if state == "arrived" else "val highlight"))
+            rows.append(R.kv("Bearing", f"{r['bearing']:.0f}°"))
+            if r.get("relative") is not None:
+                rows.append(R.kv("Turn", _turn(r["relative"]) if state != "arrived" else "here"))
+        else:
+            rows.append(R.kv("Parked", f"on {pin.body_name}" if pin.body_name else "on this body",
+                             "val dim"))
+    if not rows and view["mode"] == "foot":
+        return [R.hdr("SRV"), R.text("No SRV parked", "dim")]
     return rows
 
 
@@ -281,15 +283,26 @@ def _combat_rows(core) -> list:
     if t is None:
         return [R.text("Conflict zones not loaded", "dim")]
     z = t.zone if t.zone is not None and t.zone.kind == "ground" else None
-    rows.append(R.hdr("CONFLICT ZONE"))
     if z is not None:
+        rows.append(R.hdr("CONFLICT ZONE"))
         rows.append(R.kv("Settlement", f"{z.place} · {z.system}"))
-    elif t.likely_ground_zone():
-        rows.append(R.kv("Settlement", t.settlement["name"]))
-        rows.append(R.text("Its faction is at war", "dim"))
     else:
-        rows.append(R.text("No ground conflict zone", "dim"))
-    war = t.war()
+        rows.append(R.hdr("COMBAT"))
+        if t.settlement and t.settlement.get("name"):
+            rows.append(R.kv("Settlement", t.settlement["name"]))
+        if t.likely_ground_zone():
+            rows.append(R.text("Its faction is at war", "dim"))
+        else:
+            rows.append(R.text("Not a conflict zone", "dim"))
+        out = getattr(t, "outing", None) or {}
+        if out.get("kills") or out.get("murders"):
+            rows.append(R.hdr("THIS OUTING"))
+            if out.get("kills"):
+                rows.append(R.kv("Kills", f"{out['kills']}   {out.get('bounty', 0):,} cr",
+                                 "val highlight"))
+            if out.get("murders"):
+                rows.append(R.kv("Murders", str(out["murders"]), "val health-warn"))
+    war = t.war() if z is not None or t.likely_ground_zone() else None
     if war is not None:
         a, b = war["sides"]
         side = z.side_name() if z is not None else ""

@@ -170,7 +170,9 @@ def build_exobio_view(
             _, vmax_possible  = value_range(p, bio, genera_filter=gf, include_gated=True)
         wf = p.get("was_footfalled")
         first_ff = first_footfall_potential(bool(p.get("was_discovered")), bool(p.get("footfall")),
-                                            None if wf is None else bool(wf))
+                                            None if wf is None else bool(wf),
+                                            populated=bool(sysrow.get("population")),
+                                            was_mapped=bool(p.get("was_mapped")))
         pot_min += vmin
         pot_max += max(vmax, vmax_possible)
 

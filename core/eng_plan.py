@@ -6,15 +6,17 @@ still to roll and the experimental effects still to apply. ``materials()``
 totals what that work costs, and ``shortfall()`` sets it against what the
 commander holds.
 
-A grade takes as many rolls as its number — G1 one, G5 five, fifteen from
-nothing to a full G5 — and a grade the target wants only part of takes that
-share of its rolls, rounded up.
+A roll moves a grade 1 / (grade + 5 − rank) of the way, the rank being the
+commander's with the engineer who would roll it: at rank 5 a grade takes as
+many rolls as its number — G1 one, G5 five, fifteen from nothing to a full G5
+— and each rank below adds one. A grade the target wants only part of takes
+that share of its rolls, rounded up.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 #: Kinds of material, in the order the windows list them.
 KINDS = (("raw", "Raw"), ("mfc", "Manufactured"), ("enc", "Encoded"))
@@ -23,11 +25,39 @@ KIND_LABEL = dict(KINDS)
 CAPS = {1: 300, 2: 250, 3: 200, 4: 150, 5: 100}
 
 
-def rolls_for(grade: int, fraction: float = 1.0) -> int:
+def roll_steps(grade: int, rank: int = 5) -> int:
+    """Rolls a whole grade takes with an engineer at ``rank`` (raised to the
+    grade, the least an engineer must be at to roll it)."""
+    rank = max(grade, min(5, int(rank or 0)))
+    return grade + 5 - rank
+
+
+def rolls_for(grade: int, fraction: float = 1.0, rank: int = 5) -> int:
     """Rolls to take ``grade`` from nothing to ``fraction`` complete."""
     if grade <= 0 or fraction <= 0:
         return 0
-    return max(1, math.ceil(grade * min(1.0, fraction) - 1e-9))
+    return max(1, math.ceil(roll_steps(grade, rank) * min(1.0, fraction) - 1e-9))
+
+
+def rank_lookup(state, db) -> Callable[[str, int], int]:
+    """``(item, grade) -> rank``: the highest rank among the unlocked
+    engineers who work that module type to the grade; the grade itself where
+    none is; 5 before the game has listed any engineer."""
+    from data.engineer_mtypes import ENGINEERS_BY_MTYPE
+    ranks = {str(e.get("name")): int(e["rank"])
+             for e in getattr(state, "pilot_engineer_ranks", None) or []
+             if e.get("name") and e.get("rank") is not None}
+    known = bool(getattr(state, "pilot_engineer_ranks", None))
+
+    def rank_of(item: str, grade: int) -> int:
+        if not known:
+            return 5
+        mod = db.module(item) if db is not None else None
+        able = ENGINEERS_BY_MTYPE.get(mod.mtype if mod else "", {})
+        best = max((ranks[n] for n, top in able.items() if top >= grade and n in ranks),
+                   default=grade)
+        return max(grade, min(5, best))
+    return rank_of
 
 
 def _eng(m: Optional[dict]) -> dict:
@@ -93,9 +123,12 @@ def _stored_match(item: str, want_bp: str, stored: list, used: set) -> Optional[
     return best[1]
 
 
-def delta(current: list, target: dict, stored: Optional[list] = None) -> list[Step]:
+def delta(current: list, target: dict, stored: Optional[list] = None,
+          rank_of: Optional[Callable[[str, int], int]] = None) -> list[Step]:
     """The work left, slot by slot, in the target's order; slots already as
-    planned are left out."""
+    planned are left out. ``rank_of(item, grade)`` is the rank of the
+    engineer who would roll it (rank_lookup); 5 when not given."""
+    rank_of = rank_of or (lambda _item, _grade: 5)
     cur = _index(current)
     used: set = set()
     steps: list[Step] = []
@@ -127,13 +160,14 @@ def delta(current: list, target: dict, stored: Optional[list] = None) -> list[St
             for g in range(1, lt + 1):
                 if g < lb:
                     continue
+                rank = rank_of(titem, g)
                 if g == lb:
                     goal = qt if g == lt else 1.0
                     if qb + 1e-6 < goal:
-                        r = max(1, math.ceil(g * (goal - qb) - 1e-9))
+                        r = max(1, math.ceil(roll_steps(g, rank) * (goal - qb) - 1e-9))
                         step.grades.append((g, r))
                     continue
-                step.grades.append((g, rolls_for(g, qt if g == lt else 1.0)))
+                step.grades.append((g, rolls_for(g, qt if g == lt else 1.0, rank)))
         if _fx(te) and _fx(te) != _fx(base):
             step.effect = str(te.get("ExperimentalEffect"))
         if not step.idle:

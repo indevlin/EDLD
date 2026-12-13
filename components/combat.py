@@ -101,15 +101,18 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
                     self._last_inactive_alert_mono = None
 
                 if ev == "Bounty":
-                    value  = event.get("TotalReward") or event["Rewards"][0]["Reward"]
+                    value  = int(event.get("TotalReward")
+                                 or sum(int(r.get("Reward", 0) or 0) for r in event.get("Rewards") or [])
+                                 or event.get("Reward") or 0)
                     ship   = target_display(event.get("Target", "Unknown"),
                                             event.get("Target_Localised"))
                     victim = event.get("VictimFaction_Localised") or event.get("VictimFaction", "")
                     self.bounty_total += value
                 else:
-                    value  = event["Reward"]
+                    value  = int(event.get("Reward", 0) or 0)
                     ship   = "Bond target"
-                    victim = event.get("Faction", "")
+                    victim = (event.get("VictimFaction_Localised") or event.get("VictimFaction")
+                              or event.get("Faction", ""))
                     self.bond_total += value
 
                 self.faction_tally[victim] = self.faction_tally.get(victim, 0) + 1

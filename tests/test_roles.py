@@ -275,3 +275,32 @@ def test_the_surface_panel_draws_the_ground_zone():
     assert kv["Kills"].startswith("1   65,000 cr") and kv["Health"] == "30%"
     assert kv["Mercenary rank"] == "Mostly Defenceless"
     assert next(r for r in rows if r[0] == "kv" and r[1] == "Health")[3] == "val health-crit"
+
+
+def test_a_fight_outside_a_conflict_zone_is_not_called_one():
+    from types import SimpleNamespace as NS
+    from components.combat_zones import CombatZonesPlugin
+    from core.windows.surface import _combat_rows
+    p = CombatZonesPlugin()
+    p.storage = _Store()
+    core = NS(_plugins={}, gui_queue=None, state=NS(journal_ranks={}, journal_rank_progress={}))
+    p.on_load(core)
+    core._plugins["combat_zones"] = p
+    for e in ({"event": "Location", "StarSystem": "Col 285", "OnFoot": False},
+              {"event": "ApproachSettlement", "Name": "Mia Khalifa's Twin Peaks",
+               "StationFaction": {"Name": "Broke Gear Gang", "FactionState": "Boom"}},
+              {"event": "Disembark", "SRV": False},
+              {"event": "Bounty", "Target": "closesuitai_class1", "TotalReward": 700,
+               "VictimFaction": "Broke Gear Gang", "Rewards": [{"Faction": "X", "Reward": 700}]},
+              {"event": "CommitCrime", "CrimeType": "onFoot_murder", "Victim": "Someone"}):
+        p.on_event(dict(e, timestamp="2026-12-01T02:30:00Z"), NS(in_preload=True))
+    rows = _combat_rows(core)
+    hdrs = [r[1] for r in rows if r[0] == "hdr"]
+    texts = [r[1] for r in rows if r[0] == "text"]
+    kv = {r[1]: r[2] for r in rows if r[0] == "kv"}
+    assert "CONFLICT ZONE" not in hdrs and "COMBAT" in hdrs
+    assert "Not a conflict zone" in texts
+    assert kv["Kills"].startswith("1   700 cr") and kv["Murders"] == "1"
+    p.on_event({"event": "Embark", "SRV": False, "timestamp": "2026-12-01T02:40:00Z"}, NS(in_preload=True))
+    p.on_event({"event": "Disembark", "SRV": False, "timestamp": "2026-12-01T02:50:00Z"}, NS(in_preload=True))
+    assert not any(r[0] == "kv" and r[1] == "Kills" for r in _combat_rows(core))

@@ -1,4 +1,4 @@
-"""tests/test_consoles.py — EDCARS drawn as each of its four consoles."""
+"""tests/test_consoles.py — EDCARS drawn as each of its consoles."""
 from __future__ import annotations
 
 import os
@@ -16,7 +16,10 @@ if str(ROOT) not in sys.path:
 from core import edcars as H  # noqa: E402
 
 NEW = [(H.ORDER_ID, H.ORDER_NAME), (H.REBEL_ID, H.REBEL_NAME),
-       (H.ROGUE_ID, H.ROGUE_NAME)]
+       (H.ROGUE_ID, H.ROGUE_NAME), (H.DRIFTER_ID, H.DRIFTER_NAME),
+       (H.VECTOR_ID, H.VECTOR_NAME), (H.CIRCUIT_ID, H.CIRCUIT_NAME),
+       (H.PULSE_ID, H.PULSE_NAME), (H.HUNTER_ID, H.HUNTER_NAME),
+       (H.VISOR_ID, H.VISOR_NAME)]
 
 
 # ── Core ──────────────────────────────────────────────────────────────────────
@@ -35,7 +38,7 @@ def test_each_console_name_is_written_once(cid, name):
 
 
 def test_the_consoles_in_order_and_the_fallback():
-    assert H.CONSOLE_IDS == (H.EDCARS_ID, H.ORDER_ID, H.REBEL_ID, H.ROGUE_ID)
+    assert H.CONSOLE_IDS == (H.EDCARS_ID,) + tuple(cid for cid, _n in NEW)
     assert H.console_of({}) == H.EDCARS_ID
     assert H.console_of({"Console": " ORDER "}) == H.ORDER_ID
     assert H.console_of({"Console": "lcars"}) == H.EDCARS_ID
@@ -91,10 +94,14 @@ def test_the_faces_ship_with_their_licences():
     for face, licence in (("Rajdhani-Bold.ttf", "OFL-Rajdhani.txt"),
                           ("SairaCondensed-Bold.ttf", "OFL-SairaCondensed.txt"),
                           ("VT323-Regular.ttf", "OFL-VT323.txt"),
-                          ("PermanentMarker-Regular.ttf", "LICENSE-PermanentMarker.txt")):
+                          ("PermanentMarker-Regular.ttf", "LICENSE-PermanentMarker.txt"),
+                          ("Orbitron-Bold.ttf", "OFL-Orbitron.txt"),
+                          ("ShareTechMono-Regular.ttf", "OFL-ShareTechMono.txt"),
+                          ("SairaStencilOne-Regular.ttf", "OFL-SairaStencilOne.txt")):
         assert (fonts / face).is_file() and (fonts / licence).is_file()
     notices = (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
-    for name in ("Rajdhani", "Saira", "VT323", "Permanent Marker"):
+    for name in ("Rajdhani", "Saira", "VT323", "Permanent Marker", "Orbitron",
+                 "Share Tech Mono", "Saira Stencil One"):
         assert name in notices
 
 

@@ -147,9 +147,12 @@ def value_range(body: dict, signal_count: int,
 
 
 def first_footfall_potential(was_discovered: bool, footfall_done: bool,
-                             was_footfalled: bool | None = None) -> bool:
-    """Whether the first-footfall bonus is still there to take."""
-    if footfall_done:
+                             was_footfalled: bool | None = None, populated: bool = False,
+                             was_mapped: bool = False) -> bool:
+    """Whether the first-footfall bonus is still there to take. The game pays
+    none in a populated system, nor on a body mapped before it was ever
+    discovered (one placed by hand), whatever WasFootfalled says."""
+    if footfall_done or populated or (was_mapped and not was_discovered):
         return False
     if was_footfalled is not None:
         return not was_footfalled

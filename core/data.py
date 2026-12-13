@@ -831,6 +831,9 @@ class CAPISource:
         if not data:
             return
 
+        if endpoint == EP_PROFILE:
+            from core.capi_shape import normalise_profile
+            data = normalise_profile(data)
         s = self._dp._state
         if not hasattr(s, "capi_raw"):
             s.capi_raw       = {}
@@ -923,8 +926,9 @@ class CAPISource:
 
         cmdr    = data.get("commander") or {}
         ship    = data.get("ship")      or {}
-        ships   = data.get("ships")     or {}
-        modules = data.get("modules")   or {}
+        from core.capi_shape import as_map
+        ships   = as_map(data.get("ships"))
+        modules = as_map(data.get("modules"))
 
         bal = cmdr.get("credits")
         if bal is not None:
