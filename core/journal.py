@@ -274,7 +274,8 @@ def _poll_status_json(
                     balance = data.get("Balance")
                     if balance is not None and balance != last_balance:
                         last_balance = balance
-                        state.assets_balance = float(balance)
+                        from core import balance as _bal
+                        _bal.note(state, balance, _status_epoch(data))
                         # With the moment the game wrote it, for reconciling
                         # against the journal (core/credit_flows.py).
                         state.status_balance = int(balance)

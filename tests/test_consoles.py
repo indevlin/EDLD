@@ -201,3 +201,28 @@ def _ink_fields():
     from gui.edcars import Ink
     ink = Ink("default")
     return dict(vars(ink))
+
+
+@pytest.mark.parametrize("cid", list(H.CONSOLE_IDS))
+def test_interface_notes_one_line_each_at_the_opening_size(qt, tmp_path, cid):
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QApplication, QLabel
+    from core import modes as M
+    from gui import consoles as C
+    from gui import theme as T
+    from test_options_pages import _dialog
+    T.configure({})
+    T.apply_app_font()
+    C.set_active(cid)
+    dlg = _dialog(tmp_path, edcars=True)
+    dlg.show()
+    dlg.show_page(dlg.page_labels().index("Interface"))
+    QApplication.processEvents()
+    notes = [lb for lb in dlg.findChildren(QLabel)
+             if lb.text() in (H.console_note(), M.OPTIONS_NOTE)]
+    assert len(notes) == 2
+    for lb in notes:
+        fm = QFontMetrics(lb.font())
+        for line in lb.text().split("\n"):
+            assert fm.horizontalAdvance(line) <= lb.contentsRect().width(), line
+    dlg.close()

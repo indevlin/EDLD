@@ -235,9 +235,6 @@ class PreferencesScreen(ModalScreen):
                     # ── Appearance ────────────────────────────────────────────
                     with VerticalScroll(id="pref-tab-appearance", classes="pref-page"):
                         yield Label("THEME", classes="pref-section")
-                        yield Label("Restyles as soon as a theme is chosen. Apply "
-                                    "keeps it; Cancel puts the last one back.",
-                                    classes="pref-note")
                         from tui.theme import list_custom_themes
                         # The shared list, not one of this file's own: a copy
                         # here had fallen behind and left out Elite Dangerous,
@@ -420,14 +417,7 @@ class PreferencesScreen(ModalScreen):
                         from core import edcars as _edcars
                         from core import modes as _modes
                         yield Label("INTERFACE", classes="pref-section")
-                        yield Label(f"What EDLD opens when it is started without an "
-                                    f"interface flag: the one chosen here, or the "
-                                    f"last one started by its shortcut or flag "
-                                    f"(--dasht and the rest), whichever was more "
-                                    f"recent. Both windows are {_edcars.EDCARS_NAME}: "
-                                    "the windows in sections on a rail. Used from "
-                                    "the next start; nothing restarts now.",
-                                    classes="pref-note")
+                        yield Label(_modes.OPTIONS_NOTE, classes="pref-note")
                         with Horizontal(classes="pref-row"):
                             yield Label("Interface", classes="key")
                             yield Select(

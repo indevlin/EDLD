@@ -76,6 +76,10 @@ def needs_terminal(mode_id: str) -> bool:
     return bool(m and m.in_terminal)
 
 
+#: Options' line under Interface, in both front ends.
+OPTIONS_NOTE = "Opened by a start without a flag, unless a flagged start is newer."
+
+
 def options_choices() -> list[tuple[str, str]]:
     """(id, label) pairs Options offers for the interface a bare launch opens.
     Headless is left out: picking it from a window would leave the next launch

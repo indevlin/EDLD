@@ -61,6 +61,9 @@ Not EDLD's to fix; noted so they are not chased again.
   bodies.
 - [x] Engineering rolls counted at engineer rank 5 (from ED Engineering Live's
   check of the same journals).
+- [x] Credits behind the game's (109.3M shown, 112.7M in game): an older
+  LoadGame replayed over Status.json's balance.
+- [x] Options › Interface notes cut to one line each.
 - [x] EDAM paired to one commander profile refused by another's server
   (`SSLV3_ALERT_CERTIFICATE_UNKNOWN` in `error_EDP2_20261213.log`): EDAM
   keeps a pairing per profile; EDLD unchanged.

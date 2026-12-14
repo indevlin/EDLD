@@ -30,7 +30,7 @@ def test_theme_needs_no_restart():
     from tui import preferences as T
     assert "Theme" not in G._RESTART_KEYS.get("UI", set())
     assert "Theme" not in T._RESTART_KEYS.get("UI", set())
-    assert "next start" not in H.console_note()
+    assert all(c.name in H.console_note() for c in H.CONSOLES)
 
 
 @pytest.mark.parametrize("cid", [H.ROGUE_ID, H.VECTOR_ID, H.VISOR_ID])

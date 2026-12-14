@@ -35,6 +35,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
+from core import balance as _bal
 from core import debug as _dbg
 from core.plugin_loader import BasePlugin
 from core.state import normalise_ship_name
@@ -335,9 +336,7 @@ class AssetsPlugin(BasePlugin):
 
                 # Commander balance + squadron from CAPI profile
                 cmdr = profile_data.get("commander") or {}
-                bal = cmdr.get("credits")
-                if bal is not None:
-                    state.assets_balance = float(bal)
+                _bal.note(state, cmdr.get("credits"), _bal.UNDATED)
                 _cmdr_sq = (profile_data.get("commander") or {}).get("squadron") or {}
                 sq = profile_data.get("squadron") or _cmdr_sq
                 if sq:
@@ -1353,9 +1352,8 @@ class AssetsPlugin(BasePlugin):
             path = Path(self.core.journal_dir) / "Status.json"
             if path.exists():
                 data = json.loads(path.read_text(encoding="utf-8"))
-                bal = data.get("Balance")
-                if bal is not None:
-                    self.core.state.assets_balance = float(bal)
+                _bal.note(self.core.state, data.get("Balance"),
+                          _bal.epoch(data.get("timestamp")))
         except Exception:
             pass
 
@@ -1405,18 +1403,8 @@ class AssetsPlugin(BasePlugin):
 
         match ev:
 
-            case "LoadGame":
-                # LoadGame contains Balance
-                bal = event.get("Credits")
-                if bal is not None:
-                    state.assets_balance = float(bal)
-                if gq: gq.put(("plugin_refresh", "assets"))
-
-            case "Commander":
-                # Some versions carry balance here too
-                bal = event.get("Credits")
-                if bal is not None:
-                    state.assets_balance = float(bal)
+            case "LoadGame" | "Commander":
+                _bal.note(state, event.get("Credits"), _bal.epoch(event.get("timestamp")))
                 if gq: gq.put(("plugin_refresh", "assets"))
 
             case "Statistics":

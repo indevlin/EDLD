@@ -6,6 +6,13 @@ Last updated: 20261210
 
 ## Unreleased
 
+### Fixed: credits showed an older balance than the game's
+- At start the balance came from Status.json, and replaying the journal then set it back to its last LoadGame's figure; Status.json's next change would have corrected it, but a balance that does not change wrote nothing. Wallet and the overlay showed 109,297,244 cr against the game's 112,656,883 (14 Dec: 14.8M earned, 10M donated and 1.5M in crew wages since the 21:59 load).
+- Every report of the balance now carries the time it was true, and an older one is ignored: Status.json and the journal by their timestamps, Frontier's profile only when nothing else has reported (`core/balance.py`).
+
+### Changed: Options › Interface, shorter
+- The Interface note is one line, and the console note one line per console, each fitting the window at its opening size. The Theme page's note is gone.
+
 ### Changed: theme and console change without a restart
 - Choosing a console in Options › Interface redresses the window at once, in place: the band, rail and frames, their margins and faces, the Helm's buttons, the dialogs it opens and Options itself. Nothing is rebuilt, so every window keeps its page, tab and scroll.
 - Choosing a theme redraws every window's rows in it too, not only the chrome, and no longer restarts EDLD on Apply. The terminal's theme does the same.

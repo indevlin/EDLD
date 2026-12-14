@@ -308,7 +308,6 @@ class _CommanderView:
         }
 
     def credits(self) -> float | None:
-        # CAPI balance is authoritative
         bal = getattr(self._dp._state, "assets_balance", None)
         return bal
 
@@ -930,9 +929,8 @@ class CAPISource:
         ships   = as_map(data.get("ships"))
         modules = as_map(data.get("modules"))
 
-        bal = cmdr.get("credits")
-        if bal is not None:
-            state.assets_balance = float(bal)
+        from core import balance as _bal
+        _bal.note(state, cmdr.get("credits"), _bal.UNDATED)
         debt = cmdr.get("debt")
         if debt is not None:
             state.capi_debt = float(debt)

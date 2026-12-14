@@ -594,9 +594,6 @@ class PreferencesDialog(QDialog):
         ui = self._cfg.ui_cfg
         page, lay = _scroll_page()
         lay.addWidget(_section("THEME"))
-        lay.addWidget(_note(
-            "The window restyles as soon as a theme is chosen. Apply keeps "
-            "it; Cancel puts the last one back."))
 
         box = QComboBox()
         options = list(THEME_CHOICES)
@@ -749,13 +746,7 @@ class PreferencesDialog(QDialog):
         ui = self._cfg.ui_cfg
         page, lay = _scroll_page()
         lay.addWidget(_section("INTERFACE"))
-        lay.addWidget(_note(
-            f"What EDLD opens when it is started without an interface flag: the "
-            f"one chosen here, or the last one started by its shortcut or flag "
-            f"(--dasht and the rest), whichever was more recent. Both windows "
-            f"are {_edcars.EDCARS_NAME}: the windows in sections on a rail, with "
-            "the essentials always in its header. Used from the next start; "
-            "nothing restarts now."))
+        lay.addWidget(_note(_modes.OPTIONS_NOTE))
         form = QFormLayout()
         lay.addLayout(form)
         form.addRow("Interface", self._choice_pairs(

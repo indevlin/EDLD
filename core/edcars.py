@@ -90,34 +90,16 @@ class Console:
 
 
 CONSOLES: tuple[Console, ...] = (
-    Console(EDCARS_ID, EDCARS_NAME, "",
-            "the band and the elbow, pills down the rail"),
-    Console(ORDER_ID, ORDER_NAME, ORDER_ID,
-            "an Imperial fleet console: gray steel, indicator lights, "
-            "readouts behind chamfered black glass"),
-    Console(REBEL_ID, REBEL_NAME, REBEL_ID,
-            "a Rebel ops board: cream consoles, orange and yellow lamps, "
-            "screens in their bezels"),
-    Console(ROGUE_ID, ROGUE_NAME, ROGUE_ID,
-            "an independent freighter's cockpit: worn plate, tape labels, "
-            "toggle switches, amber CRTs"),
-    Console(DRIFTER_ID, DRIFTER_NAME, DRIFTER_ID,
-            "a mid-bulk transport's bridge: olive plate, brass trim, "
-            "hazard stripes, stencilled labels"),
-    Console(VECTOR_ID, VECTOR_NAME, VECTOR_ID,
-            "a vector terminal: black field, thin blue lines, square corners, "
-            "a grid underfoot"),
-    Console(CIRCUIT_ID, CIRCUIT_NAME, CIRCUIT_ID,
-            "edge-lit glass: white light lines with a halo, rounded corners, "
-            "traces down the rail"),
-    Console(PULSE_ID, PULSE_NAME, PULSE_ID,
-            "red light lines on black, corners cut, chevrons down the rail"),
-    Console(HUNTER_ID, HUNTER_NAME, HUNTER_ID,
-            "machine vision: a red field, scan lines, target brackets, "
-            "columns of figures"),
-    Console(VISOR_ID, VISOR_NAME, VISOR_ID,
-            "inside a sealed helmet: red lenses, a heading tape, "
-            "segmented gauges"),
+    Console(EDCARS_ID, EDCARS_NAME, "", "the band, the elbow, pills down the rail"),
+    Console(ORDER_ID, ORDER_NAME, ORDER_ID, "gray steel, indicator lights, black glass"),
+    Console(REBEL_ID, REBEL_NAME, REBEL_ID, "cream panels, orange and yellow lamps"),
+    Console(ROGUE_ID, ROGUE_NAME, ROGUE_ID, "worn plate, tape labels, amber CRTs"),
+    Console(DRIFTER_ID, DRIFTER_NAME, DRIFTER_ID, "olive plate, brass trim, hazard stripes"),
+    Console(VECTOR_ID, VECTOR_NAME, VECTOR_ID, "black field, thin blue lines, a grid"),
+    Console(CIRCUIT_ID, CIRCUIT_NAME, CIRCUIT_ID, "white light lines, rounded corners, a halo"),
+    Console(PULSE_ID, PULSE_NAME, PULSE_ID, "red light lines, cut corners, chevrons"),
+    Console(HUNTER_ID, HUNTER_NAME, HUNTER_ID, "red field, scan lines, target brackets"),
+    Console(VISOR_ID, VISOR_NAME, VISOR_ID, "red lenses, a heading tape, gauges"),
 )
 CONSOLE_IDS: tuple[str, ...] = tuple(c.id for c in CONSOLES)
 CONSOLE_BY_ID: dict[str, Console] = {c.id: c for c in CONSOLES}
@@ -138,12 +120,10 @@ def console_choices() -> list[tuple[str, str]]:
 
 
 def console_note() -> str:
-    """What the choice offers, worded once for both front ends' Options."""
-    kinds = "; ".join(f"{c.name}, {c.blurb}" for c in CONSOLES)
-    return (f"The console is how {EDCARS_NAME}'s band, rail and frames are drawn: "
-            f"{kinds}. Each but {EDCARS_NAME} has a theme of its own name under "
-            "Theme, though any theme will do. The desktop window changes as "
-            "soon as one is chosen, and EDAM follows on Apply.")
+    """One line per console, then its themes; for both front ends' Options."""
+    lines = [f"{c.name} — {c.blurb}" for c in CONSOLES]
+    lines.append(f"Each but {EDCARS_NAME} has a theme of the same name.")
+    return "\n".join(lines)
 
 
 def style_for_mode(mode_id: str) -> str:
