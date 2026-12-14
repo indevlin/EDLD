@@ -61,6 +61,9 @@ Not EDLD's to fix; noted so they are not chased again.
   bodies.
 - [x] Engineering rolls counted at engineer rank 5 (from ED Engineering Live's
   check of the same journals).
+- [x] Window resizing itself every couple of seconds: section minimums
+  larger than the tile, rows squeezed on each refresh, header figures
+  changing width.
 - [x] Credits behind the game's (109.3M shown, 112.7M in game): an older
   LoadGame replayed over Status.json's balance.
 - [x] Options › Interface: console, theme and alerts as heading rows,

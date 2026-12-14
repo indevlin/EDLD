@@ -6,6 +6,11 @@ Last updated: 20261210
 
 ## Unreleased
 
+### Fixed: the window kept trying to resize itself
+- Two sections asked for more room than a tiled window has: Helm at least 850 px tall, Engineering 1218 px wide, so the window's minimum was 1422×1032. In a smaller tile (1288×725) Qt asked to grow again on every layout pass, which in flight is every second or two. Each section now scrolls when it does not fit, and none sets the window's minimum; the radio bar's status text gives way too. The minimum is now 736×650, set by the header and the rail.
+- Lists taller than their frame (MODULES, at that size) were redrawn on every status update at full height and then squeezed to 10–11 px rows, instead of scrolling. A list's rows now keep their height and the list scrolls.
+- The header's figures (FUEL 100%, HULL, cargo) and the clock changed width with their digits and moved every field after them. Each now keeps the width of its widest digits.
+
 ### Fixed: credits showed an older balance than the game's
 - At start the balance came from Status.json, and replaying the journal then set it back to its last LoadGame's figure; Status.json's next change would have corrected it, but a balance that does not change wrote nothing. Wallet and the overlay showed 109,297,244 cr against the game's 112,656,883 (14 Dec: 14.8M earned, 10M donated and 1.5M in crew wages since the 21:59 load).
 - Every report of the balance now carries the time it was true, and an older one is ignored: Status.json and the journal by their timestamps, Frontier's profile only when nothing else has reported (`core/balance.py`).

@@ -719,16 +719,49 @@ class RowScroll(QScrollArea):
             if w is not None:
                 w.setParent(None)
                 w.deleteLater()
+        self._hold()
 
     def set_rows(self, rows: list[QWidget]) -> None:
-        self.clear_rows()
-        for i, w in enumerate(rows):
-            self._lay.insertWidget(i, w)
-        self._arrange_now()
+        """Swap in ``rows``: the new go in before the old come out, so the
+        list never runs short and the scroll bar never drops out and back,
+        which moved every row's values sideways on each refresh."""
+        self.setUpdatesEnabled(False)
+        try:
+            old = [self._lay.itemAt(i).widget() for i in range(self._lay.count() - 1)]
+            for i, w in enumerate(rows):
+                self._lay.insertWidget(i, w)
+            for w in old:
+                if w is not None:
+                    self._lay.removeWidget(w)
+                    w.setParent(None)
+                    w.deleteLater()
+            self._arrange_now()
+        finally:
+            self.setUpdatesEnabled(True)
+        self._hold()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._hold()
+
+    def _hold(self) -> None:
+        """The host is never shorter than its rows, so they scroll rather than
+        squeeze. Counted from the rows themselves: rows just added are not
+        shown until the next pass, and a layout leaves them out until then."""
+        width = max(self.viewport().width(), 1)
+        m = self._lay.contentsMargins()
+        total = m.top() + m.bottom()
+        for i in range(self._lay.count()):
+            w = self._lay.itemAt(i).widget()
+            if w is None or (w.isHidden() and w.testAttribute(Qt.WA_WState_ExplicitShowHide)):
+                continue
+            total += w.heightForWidth(width) if w.hasHeightForWidth() else w.sizeHint().height()
+        self._body.setMinimumHeight(total)
 
     def add_row(self, w: QWidget) -> None:
         self._lay.insertWidget(self._lay.count() - 1, w)
         self._arrange_now()
+        self._hold()
 
     def _arrange_now(self) -> None:
         """Place the new rows before they are first drawn: arranged only on

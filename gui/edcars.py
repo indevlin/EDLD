@@ -10,11 +10,11 @@ from __future__ import annotations
 import time
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStackedWidget,
-    QVBoxLayout, QWidget,
+    QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
+    QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from core import edcars as H
@@ -83,6 +83,8 @@ def _qss(ink: Ink) -> str:
     return f"""
 #edcars {{ background-color: {ink.bg}; }}
 #edcars QWidget#edcarsBand, #edcars QWidget#edcarsStrip {{ background: transparent; }}
+#edcars QScrollArea#edcarsPage, #edcars QScrollArea#edcarsPage > QWidget,
+#edcars QWidget#edcarsPageBody {{ background: transparent; border: none; }}
 #edcars QLabel#edcarsVal {{ color: {ink.fg}; background: transparent; }}
 #edcars QLabel#edcarsVal[tone="good"] {{ color: {ink.tone['good']}; }}
 #edcars QLabel#edcarsVal[tone="warn"] {{ color: {ink.tone['warn']}; }}
@@ -161,6 +163,34 @@ class _ElidedLabel(QLabel):
         text = self.shown_text()
         self.style().drawItemText(p, r, int(self.alignment()), self.palette(), self.isEnabled(),
                                   text, self.foregroundRole())
+
+
+def _steady(label: QLabel) -> None:
+    """Width for the label's text with every digit at the face's widest, so a
+    changing figure does not move what follows it."""
+    fm = label.fontMetrics()
+    wide = max("0123456789", key=fm.horizontalAdvance)
+    text = "".join(wide if ch.isdigit() else ch for ch in label.text())
+    m = label.contentsMargins()
+    label.setMinimumWidth(fm.horizontalAdvance(text) + m.left() + m.right() + 1)
+
+
+class _PageStack(QStackedWidget):
+    """The section pages; each scrolls, so none sets the window's minimum."""
+
+    def minimumSizeHint(self):
+        return QSize(0, 0)
+
+
+def _page_scroll(page: QWidget) -> QScrollArea:
+    """A section page that scrolls when the window is smaller than it."""
+    area = QScrollArea()
+    area.setObjectName("edcarsPage")
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.NoFrame)
+    page.setObjectName("edcarsPageBody")
+    area.setWidget(page)
+    return area
 
 
 class EdcarsHeader(QWidget):
@@ -259,6 +289,8 @@ class EdcarsHeader(QWidget):
             k, v = self._pair(f.key, f.label)
             if v.text() != f.value:
                 v.setText(f.value)
+                if not isinstance(v, _ElidedLabel):
+                    _steady(v)
             if (v.property("tone") or "") != f.tone:
                 v.setProperty("tone", f.tone)
                 v.style().unpolish(v)
@@ -276,6 +308,7 @@ class EdcarsHeader(QWidget):
     def set_clock(self, text: str) -> None:
         if self.clock.text() != text:
             self.clock.setText(text)
+            _steady(self.clock)
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
@@ -635,6 +668,7 @@ class EdcarsRadio(RadioPanel):
             row.addWidget(b, 0)
         self._state = QLabel("")
         self._state.setObjectName("edcarsRadioState")
+        self._state.setMinimumWidth(1)          # gives way before the window does
         row.addWidget(self._state, 0)
         self._now = QLabel("")
         self._now.setObjectName("edcarsRadioNow")
@@ -714,7 +748,7 @@ class EdcarsShell(QWidget):
         body.setSpacing(0)
         self.rail = EdcarsRail(self.ink, self.show_section, on_settings=on_options)
         body.addWidget(self.rail, 0)
-        self.stack = QStackedWidget()
+        self.stack = _PageStack()
         content = QWidget()
         cl = QVBoxLayout(content)
         cl.setContentsMargins(16, 10, 12, 8)
@@ -848,7 +882,7 @@ class EdcarsShell(QWidget):
                         w.frame = frame
                     col.addWidget(frame, part.weight * 100)
                 row.addLayout(col, widths[c] * 100)
-            self._pages[sec.id] = self.stack.addWidget(page)
+            self._pages[sec.id] = self.stack.addWidget(_page_scroll(page))
 
     # ── Sections ──────────────────────────────────────────────────────────────
 
