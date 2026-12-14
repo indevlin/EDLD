@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261210
+Last updated: 20261213
 
 ---
 
-## Unreleased
+## Released in 20261213
 
 ### Fixed: the window kept trying to resize itself
 - Two sections asked for more room than a tiled window has: Helm at least 850 px tall, Engineering 1218 px wide, so the window's minimum was 1422×1032. In a smaller tile (1288×725) Qt asked to grow again on every layout pass, which in flight is every second or two. Each section now scrolls when it does not fit, and none sets the window's minimum; the radio bar's status text gives way too. The minimum is now 736×650, set by the header and the rail.

@@ -40,7 +40,7 @@ Not EDLD's to fix; noted so they are not chased again.
 
 ## Fixed
 
-### Unreleased
+### Released in 20261213
 
 - [x] Additional console themes, inspired by Firefly / Serenity, Tron (1982),
   Tron: Legacy, Tron: Ares, Terminator and a sealed helmet's view: DRIFTER,
