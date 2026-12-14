@@ -11,7 +11,6 @@ from __future__ import annotations
 CORE = (
     ("pref-tab-general",    "General"),
     ("pref-tab-interface",  "Interface"),
-    ("pref-tab-appearance", "Appearance"),
     ("pref-tab-notif",      "Notifications"),
     ("pref-tab-discord",    "Discord"),
     ("pref-tab-combat",     "Combat"),
@@ -22,7 +21,6 @@ CORE = (
 ORDER = (
     "pref-tab-general",
     "pref-tab-interface",
-    "pref-tab-appearance",
     "pref-tab-notif",
     "pref-tab-callouts",
     "pref-tab-discord",

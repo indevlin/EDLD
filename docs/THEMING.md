@@ -30,11 +30,11 @@ Either set it in your config:
 Theme = "default-blue"
 ```
 
-…or pick it from **Options → Appearance** (Ctrl+O). The window, or the
+…or pick it from **Options → Interface** (Ctrl+O). The window, or the
 terminal, redraws in it as soon as it is chosen; Apply keeps it and Cancel
 puts the last one back. A paired EDAM device set to follow EDLD changes with
-it on Apply. The **Interface** a plain launch opens is on the page above it,
-Options → Interface.
+it on Apply. The console, the alerts and the **Interface** a plain launch
+opens are on the same page.
 
 In the desktop windows the same page also sets the text and the rows, used as
 soon as Options closes:
@@ -64,13 +64,13 @@ drawn to fit it. The terminal window is drawn in the terminal's own font,
 and the overlay has type settings of its own (Options → Overlay).
 
 <div align="center">
-<img src="../images/options/gui-appearance.png" alt="Options → Appearance, desktop window" width="640"/>
-<br><em>Options → Appearance, desktop window</em>
+<img src="../images/options/gui-appearance.png" alt="Options → Interface, desktop window" width="640"/>
+<br><em>Options → Interface, desktop window</em>
 </div>
 
 <details>
 <summary>The same in the terminal window</summary>
-<p align="center"><img src="../images/options/tui-appearance.png" alt="Options → Appearance, terminal window" width="760"/></p>
+<p align="center"><img src="../images/options/tui-appearance.png" alt="Options → Interface, terminal window" width="760"/></p>
 </details>
 
 ---
@@ -149,7 +149,7 @@ variables.  To create one:
 
    Any variable you omit falls back to a sensible default.
 
-3. Select it by stem name under **Options → Appearance** (it appears as
+3. Select it by stem name under **Options → Interface** (it appears as
    `Custom: my-theme`), or in config:
 
    ```toml

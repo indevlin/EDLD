@@ -583,7 +583,7 @@ class EdldWindow(QMainWindow):
             self._core.plugin_call(
                 "alerts", "push_notice", self.FIT_NOTICE, "⚠",
                 "Value offsets out of bounds; corrected. Safe values: "
-                "Options › Appearance")
+                "Options › Interface")
         else:
             self._core.plugin_call("alerts", "drop_notice", self.FIT_NOTICE)
 

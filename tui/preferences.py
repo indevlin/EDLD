@@ -3,8 +3,8 @@
 EDLD's own pages, in the order core/options_pages.py sets, with the
 components' pages among them:
   General       — journal folder, UTC (and the Backups component's settings)
-  Interface     — the interface a plain launch opens, and EDCARS's settings
-  Appearance    — theme
+  Interface     — the interface a plain launch opens; EDCARS's console,
+                  theme and alerts
   Notifications — per-event log levels (0–3)
   Discord       — webhook, user ID, display options
   Combat        — kill messages, inactivity alerts
@@ -232,33 +232,6 @@ class PreferencesScreen(ModalScreen):
                                     value="true" if d.get("ThreadCmdrNames", False) else "false",
                                     id="dc-threads", classes="pref-bool-sel", allow_blank=False)
 
-                    # ── Appearance ────────────────────────────────────────────
-                    with VerticalScroll(id="pref-tab-appearance", classes="pref-page"):
-                        yield Label("THEME", classes="pref-section")
-                        from tui.theme import list_custom_themes
-                        # The shared list, not one of this file's own: a copy
-                        # here had fallen behind and left out Elite Dangerous,
-                        # so the terminal's Options could not choose the theme
-                        # the desktop window offered first.
-                        from core.palette import THEME_CHOICES
-                        theme_opts: list[tuple[str, str]] = list(THEME_CHOICES)
-                        for tid, stem in list_custom_themes():
-                            theme_opts.append((f"Custom: {stem}", tid))
-                        current_theme = ui.get("Theme", "default")
-                        select_opts   = [(lbl, val) for lbl, val in theme_opts]
-                        valid_values = {val for _, val in select_opts}
-                        sel_val = current_theme if current_theme in valid_values else "default"
-                        yield Select(
-                            select_opts,
-                            value=sel_val,
-                            id="app-theme",
-                            classes="pref-select",
-                        )
-
-                        yield Label("Text face, size and row shading for the desktop "
-                                    "windows are set in the desktop window's Options.",
-                                    classes="pref-note")
-
                     # ── Combat ────────────────────────────────────────────────
                     with VerticalScroll(id="pref-tab-combat", classes="pref-page"):
                         yield Label("KILL MESSAGES", classes="pref-section")
@@ -426,22 +399,32 @@ class PreferencesScreen(ModalScreen):
                                 id="app-interface",
                                 classes="pref-select", allow_blank=False,
                             )
-                        yield Label(_edcars.EDCARS_NAME.upper(), classes="pref-section")
+                        from tui.theme import list_custom_themes
+                        from core.palette import THEME_CHOICES
+                        theme_opts: list[tuple[str, str]] = list(THEME_CHOICES)
+                        for tid, stem in list_custom_themes():
+                            theme_opts.append((f"Custom: {stem}", tid))
+                        current_theme = ui.get("Theme", "default")
+                        valid_values = {val for _, val in theme_opts}
+                        sel_val = current_theme if current_theme in valid_values else "default"
                         with Horizontal(classes="pref-row"):
-                            yield Label("New urgent alert", classes="key")
-                            yield Select(
-                                [(lbl, mid) for mid, lbl in _edcars.ALERT_MODES],
-                                value=_edcars.alert_mode_of(ui), id="app-edcars-alerts",
-                                classes="pref-select", allow_blank=False,
-                            )
-                        with Horizontal(classes="pref-row"):
-                            yield Label("Console", classes="key")
+                            yield Label(f"{_edcars.EDCARS_NAME} CONSOLE", classes="key")
                             yield Select(
                                 [(lbl, cid) for cid, lbl in _edcars.console_choices()],
                                 value=_edcars.console_of(ui), id="app-edcars-console",
                                 classes="pref-select", allow_blank=False,
                             )
-                        yield Label(_edcars.console_note(), classes="pref-note")
+                        with Horizontal(classes="pref-row"):
+                            yield Label(f"{_edcars.EDCARS_NAME} THEME", classes="key")
+                            yield Select(theme_opts, value=sel_val, id="app-theme",
+                                         classes="pref-select")
+                        with Horizontal(classes="pref-row"):
+                            yield Label("ALERTS BEHAVIOR", classes="key")
+                            yield Select(
+                                [(lbl, mid) for mid, lbl in _edcars.ALERT_MODES],
+                                value=_edcars.alert_mode_of(ui), id="app-edcars-alerts",
+                                classes="pref-select", allow_blank=False,
+                            )
 
                     # ── Component-injected pages (optional components)
                     for tab_id, tab_label, tab_composer in self._cached_extra_tabs:

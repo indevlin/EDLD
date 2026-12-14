@@ -2586,6 +2586,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             rec_row.addWidget(fetch_btn)
             rec_row.addWidget(record_btn)
             rec_row.addWidget(depleted_btn)
+            rec_row.addStretch(1)
+            lay.addLayout(rec_row)
+            rec_row = QHBoxLayout()
             for _label, _act in (("Delete here", "btn-srv-delete"),
                                  ("Flag as test", "btn-srv-test-on"),
                                  ("Unflag", "btn-srv-test-off")):
@@ -2594,8 +2597,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                     lambda _checked=False, a=_act: rec_result.setText(
                         self.preferences_action(a, {}) or ""))
                 rec_row.addWidget(_b)
-            rec_row.addWidget(rec_result, 1)
+            rec_row.addStretch(1)
             lay.addLayout(rec_row)
+            lay.addWidget(rec_result)
 
             row = QHBoxLayout()
             test_btn = QPushButton("Test connection")

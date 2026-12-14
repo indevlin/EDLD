@@ -260,11 +260,12 @@ def _page_texts(dlg, label):
     return [w.text() for w in page.findChildren(QLabel)]
 
 
-def test_options_appearance_holds_the_text_and_rows(qt, tmp_path):
+def test_options_interface_holds_the_text_and_rows(qt, tmp_path):
     from PySide6.QtWidgets import QComboBox
     dlg = _dialog(tmp_path)
-    texts = _page_texts(dlg, "Appearance")
+    texts = _page_texts(dlg, "Interface")
     assert {"TEXT", "ROWS"} <= set(texts)
+    assert "Appearance" not in dlg.page_labels()
     page = dlg._pages.currentWidget()
     size = next(b for b in page.findChildren(QComboBox) if b.findData(20) >= 0
                 and b.findText("20") >= 0)
@@ -277,7 +278,7 @@ def test_options_appearance_holds_the_text_and_rows(qt, tmp_path):
 def test_options_interface_holds_edcars_and_general_the_backups(qt, tmp_path):
     dlg = _dialog(tmp_path)
     iface = _page_texts(dlg, "Interface")
-    assert {"INTERFACE", "EDCARS"} <= set(iface)
+    assert {"INTERFACE", "EDCARS CONSOLE", "EDCARS THEME", "ALERTS BEHAVIOR"} <= set(iface)
     assert not {"DASHBOARD", "DASHBOARD WINDOWS"} & set(iface), "the Dashboard is gone"
     general = _page_texts(dlg, "General")
     assert "JOURNALS" in general and "JOURNAL BACKUPS" in general
@@ -306,7 +307,8 @@ def test_the_terminal_options_leave_the_text_to_the_desktop(tmp_path):
 
     async def steps(app, pilot, seen):
         scr = app.screen
-        page = scr.query_one("#pref-tab-appearance")
+        seen["pages"] = [w.id for w in scr.query(".pref-page")]
+        page = scr.query_one("#pref-tab-interface")
         seen["ids"] = [w.id for w in page.query("*") if w.id]
         general = scr.query_one("#pref-tab-general")
         seen["general"] = [str(w.render()) for w in general.query(Label)]
@@ -314,7 +316,8 @@ def test_the_terminal_options_leave_the_text_to_the_desktop(tmp_path):
                              if (w.id or "").startswith("disp-")]
 
     seen = _run_tui(_core(tmp_path), steps)
-    assert seen["ids"] == ["app-theme"] or all("font" not in i.lower() for i in seen["ids"])
+    assert "pref-tab-appearance" not in seen["pages"]
+    assert "app-theme" in seen["ids"] and all("font" not in i.lower() for i in seen["ids"])
     assert "JOURNAL BACKUPS" in seen["general"]
     assert seen["interface"] == [], "no Dashboard window slots"
 
@@ -366,7 +369,7 @@ def test_component_notes_wear_the_options_note_style(tmp_path):
 def test_options_take_the_offsets_only_for_manual_alignment(qt, tmp_path):
     from PySide6.QtWidgets import QComboBox, QLineEdit
     dlg = _dialog(tmp_path)
-    dlg.show_page("Appearance")
+    dlg.show_page("Interface")
     page = dlg._pages.currentWidget()
     edits = [e for e in page.findChildren(QLineEdit) if e.placeholderText() == "blank, 320 or 25%"]
     assert len(edits) == 2 and not any(e.isEnabled() for e in edits)
@@ -452,7 +455,7 @@ def test_options_say_when_the_typed_offsets_are_out_of_bounds(qt, tmp_path):
     T.configure({"ValuePlacement": "manual", "ValueFromLeft": "10"})
     pane, _rows = _pane(qt, SPEC)
     dlg = _dialog(tmp_path)
-    dlg.show_page("Appearance")
+    dlg.show_page("Interface")
     page = dlg._pages.currentWidget()
     values = next(b for b in page.findChildren(QComboBox) if b.findData("manual") >= 0)
     values.setCurrentIndex(values.findData("manual"))

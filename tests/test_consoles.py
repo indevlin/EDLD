@@ -42,9 +42,30 @@ def test_the_consoles_in_order_and_the_fallback():
     assert H.console_of({}) == H.EDCARS_ID
     assert H.console_of({"Console": " ORDER "}) == H.ORDER_ID
     assert H.console_of({"Console": "lcars"}) == H.EDCARS_ID
-    assert [c for c, _ in H.console_choices()] == list(H.CONSOLE_IDS)
-    note = H.console_note()
-    assert all(c.name in note for c in H.CONSOLES)
+    assert set(c for c, _ in H.console_choices()) == set(H.CONSOLE_IDS)
+
+
+def test_the_pickers_carry_a_vibe_and_go_by_group_then_name():
+    labels = [lbl for _c, lbl in H.console_choices()]
+    assert labels == [
+        "EDCARS (vibe: LCARS)",
+        "DRIFTER (vibe: Serenity)",
+        "ORDER (vibe: Galactic Empire)",
+        "REBEL (vibe: 70s chic Rebellion)",
+        "ROGUE (vibe: nerf herder)",
+        "VISOR (vibe: Vader's Visor)",
+        "HUNTER (vibe: T-800 101)",
+        "CIRCUIT (vibe: Tron Legacy)",
+        "PULSE (vibe: Tron Ares)",
+        "VECTOR (vibe: Tron)",
+    ]
+    from core.palette import THEME_CHOICES
+    ids = [tid for _l, tid in THEME_CHOICES]
+    # The game's and EDLD's own first, then the consoles' in the same order.
+    assert ids[0] == "elite-orange" and ids[1:9] == [
+        "default", "default-dark", "default-green", "default-blue",
+        "default-purple", "default-red", "default-yellow", "default-light"]
+    assert THEME_CHOICES[9:] == [(lbl, c) for c, lbl in H.console_choices()[1:]]
 
 
 def test_each_new_console_has_its_theme():
@@ -53,7 +74,7 @@ def test_each_new_console_has_its_theme():
     for cid, name in NEW:
         assert H.CONSOLE_BY_ID[cid].theme == cid
         assert cid in PALETTES and cid in offered
-        assert (name, cid) in THEME_CHOICES
+        assert (H.vibe_label(H.CONSOLE_BY_ID[cid]), cid) in THEME_CHOICES
         c = rgb(cid)
         assert {"bg", "fg", "accent", "red", "row-alt"} <= set(c)
 
@@ -77,7 +98,8 @@ def test_the_wire_names_the_console_beside_the_style():
     # A device that knows only EDCARS still draws EDCARS.
     assert h["style"] == {"id": H.EDCARS_ID, "name": H.EDCARS_NAME}
     assert {k: h["console"][k] for k in ("id", "name")} == {"id": H.REBEL_ID, "name": H.REBEL_NAME}
-    assert h["console"]["consoles"] == [{"id": c.id, "name": c.name} for c in H.CONSOLES]
+    assert h["console"]["consoles"] == [{"id": c.id, "name": c.name, "vibe": c.vibe}
+                                        for c in H.picker_order()]
     assert header({})["console"]["id"] == H.EDCARS_ID
 
 
@@ -85,7 +107,7 @@ def test_both_options_offer_the_console():
     tui = (ROOT / "tui" / "preferences.py").read_text(encoding="utf-8")
     gui = (ROOT / "gui" / "preferences.py").read_text(encoding="utf-8")
     for src in (tui, gui):
-        assert "console_choices()" in src and "console_note()" in src
+        assert "console_choices()" in src and "console_note()" not in src
     assert "app-edcars-console" in tui and "CONSOLE_KEY" in tui
 
 
@@ -204,11 +226,12 @@ def _ink_fields():
 
 
 @pytest.mark.parametrize("cid", list(H.CONSOLE_IDS))
-def test_interface_notes_one_line_each_at_the_opening_size(qt, tmp_path, cid):
+def test_interface_heads_and_notes_fit_at_the_opening_size(qt, tmp_path, cid):
     from PySide6.QtGui import QFontMetrics
     from PySide6.QtWidgets import QApplication, QLabel
     from core import modes as M
     from gui import consoles as C
+    from gui import preferences as G
     from gui import theme as T
     from test_options_pages import _dialog
     T.configure({})
@@ -218,11 +241,15 @@ def test_interface_notes_one_line_each_at_the_opening_size(qt, tmp_path, cid):
     dlg.show()
     dlg.show_page(dlg.page_labels().index("Interface"))
     QApplication.processEvents()
-    notes = [lb for lb in dlg.findChildren(QLabel)
-             if lb.text() in (H.console_note(), M.OPTIONS_NOTE)]
+    page = dlg._pages.currentWidget()
+    texts = {lb.text() for lb in page.findChildren(QLabel)}
+    assert {"EDCARS CONSOLE", "EDCARS THEME", "ALERTS BEHAVIOR"} <= texts
+    notes = [lb for lb in page.findChildren(QLabel)
+             if lb.text() in (M.OPTIONS_NOTE, G.MANUAL_NOTE)]
     assert len(notes) == 2
+    width = max(lb.contentsRect().width() for lb in notes if lb.isVisible())
     for lb in notes:
         fm = QFontMetrics(lb.font())
         for line in lb.text().split("\n"):
-            assert fm.horizontalAdvance(line) <= lb.contentsRect().width(), line
+            assert fm.horizontalAdvance(line) <= width, line
     dlg.close()

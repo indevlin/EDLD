@@ -260,7 +260,8 @@ class SnapshotBuilder:
         # Every console's name too, so a device can offer the choice without
         # spelling a name of its own.
         return {"id": cid, "name": edcars.CONSOLE_BY_ID[cid].name,
-                "consoles": [{"id": c.id, "name": c.name} for c in edcars.CONSOLES]}
+                "consoles": [{"id": c.id, "name": c.name, "vibe": c.vibe}
+                             for c in edcars.picker_order()]}
 
     def edcars(self, s) -> dict:
         """What a device needs to draw EDCARS the way the desktop window does.

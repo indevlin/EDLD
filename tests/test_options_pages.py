@@ -22,7 +22,7 @@ SPEC = [("components.navigation", "NavigationPlugin"),      # Routes
         ("components.callouts", "CalloutsPlugin"),           # Callouts
         ("components.edsm_gaps", "EDSMGapsPlugin"),          # EDSM Log
         ("components.backups", "BackupsPlugin")]             # Backups
-PAGES = ["General", "Interface", "Appearance", "Notifications", "Callouts",
+PAGES = ["General", "Interface", "Notifications", "Callouts",
          "Discord", "Combat", "Routes", "Services"]
 
 
@@ -169,7 +169,7 @@ def test_gui_edcars_skin_survives_a_theme_preview(qt, tmp_path):
 
 
 def test_gui_preview_keeps_the_column_styled():
-    """The Appearance page's live preview used to set the bare theme sheet,
+    """The theme picker's live preview used to set the bare theme sheet,
     which would drop the column's rules."""
     src = (ROOT / "gui" / "preferences.py").read_text(encoding="utf-8")
     assert "self.setStyleSheet(stylesheet(val))" not in src
@@ -248,7 +248,7 @@ def test_tui_keys_move_between_pages(tmp_path):
 
     seen = _run_tui(_core(tmp_path), steps)
     assert seen["down"] == "Interface"
-    assert seen["next"] == "Appearance"
+    assert seen["next"] == "Notifications"
     assert seen["wrap"] == PAGES[-1]
     assert seen["named"] == "Routes"
     assert seen["hl"] == (PAGES).index("Routes")

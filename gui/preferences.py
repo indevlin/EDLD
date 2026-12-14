@@ -4,8 +4,8 @@ The Qt counterpart of ``tui/preferences.py``, carrying the same pages, in the
 order core/options_pages.py sets:
 
   General       — journal folder, UTC (and the Backups component's settings)
-  Interface     — the interface a plain launch opens, and EDCARS's settings
-  Appearance    — theme; the desktop windows' text face and size, and rows
+  Interface     — the interface a plain launch opens; EDCARS's console,
+                  theme and alerts; the desktop windows' text and rows
   Notifications — per-event log levels (0–3)
   Discord       — webhook, user ID, display options
   Combat        — kill messages, inactivity alerts
@@ -25,6 +25,7 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
+    QGridLayout,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -197,6 +198,26 @@ def _scroll_page() -> tuple[QScrollArea, QVBoxLayout]:
     return area, lay
 
 
+#: Under the offsets while Manual alignment is chosen.
+MANUAL_NOTE = (
+    "Each offset is pixels (320) or a percent of the window's width (25%).\n"
+    "From the labels' left: values start there.\n"
+    "From the right edge: values end there.\n"
+    "Set either one, or both to place values between them.\n"
+    "Desktop windows only; each is measured on its own.")
+
+
+def _scrolled(page: QWidget) -> QWidget:
+    """A component's page in a scroll area, so a short window scrolls it
+    instead of squeezing its fields."""
+    if isinstance(page, QScrollArea):
+        return page
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setWidget(page)
+    return area
+
+
 def _section(text: str) -> QLabel:
     lbl = QLabel(text)
     lbl.setProperty("role", "section")
@@ -283,7 +304,6 @@ class PreferencesDialog(QDialog):
         builders = {
             "pref-tab-general":    self._tab_general,
             "pref-tab-interface":  self._tab_interface,
-            "pref-tab-appearance": self._tab_appearance,
             "pref-tab-notif":      self._tab_notif,
             "pref-tab-discord":    self._tab_discord,
             "pref-tab-combat":     self._tab_combat,
@@ -291,7 +311,7 @@ class PreferencesDialog(QDialog):
         }
         own = {tid: w for tid, _l, w in extra}
         for pid, label in pages:
-            widget = builders[pid]() if pid in builders else own[pid]
+            widget = builders[pid]() if pid in builders else _scrolled(own[pid])
             for _tid, _lab, part in merged.get(pid, ()):
                 self._merge_into(widget, part)
             self._add_page(label, widget)
@@ -590,11 +610,9 @@ class PreferencesDialog(QDialog):
         lay.addStretch(1)
         return page
 
-    def _tab_appearance(self) -> QWidget:
+    def _theme_combo(self) -> QComboBox:
+        """Every theme, custom ones last; choosing one redraws the window."""
         ui = self._cfg.ui_cfg
-        page, lay = _scroll_page()
-        lay.addWidget(_section("THEME"))
-
         box = QComboBox()
         options = list(THEME_CHOICES)
         for tid, stem in list_custom_themes():
@@ -616,14 +634,77 @@ class PreferencesDialog(QDialog):
             self._wear(val, self._wearing[1])
 
         box.currentIndexChanged.connect(lambda _i: _theme_changed())
-        lay.addWidget(box)
+        return box
+
+    def _offset_edit(self, current: str, key: str) -> QLineEdit:
+        """Pixels or a share of the width, recorded when blank or understood."""
+        from PySide6.QtCore import QRegularExpression
+        from PySide6.QtGui import QRegularExpressionValidator
+        from gui import theme as T
+        edit = QLineEdit(current)
+        edit.setPlaceholderText("blank, 320 or 25%")
+        edit.setValidator(QRegularExpressionValidator(
+            QRegularExpression(r"^\s*(-?\d{0,4}(\.\d*)?\s*(px|p|%)?)?\s*$"), edit))
+
+        def _changed(text: str) -> None:
+            text = text.strip()
+            if not text or T.parse_offset(text) is not None:
+                self._record("UI", key, text)
+        edit.textChanged.connect(_changed)
+        return edit
+
+    def _family_combo(self, current: str, key: str, fixed: bool) -> QComboBox:
+        """The installed faces, after the default; with ``fixed``, only those
+        of a fixed width."""
+        from PySide6.QtGui import QFontDatabase
+        families = [f for f in QFontDatabase.families()
+                    if not QFontDatabase.isPrivateFamily(f)
+                    and (not fixed or QFontDatabase.isFixedPitch(f))]
+        box = QComboBox()
+        box.addItem("Default", "")
+        for f in families:
+            box.addItem(f, f)
+        if current and box.findData(current) < 0:
+            box.addItem(f"{current} (not installed)", current)
+        idx = box.findData(current)
+        box.setCurrentIndex(idx if idx >= 0 else 0)
+        box.setMaxVisibleItems(20)
+        box.currentIndexChanged.connect(
+            lambda _i, b=box: self._record("UI", key, b.currentData()))
+        return box
+
+    def _tab_interface(self) -> QWidget:
+        from core import edcars as _edcars
+        from core import modes as _modes
+        ui = self._cfg.ui_cfg
+        page, lay = _scroll_page()
+        lay.addWidget(_section("INTERFACE"))
+        lay.addWidget(_note(_modes.OPTIONS_NOTE))
+        form = QFormLayout()
+        lay.addLayout(form)
+        form.addRow("Interface", self._choice_pairs(
+            _modes.normalise(ui.get("Interface")), "UI", "Interface",
+            _modes.options_choices()))
+
+        grid = QGridLayout()
+        grid.setColumnStretch(1, 1)
+        lay.addLayout(grid)
+        console = self._choice_pairs(
+            _edcars.console_of(ui), "UI", _edcars.CONSOLE_KEY, _edcars.console_choices())
+        console.currentIndexChanged.connect(
+            lambda _i, b=console: self._wear(self._wearing[0], str(b.currentData())))
+        alerts = self._choice_pairs(
+            _edcars.alert_mode_of(ui), "UI", _edcars.ALERTS_KEY, _edcars.ALERT_MODES)
+        for row, (title, box) in enumerate((
+                (f"{_edcars.EDCARS_NAME} CONSOLE", console),
+                (f"{_edcars.EDCARS_NAME} THEME", self._theme_combo()),
+                ("ALERTS BEHAVIOR", alerts))):
+            grid.addWidget(_section(title), row, 0)
+            grid.addWidget(box, row, 1)
 
         from gui import theme as T
         lay.addWidget(_section("TEXT"))
-        lay.addWidget(_note(
-            "The text in the desktop windows and their dialogs. A console's "
-            "own lettering — the band, the rail and the headings — keeps its "
-            "face and size. Used on Apply."))
+        lay.addWidget(_note("Desktop windows and dialogs. Console lettering keeps its own face."))
         form = QFormLayout()
         lay.addLayout(form)
         form.addRow("Face", self._family_combo(
@@ -677,94 +758,22 @@ class PreferencesDialog(QDialog):
             fit_note.setText(text)
             fit_note.setVisible(bool(text))
 
+        manual_note = _note(MANUAL_NOTE)
+
         def _manual(_i=0) -> None:
             on = values.currentData() == T.VALUES_MANUAL
             for e in offsets:
                 e.setEnabled(on)
+            manual_note.setVisible(on)
             _check_fit()
         values.currentIndexChanged.connect(_manual)
         for e in offsets:
             e.textChanged.connect(_check_fit)
-        _manual()
+        form2.addRow(manual_note)
         form2.addRow(fit_note)
+        _manual()
         form2.addRow("Alternate row shading", self._bool_combo(
             bool(ui.get("RowStripes", True)), "UI", "RowStripes"))
-        lay.addWidget(_note(
-            "Manual alignment places the value column: from the labels' left, "
-            "the values start there, left-aligned, or past the longest label; "
-            "from the right edge, they end there, right-aligned; with both, "
-            "they run between the two. Give pixels, 320, or a share of the "
-            "width, 25% (the % is needed), each window measured on its own. "
-            "The right edge is firm: offsets a window is too narrow for are "
-            "corrected, and said so above. Leave one blank to set only the "
-            "other. Shading stripes every other row, in the windows and in "
-            "the tables. The terminal window and EDAM keep their own "
-            "layout."))
-        lay.addStretch(1)
-        return page
-
-    def _offset_edit(self, current: str, key: str) -> QLineEdit:
-        """Pixels or a share of the width, recorded when blank or understood."""
-        from PySide6.QtCore import QRegularExpression
-        from PySide6.QtGui import QRegularExpressionValidator
-        from gui import theme as T
-        edit = QLineEdit(current)
-        edit.setPlaceholderText("blank, 320 or 25%")
-        edit.setValidator(QRegularExpressionValidator(
-            QRegularExpression(r"^\s*(-?\d{0,4}(\.\d*)?\s*(px|p|%)?)?\s*$"), edit))
-
-        def _changed(text: str) -> None:
-            text = text.strip()
-            if not text or T.parse_offset(text) is not None:
-                self._record("UI", key, text)
-        edit.textChanged.connect(_changed)
-        return edit
-
-    def _family_combo(self, current: str, key: str, fixed: bool) -> QComboBox:
-        """The installed faces, after the default; with ``fixed``, only those
-        of a fixed width."""
-        from PySide6.QtGui import QFontDatabase
-        families = [f for f in QFontDatabase.families()
-                    if not QFontDatabase.isPrivateFamily(f)
-                    and (not fixed or QFontDatabase.isFixedPitch(f))]
-        box = QComboBox()
-        box.addItem("Default", "")
-        for f in families:
-            box.addItem(f, f)
-        if current and box.findData(current) < 0:
-            box.addItem(f"{current} (not installed)", current)
-        idx = box.findData(current)
-        box.setCurrentIndex(idx if idx >= 0 else 0)
-        box.setMaxVisibleItems(20)
-        box.currentIndexChanged.connect(
-            lambda _i, b=box: self._record("UI", key, b.currentData()))
-        return box
-
-    def _tab_interface(self) -> QWidget:
-        from core import edcars as _edcars
-        from core import modes as _modes
-        ui = self._cfg.ui_cfg
-        page, lay = _scroll_page()
-        lay.addWidget(_section("INTERFACE"))
-        lay.addWidget(_note(_modes.OPTIONS_NOTE))
-        form = QFormLayout()
-        lay.addLayout(form)
-        form.addRow("Interface", self._choice_pairs(
-            _modes.normalise(ui.get("Interface")), "UI", "Interface",
-            _modes.options_choices()))
-
-        lay.addWidget(_section(_edcars.EDCARS_NAME))
-        form = QFormLayout()
-        lay.addLayout(form)
-        form.addRow("New urgent alert", self._choice_pairs(
-            _edcars.alert_mode_of(ui), "UI", _edcars.ALERTS_KEY, _edcars.ALERT_MODES))
-        console = self._choice_pairs(
-            _edcars.console_of(ui), "UI", _edcars.CONSOLE_KEY, _edcars.console_choices())
-        console.currentIndexChanged.connect(
-            lambda _i, b=console: self._wear(self._wearing[0], str(b.currentData())))
-        form.addRow("Console", console)
-        lay.addWidget(_note(_edcars.console_note()))
-
         lay.addStretch(1)
         return page
 

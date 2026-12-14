@@ -55,7 +55,7 @@ ALERTS_KEY = "EdcarsAlerts"
 # whose lights and screens match it (core/palette.py). The panels are the
 # console's own paint and stay as they are whatever theme is chosen; the
 # lights, the screens and the text take the theme's colors. Chosen in Options
-# → Appearance as ``[UI] Console``; the interface is still EDCARS.
+# → Interface as ``[UI] Console``; the interface is still EDCARS.
 
 #: The consoles' display names, each written only here.
 ORDER_NAME = "ORDER"      # Imperial fleet console
@@ -86,20 +86,23 @@ class Console:
     #: The theme made for it, offered alongside; "" for EDCARS, which suits
     #: them all.
     theme: str
-    blurb: str
+    #: Shown after the name in the pickers.
+    vibe: str
+    #: Sort key: consoles sharing a source list together.
+    group: str
 
 
 CONSOLES: tuple[Console, ...] = (
-    Console(EDCARS_ID, EDCARS_NAME, "", "the band, the elbow, pills down the rail"),
-    Console(ORDER_ID, ORDER_NAME, ORDER_ID, "gray steel, indicator lights, black glass"),
-    Console(REBEL_ID, REBEL_NAME, REBEL_ID, "cream panels, orange and yellow lamps"),
-    Console(ROGUE_ID, ROGUE_NAME, ROGUE_ID, "worn plate, tape labels, amber CRTs"),
-    Console(DRIFTER_ID, DRIFTER_NAME, DRIFTER_ID, "olive plate, brass trim, hazard stripes"),
-    Console(VECTOR_ID, VECTOR_NAME, VECTOR_ID, "black field, thin blue lines, a grid"),
-    Console(CIRCUIT_ID, CIRCUIT_NAME, CIRCUIT_ID, "white light lines, rounded corners, a halo"),
-    Console(PULSE_ID, PULSE_NAME, PULSE_ID, "red light lines, cut corners, chevrons"),
-    Console(HUNTER_ID, HUNTER_NAME, HUNTER_ID, "red field, scan lines, target brackets"),
-    Console(VISOR_ID, VISOR_NAME, VISOR_ID, "red lenses, a heading tape, gauges"),
+    Console(EDCARS_ID, EDCARS_NAME, "", "LCARS", "star trek"),
+    Console(ORDER_ID, ORDER_NAME, ORDER_ID, "Galactic Empire", "star wars"),
+    Console(REBEL_ID, REBEL_NAME, REBEL_ID, "70s chic Rebellion", "star wars"),
+    Console(ROGUE_ID, ROGUE_NAME, ROGUE_ID, "nerf herder", "star wars"),
+    Console(DRIFTER_ID, DRIFTER_NAME, DRIFTER_ID, "Serenity", "firefly"),
+    Console(VECTOR_ID, VECTOR_NAME, VECTOR_ID, "Tron", "tron"),
+    Console(CIRCUIT_ID, CIRCUIT_NAME, CIRCUIT_ID, "Tron Legacy", "tron"),
+    Console(PULSE_ID, PULSE_NAME, PULSE_ID, "Tron Ares", "tron"),
+    Console(HUNTER_ID, HUNTER_NAME, HUNTER_ID, "T-800 101", "terminator"),
+    Console(VISOR_ID, VISOR_NAME, VISOR_ID, "Vader's Visor", "star wars"),
 )
 CONSOLE_IDS: tuple[str, ...] = tuple(c.id for c in CONSOLES)
 CONSOLE_BY_ID: dict[str, Console] = {c.id: c for c in CONSOLES}
@@ -114,16 +117,26 @@ def console_of(ui_cfg: Optional[dict]) -> str:
     return raw if raw in CONSOLE_BY_ID else EDCARS_ID
 
 
+def picker_order() -> list[Console]:
+    """EDCARS, then the rest by group and name."""
+    rest = sorted((c for c in CONSOLES if c.id != EDCARS_ID), key=lambda c: (c.group, c.name))
+    return [CONSOLE_BY_ID[EDCARS_ID]] + rest
+
+
+def vibe_label(c: Console) -> str:
+    return f"{c.name} (vibe: {c.vibe})"
+
+
 def console_choices() -> list[tuple[str, str]]:
-    """(id, label) pairs for Options."""
-    return [(c.id, c.name) for c in CONSOLES]
+    """(id, label) pairs for Options, in picker order."""
+    return [(c.id, vibe_label(c)) for c in picker_order()]
 
 
-def console_note() -> str:
-    """One line per console, then its themes; for both front ends' Options."""
-    lines = [f"{c.name} — {c.blurb}" for c in CONSOLES]
-    lines.append(f"Each but {EDCARS_NAME} has a theme of the same name.")
-    return "\n".join(lines)
+def console_theme_choices() -> list[tuple[str, str]]:
+    """(label, theme id) for each console's own theme, in picker order."""
+    return [(vibe_label(c), c.theme) for c in picker_order() if c.theme]
+
+
 
 
 def style_for_mode(mode_id: str) -> str:

@@ -10,8 +10,14 @@ Last updated: 20261210
 - At start the balance came from Status.json, and replaying the journal then set it back to its last LoadGame's figure; Status.json's next change would have corrected it, but a balance that does not change wrote nothing. Wallet and the overlay showed 109,297,244 cr against the game's 112,656,883 (14 Dec: 14.8M earned, 10M donated and 1.5M in crew wages since the 21:59 load).
 - Every report of the balance now carries the time it was true, and an older one is ignored: Status.json and the journal by their timestamps, Frontier's profile only when nothing else has reported (`core/balance.py`).
 
-### Changed: Options › Interface, shorter
-- The Interface note is one line, and the console note one line per console, each fitting the window at its opening size. The Theme page's note is gone.
+### Changed: Options › Interface holds the look; Appearance is gone
+- Interface now reads: the interface a plain launch opens; EDCARS CONSOLE, EDCARS THEME and ALERTS BEHAVIOR, each a heading with its picker on the same row; then the text and rows settings that were on Appearance. The Appearance page is removed, in the terminal's Options too.
+- Console and theme pickers name each console's vibe, "ORDER (vibe: Galactic Empire)", and list EDCARS first, then the rest by source and name. The consoles' themes follow Elite Dangerous and the EDLD defaults in the same order. The console descriptions are gone.
+- The Manual alignment note is five short lines, shown only while Manual alignment is chosen.
+- The Interface note is one line.
+
+### Fixed: squeezed fields on component pages in Options
+- A component's page taller than the window squeezed its fields below their height (Survey's Sharing fields drew at 19 px of 26). Those pages now scroll like EDLD's own. Survey's deposit buttons take two rows instead of running past the window's edge.
 
 ### Changed: theme and console change without a restart
 - Choosing a console in Options › Interface redresses the window at once, in place: the band, rail and frames, their margins and faces, the Helm's buttons, the dialogs it opens and Options itself. Nothing is rebuilt, so every window keeps its page, tab and scroll.

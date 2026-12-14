@@ -323,15 +323,8 @@ THEME_CHOICES: list[tuple[str, str]] = [
     ("EDLD Default Red",    "default-red"),
     ("EDLD Default Yellow", "default-yellow"),
     ("EDLD Default Light",  "default-light"),
-    (_c.ORDER_NAME,         "order"),
-    (_c.REBEL_NAME,         "rebel"),
-    (_c.ROGUE_NAME,         "rogue"),
-    (_c.DRIFTER_NAME,       "drifter"),
-    (_c.VECTOR_NAME,        "vector"),
-    (_c.CIRCUIT_NAME,       "circuit"),
-    (_c.PULSE_NAME,         "pulse"),
-    (_c.HUNTER_NAME,        "hunter"),
-    (_c.VISOR_NAME,         "visor"),
+] + [
+    (label, tid) for label, tid in _c.console_theme_choices()
 ]
 
 

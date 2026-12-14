@@ -63,7 +63,10 @@ Not EDLD's to fix; noted so they are not chased again.
   check of the same journals).
 - [x] Credits behind the game's (109.3M shown, 112.7M in game): an older
   LoadGame replayed over Status.json's balance.
-- [x] Options › Interface notes cut to one line each.
+- [x] Options › Interface: console, theme and alerts as heading rows,
+  Appearance folded in and removed, vibe tags and ordering in the pickers,
+  Manual alignment note rewritten.
+- [x] Survey page fields squeezed thin: component pages scroll.
 - [x] EDAM paired to one commander profile refused by another's server
   (`SSLV3_ALERT_CERTIFICATE_UNKNOWN` in `error_EDP2_20261213.log`): EDAM
   keeps a pairing per profile; EDLD unchanged.
