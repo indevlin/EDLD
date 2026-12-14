@@ -355,7 +355,9 @@ the band and the strip of facts, the rail of sections, the same windows
 framed in the same places, the radio along the foot, the same shortcuts and
 the same alerts. What differs is how the band, the pills and the frames are
 drawn, and the faces the chrome is set in. **Options → Interface →
-*Console*** chooses one (`[UI] Console`), from the next start.
+*Console*** chooses one (`[UI] Console`). The window is redrawn in it as soon
+as it is chosen, Options with it; Apply keeps it and Cancel puts the last one
+back.
 
 | Console | | Chrome |
 |---------|---|--------|

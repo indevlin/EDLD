@@ -173,7 +173,7 @@ def test_gui_preview_keeps_the_column_styled():
     which would drop the column's rules."""
     src = (ROOT / "gui" / "preferences.py").read_text(encoding="utf-8")
     assert "self.setStyleSheet(stylesheet(val))" not in src
-    assert "self._restyle(val)" in src
+    assert "self._restyle(theme)" in src
 
 
 # ── Terminal dashboard ────────────────────────────────────────────────────────

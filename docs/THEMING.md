@@ -30,10 +30,11 @@ Either set it in your config:
 Theme = "default-blue"
 ```
 
-…or pick it from **Options → Appearance** (Ctrl+O), which restarts EDLD to
-apply it. A paired EDAM device set to follow EDLD changes with it. The
-**Interface** a plain launch opens — EDCARS, the Dashboard, the terminal
-dashboard or the terminal text — is on the page above it, Options → Interface.
+…or pick it from **Options → Appearance** (Ctrl+O). The window, or the
+terminal, redraws in it as soon as it is chosen; Apply keeps it and Cancel
+puts the last one back. A paired EDAM device set to follow EDLD changes with
+it on Apply. The **Interface** a plain launch opens is on the page above it,
+Options → Interface.
 
 In the desktop windows the same page also sets the text and the rows, used as
 soon as Options closes:

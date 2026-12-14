@@ -171,8 +171,7 @@ class EdcarsHeader(QWidget):
         self.ink = ink
         self.setFixedHeight(BAND_H + STRIP_H)
         outer = QVBoxLayout(self)
-        left, right = C.worn().header_margins()
-        outer.setContentsMargins(left, 0, right, 0)
+        self._outer = outer
         outer.setSpacing(0)
 
         band = QWidget()
@@ -183,11 +182,9 @@ class EdcarsHeader(QWidget):
         bl.setSpacing(16)
         self.cmdr = _ElidedLabel("")
         self.cmdr.setObjectName("edcarsCmdr")
-        self.cmdr.setFont(caps_font(19))
         self.cmdr.setAlignment(Qt.AlignLeft | Qt.AlignBottom)
         self.clock = QLabel("")
         self.clock.setObjectName("edcarsClock")
-        self.clock.setFont(caps_font(19))
         self.clock.setAlignment(Qt.AlignRight | Qt.AlignBottom)
         bl.addWidget(self.cmdr, 1)
         bl.addWidget(self.clock, 0)
@@ -208,6 +205,16 @@ class EdcarsHeader(QWidget):
         self._strip.addStretch(1)
         self._strip.addWidget(self.alert, 0)
         outer.addWidget(strip)
+        self.redress()
+
+    def redress(self) -> None:
+        """The worn console's margins and faces."""
+        left, right = C.worn().header_margins()
+        self._outer.setContentsMargins(left, 0, right, 0)
+        self.cmdr.setFont(caps_font(19))
+        self.clock.setFont(caps_font(19))
+        for k, _v in self._fields.values():
+            k.setFont(caps_font(9))
 
     # Labels are made once per key and reused, so the strip does not flicker
     # being torn down and rebuilt on every tick.
@@ -359,6 +366,11 @@ class EdcarsRail(QWidget):
         self.fill = _RailFill(ink)
         lay.addWidget(self.fill, 1)
 
+    def redress(self) -> None:
+        """The worn console's face on every pill."""
+        for b in list(self.pills.values()) + ([self.settings] if self.settings else []):
+            b.setFont(caps_font(12))
+
     def fit_pill(self, pill) -> None:
         """Shrink a pill's caps until its words fit the rail."""
         from PySide6.QtGui import QFontMetrics
@@ -490,17 +502,22 @@ class EdcarsFrame(QWidget):
         holder = QWidget()
         holder.setObjectName("edcarsFrameBody")
         hl = QVBoxLayout(holder)
-        hl.setContentsMargins(*C.worn().holder_margins)
         hl.setSpacing(0)
         hl.addWidget(body, 1)
         row = QHBoxLayout()
-        row.setContentsMargins(C.worn().frame_indent, 0, 0, 0)   # EDCARS: the accent rule
         row.setSpacing(0)
+        self._holder_lay, self._row = hl, row
+        self.redress()
         row.addWidget(holder, 1)
         lay.addLayout(row, 1)
         old_title = getattr(body, "_title", None)
         if isinstance(old_title, QLabel):
             old_title.setVisible(False)
+
+    def redress(self) -> None:
+        """The worn console's margins around the body."""
+        self._holder_lay.setContentsMargins(*C.worn().holder_margins)
+        self._row.setContentsMargins(C.worn().frame_indent, 0, 0, 0)
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
@@ -539,6 +556,9 @@ class EdcarsAlerts(QWidget):
         lay.addLayout(self._rows_host)
         lay.addStretch(1)
         self._labels: list[QLabel] = []
+
+    def redress(self) -> None:
+        self.count.setFont(caps_font(9))
 
     def refresh_data(self) -> None:
         alerts = self.core.plugin_call("alerts", "get_alerts") or []
@@ -676,6 +696,7 @@ class EdcarsShell(QWidget):
         self.ink = Ink(theme)
         self.setStyleSheet(_qss(self.ink))
         self.blocks: dict[str, object] = {}
+        self._helms: list = []
         self._pages: dict[str, int] = {}
         self._current = H.DEFAULT_SECTION if H.section(H.DEFAULT_SECTION) else H.SECTIONS[0].id
         self._seen_urgent: set = set()
@@ -758,6 +779,7 @@ class EdcarsShell(QWidget):
             # The Helm panel, at EDCARS's size, in its caps.
             block = cls(self.core, theme=self.theme)
             block.set_fonts(caps_font(11), caps_font(10))
+            self._helms.append(block)
             self._register(bid, block)
             return block
         block = cls(self.core, theme=self.theme)
@@ -939,9 +961,12 @@ class EdcarsShell(QWidget):
             # Switched there by the setting: one flash is enough.
             self.acknowledge()
 
-    # ── Theme preview ─────────────────────────────────────────────────────────
+    # ── Theme and console, live ───────────────────────────────────────────────
 
     def set_theme(self, theme: str) -> None:
+        """Redraw in ``theme``: the chrome, and every window's rows, which
+        carry their colors in their text."""
+        from gui.block_base import GuiBlock
         self.theme = theme
         ink = Ink(theme)
         self.ink = ink
@@ -950,6 +975,52 @@ class EdcarsShell(QWidget):
                 + ([self.rail.settings] if self.rail.settings is not None else []):
             w.ink = ink
         self.setStyleSheet(_qss(ink))
+        palette = rgb(theme)
+        for block in self.findChildren(GuiBlock):
+            block.theme = theme
+            block.palette_map = palette
+            if hasattr(block, "_sig"):
+                block._sig = ()
+        self._refresh_all()
+        self._repaint()
+
+    def set_console(self, console: str) -> None:
+        """Wear ``console``: its margins, faces, dress and drawing."""
+        self.console = C.set_active(console if console in C.CONSOLES else H.EDCARS_ID)
+        self.header.redress()
+        self.rail.redress()
+        for w in self.findChildren(EdcarsFrame) + self.findChildren(EdcarsAlerts):
+            w.redress()
+        for helm in self._helms:
+            helm.set_fonts(caps_font(11), caps_font(10))
+        self.setStyleSheet(_qss(self.ink))
+        self.refresh_header()
+        self.refresh_role()
+        role = self.rail.pills.get(H.ROLE_SECTION)
+        if role is not None:
+            self.rail.fit_pill(role)
+        self._repaint()
+
+    def _refresh_all(self) -> None:
+        for block in list(self.blocks.values()):
+            try:
+                block.refresh_data()
+            except Exception as exc:
+                from core.ui_helpers import report_block_fault
+                faults = self.__dict__.setdefault("_faults", set())
+                report_block_fault(self.core, "edcars-restyle", exc, faults)
+        panel = getattr(self, "squad_panel", None)
+        if panel is not None:
+            try:
+                panel.block.refresh_data()
+            except Exception as exc:
+                from core.ui_helpers import report_block_fault
+                faults = self.__dict__.setdefault("_faults", set())
+                report_block_fault(self.core, "edcars-restyle", exc, faults)
+        self.refresh_header()
+        self.refresh_role()
+
+    def _repaint(self) -> None:
         self.update()
         for w in self.findChildren(QWidget):
             w.update()

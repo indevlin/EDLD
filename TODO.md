@@ -14,23 +14,11 @@ _None open._
 
 ## Bugs to fix
 
-- [ ] **EDAM paired to one commander profile is refused by another's server.**
-  `error_EDP2_20261213.log`: the phone's handshakes fail with
-  `SSLV3_ALERT_CERTIFICATE_UNKNOWN` while EDLD runs as EDP2. Each profile
-  keeps its own server identity (`server/EDP1`, `server/EDP2`), so a device
-  paired with one does not trust the other. Decide: one server identity per
-  install, or EDAM keeping a pairing per profile.
+_None open._
 
 ## Questions
 
-- [ ] **Squad Goals faction filter: paying or victim faction?** EDCMDR
-  (`lib/SquadJournal.php`, docs/PROTOCOL.md) tags `kills` and
-  `bounty_value` by the faction that *pays* the bounty (and `bond_value` by
-  the awarding faction), as redemption works. An event filtered to "Broke Gear
-  Gang" therefore counts bounties paid by them, not kills of their members.
-  If "against that faction" means the victim's faction, the server needs a
-  victim-faction tag on kill rows (and, for bounty value, the victim carried
-  through to redemption).
+_None open._
 
 ## Watch
 
@@ -73,6 +61,15 @@ Not EDLD's to fix; noted so they are not chased again.
   bodies.
 - [x] Engineering rolls counted at engineer rank 5 (from ED Engineering Live's
   check of the same journals).
+- [x] EDAM paired to one commander profile refused by another's server
+  (`SSLV3_ALERT_CERTIFICATE_UNKNOWN` in `error_EDP2_20261213.log`): EDAM
+  keeps a pairing per profile; EDLD unchanged.
+- [x] Theme and console applied without a restart, in the desktop window and
+  Options; the terminal's theme likewise.
+- [x] Squad Goals faction filter: answered. It matches the paying faction
+  (bounty value), the awarding faction (bond value), either (kills) or the
+  giving faction (missions), as the leader's form says; nothing filters by
+  the victim's faction.
 - [x] From the logs: CAPI fleet sent as a list (`'list' object has no
   attribute 'items'` / `'keys'`); overlay deposits `InterfaceError: bad
   parameter or other API misuse`; clipboard `xclip: TimeoutExpired`.

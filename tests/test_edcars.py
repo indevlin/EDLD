@@ -538,8 +538,11 @@ def test_both_options_offer_interface_and_alert_mode():
     gui = (ROOT / "gui" / "preferences.py").read_text(encoding="utf-8")
     for src in (tui, gui):
         assert "options_choices()" in src and "ALERT_MODES" in src
-        assert '"UI":       {"Theme"},' in src
         assert "style_choices" not in src and '"Style"' not in src
+    from gui import preferences as G
+    from tui import preferences as T
+    for keys in (G._RESTART_KEYS, T._RESTART_KEYS):
+        assert not keys.get("UI")
 
 
 def test_the_config_defaults():

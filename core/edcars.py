@@ -142,7 +142,8 @@ def console_note() -> str:
     kinds = "; ".join(f"{c.name}, {c.blurb}" for c in CONSOLES)
     return (f"The console is how {EDCARS_NAME}'s band, rail and frames are drawn: "
             f"{kinds}. Each but {EDCARS_NAME} has a theme of its own name under "
-            "Theme, though any theme will do. Used from the next start.")
+            "Theme, though any theme will do. The desktop window changes as "
+            "soon as one is chosen, and EDAM follows on Apply.")
 
 
 def style_for_mode(mode_id: str) -> str:

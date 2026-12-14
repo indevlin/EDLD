@@ -6,6 +6,11 @@ Last updated: 20261210
 
 ## Unreleased
 
+### Changed: theme and console change without a restart
+- Choosing a console in Options › Interface redresses the window at once, in place: the band, rail and frames, their margins and faces, the Helm's buttons, the dialogs it opens and Options itself. Nothing is rebuilt, so every window keeps its page, tab and scroll.
+- Choosing a theme redraws every window's rows in it too, not only the chrome, and no longer restarts EDLD on Apply. The terminal's theme does the same.
+- Apply keeps the choice; Cancel, or Escape, puts back what the window wore when Options opened.
+
 ### Fixed: the terminal closed on opening Options
 - Moving from one page of Options to the next closed the terminal window: the Overlay page offered a panel's own Shows choice (the alerts panel's 1 line or 3 lines) as Session, Career or Both, and a saved value the list did not hold stopped the window. The panel's own choices are offered, and every list in the terminal opens on its first choice, or blank, when a saved value is no longer one of them.
 

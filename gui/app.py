@@ -652,11 +652,24 @@ class EdldWindow(QMainWindow):
                     self._github_repo, theme=self._theme).exec()
 
     def apply_theme(self, theme: str) -> None:
-        """Restyle the whole window — used for the Appearance tab's preview."""
+        """Restyle the whole window in ``theme``, as soon as it is chosen."""
         self._theme = theme
-        self.setStyleSheet(self._sheet(theme))
         if getattr(self, "_edcars", None) is not None:
             self._edcars.set_theme(theme)
+        self._restyle_open()
+
+    def apply_console(self, console: str) -> None:
+        """Dress the window and its dialogs as ``console``, as soon as it is chosen."""
+        if getattr(self, "_edcars", None) is not None:
+            self._edcars.set_console(console)
+        self._restyle_open()
+
+    def _restyle_open(self) -> None:
+        self.setStyleSheet(self._sheet(self._theme))
+        sell = getattr(self, "_sell_dialog", None)
+        if sell is not None:
+            from gui.edcars import dialog_qss
+            sell.setStyleSheet(stylesheet(self._theme) + dialog_qss(self._theme))
 
     def _sheet(self, theme: str) -> str:
         """The window's style sheet: the theme's, and, from EDCARS, the

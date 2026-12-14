@@ -92,7 +92,6 @@ _RESTART_KEYS: dict[str, set[str]] = {
     "Settings": {"JournalFolder"},
     "Discord":  {"WebhookURL", "UserID", "Identity",
                  "ForumChannel", "ThreadCmdrNames", "Timestamp"},
-    "UI":       {"Theme"},
     "EDDN":     {"Enabled", "TestMode"},
     "EDSM":     {"Enabled", "ApiKey"},
     "EDAstro":  {"Enabled", "UploadCarrierEvents"},
@@ -228,6 +227,10 @@ class PreferencesDialog(QDialog):
         self._pending: dict[tuple[str, str], object] = {}
         self._restart_required = False
         self._fill = None
+        # What the window wore when opened: Cancel puts it back.
+        from core import edcars as _edcars
+        self._opened = (theme, _edcars.console_of(self._cfg.ui_cfg or {}))
+        self._wearing = self._opened
 
         self.setWindowTitle("Options")
         self.setMinimumSize(780, 640)
@@ -319,6 +322,7 @@ class PreferencesDialog(QDialog):
         apply_btn.setProperty("role", "primary")
         cancel.clicked.connect(self.reject)
         apply_btn.clicked.connect(self._apply_changes)
+        self._caps_buttons = (cancel, apply_btn)
         if self._edcars:
             from gui.edcars import caps_font
             for b in (cancel, apply_btn):
@@ -589,10 +593,10 @@ class PreferencesDialog(QDialog):
     def _tab_appearance(self) -> QWidget:
         ui = self._cfg.ui_cfg
         page, lay = _scroll_page()
-        lay.addWidget(_section("THEME  (⚠ restart required to persist)"))
+        lay.addWidget(_section("THEME"))
         lay.addWidget(_note(
-            "The window restyles immediately when a theme is chosen; the "
-            "choice is written to config.toml on Apply."))
+            "The window restyles as soon as a theme is chosen. Apply keeps "
+            "it; Cancel puts the last one back."))
 
         box = QComboBox()
         options = list(THEME_CHOICES)
@@ -612,11 +616,7 @@ class PreferencesDialog(QDialog):
         def _theme_changed() -> None:
             val = str(box.currentData())
             self._record("UI", "Theme", val)
-            # Immediate preview, matching the TUI's live restyle.
-            applier = getattr(parent_window(self), "apply_theme", None)
-            if callable(applier):
-                applier(val)
-            self._restyle(val)
+            self._wear(val, self._wearing[1])
 
         box.currentIndexChanged.connect(lambda _i: _theme_changed())
         lay.addWidget(box)
@@ -767,8 +767,11 @@ class PreferencesDialog(QDialog):
         lay.addLayout(form)
         form.addRow("New urgent alert", self._choice_pairs(
             _edcars.alert_mode_of(ui), "UI", _edcars.ALERTS_KEY, _edcars.ALERT_MODES))
-        form.addRow("Console", self._choice_pairs(
-            _edcars.console_of(ui), "UI", _edcars.CONSOLE_KEY, _edcars.console_choices()))
+        console = self._choice_pairs(
+            _edcars.console_of(ui), "UI", _edcars.CONSOLE_KEY, _edcars.console_choices())
+        console.currentIndexChanged.connect(
+            lambda _i, b=console: self._wear(self._wearing[0], str(b.currentData())))
+        form.addRow("Console", console)
         lay.addWidget(_note(_edcars.console_note()))
 
         lay.addStretch(1)
@@ -972,6 +975,36 @@ class PreferencesDialog(QDialog):
 
     def _show_error(self, msg: str) -> None:
         self._restart_note.setText(msg)
+
+    # ── Theme and console, live ───────────────────────────────────────────────
+
+    def _wear(self, theme: str, console: str) -> None:
+        """Redraw the window and this dialog in ``theme`` and ``console``."""
+        was_theme, was_console = self._wearing
+        self._wearing = (theme, console)
+        main = parent_window(self)
+        if console != was_console:
+            applier = getattr(main, "apply_console", None)
+            if callable(applier):
+                applier(console)
+            else:
+                from gui import consoles as C
+                C.set_active(console)
+            if self._edcars:
+                from gui.edcars import caps_font
+                for b in list(self._nav.buttons()) + list(self._caps_buttons):
+                    b.setFont(caps_font(11))
+        if theme != was_theme:
+            applier = getattr(main, "apply_theme", None)
+            if callable(applier):
+                applier(theme)
+        self._theme = theme
+        self._restyle(theme)
+
+    def reject(self) -> None:
+        if self._wearing != self._opened:
+            self._wear(*self._opened)
+        super().reject()
 
 
 def parent_window(widget):

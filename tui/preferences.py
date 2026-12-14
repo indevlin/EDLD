@@ -82,7 +82,6 @@ _RESTART_KEYS: dict[str, set[str]] = {
     "Settings": {"JournalFolder"},
     "Discord":  {"WebhookURL", "UserID", "Identity",
                  "ForumChannel", "ThreadCmdrNames", "Timestamp"},
-    "UI":       {"Theme"},
     "EDDN":     {"Enabled", "TestMode"},
     "EDSM":     {"Enabled", "ApiKey"},
     "EDAstro":  {"Enabled", "UploadCarrierEvents"},
@@ -109,8 +108,8 @@ class PreferencesScreen(ModalScreen):
     """Full-screen preferences overlay — Ctrl+O to open, Escape to cancel."""
 
     BINDINGS = [
-        Binding("escape", "dismiss", "Close"),
-        Binding("ctrl+o", "dismiss", "Close"),
+        Binding("escape", "cancel", "Close"),
+        Binding("ctrl+o", "cancel", "Close"),
         Binding("ctrl+pagedown", "step_page(1)", "Next page", show=False),
         Binding("ctrl+pageup", "step_page(-1)", "Previous page", show=False),
     ]
@@ -124,6 +123,9 @@ class PreferencesScreen(ModalScreen):
         self._cfg     = core.cfg
         self._pending: dict[tuple[str, str], object] = {}
         self._restart_required = False
+        # The theme drawn when the screen opened: Cancel puts it back.
+        self._opened_theme = str((self._cfg.ui_cfg or {}).get("Theme", "default") or "default")
+        self._shown_theme = self._opened_theme
         # What each control held when the screen opened.
         self._baseline: dict[tuple[str, str], object] = {}
         self._settled = False
@@ -232,8 +234,10 @@ class PreferencesScreen(ModalScreen):
 
                     # ── Appearance ────────────────────────────────────────────
                     with VerticalScroll(id="pref-tab-appearance", classes="pref-page"):
-                        yield Label("THEME  (⚠ restart required to persist; "
-                                    "previews immediately)", classes="pref-section")
+                        yield Label("THEME", classes="pref-section")
+                        yield Label("Restyles as soon as a theme is chosen. Apply "
+                                    "keeps it; Cancel puts the last one back.",
+                                    classes="pref-note")
                         from tui.theme import list_custom_themes
                         # The shared list, not one of this file's own: a copy
                         # here had fallen behind and left out Elite Dangerous,
@@ -552,14 +556,7 @@ class PreferencesScreen(ModalScreen):
         if wid == "app-theme":
             val = str(event.value)
             self._record("UI", "Theme", val)
-            # Immediate preview
-            try:
-                from tui.theme import build_css
-                app = self.app
-                app.CSS = build_css(val)
-                app.refresh_css()
-            except Exception:
-                pass
+            self._show_theme(val)
 
         _BOOL_MAP: dict[str, tuple[str, str]] = {
             "g-utc":          ("Settings",  "UseUTC"),
@@ -666,7 +663,7 @@ class PreferencesScreen(ModalScreen):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         bid = str(event.button.id or "")
         if bid == "btn-pref-cancel":
-            self.dismiss(None)
+            self.action_cancel()
         elif bid == "btn-pref-apply":
             self._apply_changes()
         elif bid == "btn-capi-connect":
@@ -841,6 +838,24 @@ class PreferencesScreen(ModalScreen):
             except Exception:
                 pass
             self.dismiss(None)
+
+    def _show_theme(self, theme: str) -> None:
+        """Redraw the whole terminal in ``theme``."""
+        if theme == self._shown_theme:
+            return
+        self._shown_theme = theme
+        try:
+            from tui.theme import build_css
+            app = self.app
+            app.CSS = build_css(theme)
+            app._theme = theme
+            app.refresh_css()
+        except Exception:
+            pass
+
+    def action_cancel(self) -> None:
+        self._show_theme(self._opened_theme)
+        self.dismiss(None)
 
     def _show_error(self, msg: str) -> None:
         # Show briefly in the restart note label
