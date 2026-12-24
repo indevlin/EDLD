@@ -34,7 +34,10 @@ _WHOLE_FILE_AT = 48
 _OLD_NAME = re.compile(r"Journal\.(\d{2})(\d{2})(\d{2})(\d{6})\.(\d+)\.log$")
 #: The live game's journals, new style and old. Beta and alpha builds write
 #: JournalBeta.* and JournalAlpha.* beside them: another server, not read.
-_LIVE_NAME = re.compile(r"Journal\.(?:\d{4}-\d{2}-\d{2}T\d{6}|\d{12})\.\d+\.log$")
+_LIVE_NAME = re.compile(
+    r"Journal\.(?:\d{4}-\d{2}-\d{2}T\d{6}|\d{8}T\d{6}|\d{12})\.\d+\.log$")
+# Odyssey before Update 11: Journal.20220315T145101.01.log
+_COMPACT_NAME = re.compile(r"Journal\.(\d{4})(\d{2})(\d{2})T(\d{6})\.(\d+)\.log$")
 
 
 def is_live_journal(name: str) -> bool:
@@ -59,12 +62,17 @@ def journal_files(journal_dir) -> list[Path]:
 def journal_sort_key(name: str) -> str:
     """Chronological order for journal file names, old style and new.
 
-    New: ``Journal.2026-10-14T205310.01.log``.
+    New: ``Journal.2026-10-14T205310.01.log``. Old: ``Journal.210813193839.01.log``
+    and ``Journal.20220315T145101.01.log``, put in the new form.
     """
     m = _OLD_NAME.match(name)
     if m:
         yy, mm, dd, hms, part = m.groups()
         return f"Journal.20{yy}-{mm}-{dd}T{hms}.{part}.log"
+    m = _COMPACT_NAME.match(name)
+    if m:
+        yyyy, mm, dd, hms, part = m.groups()
+        return f"Journal.{yyyy}-{mm}-{dd}T{hms}.{part}.log"
     return name
 
 

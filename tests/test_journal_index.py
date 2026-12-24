@@ -374,3 +374,29 @@ def test_two_runs_sharing_one_index_add_each_line_once(jdir, tmp_path):
         t.join()
     assert a.count({"Died"}) == b.count({"Died"}) == 50
     assert list(b.events()) == _direct(jdir)
+
+
+def test_all_three_name_styles_sort_by_their_time(tmp_path):
+    from core.journal_index import is_live_journal, journal_files
+    names = [
+        "Journal.2026-12-24T090849.01.log",
+        "Journal.221111091530.01.log",        # 2022-11-11, old style
+        "Journal.2022-10-29T092145.01.log",
+        "Journal.221029094713.01.log",         # same day, old style, later
+        "Journal.20220315T145101.01.log",      # Odyssey before Update 11
+        "Journal.210813193839.01.log",
+        "Journal8653110.cache",
+        "JournalBeta.2026-12-01T100000.01.log",
+    ]
+    for n in names:
+        (tmp_path / n).write_text("")
+    assert is_live_journal("Journal.20220315T145101.01.log")
+    got = [p.name for p in journal_files(tmp_path)]
+    assert got == [
+        "Journal.210813193839.01.log",
+        "Journal.20220315T145101.01.log",
+        "Journal.2022-10-29T092145.01.log",
+        "Journal.221029094713.01.log",
+        "Journal.221111091530.01.log",
+        "Journal.2026-12-24T090849.01.log",
+    ]

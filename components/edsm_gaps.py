@@ -34,9 +34,9 @@ def journal_jumps(journal_dir: Path, since: datetime) -> list[dict]:
     """Every FSDJump and CarrierJump in the journals since ``since``, each
     carrying the ship and game version current when it was written."""
     out: list[dict] = []
-    from core.journal_index import journal_files
+    from core.journal_index import journal_files, journal_sort_key
     for path in journal_files(journal_dir):
-        m = _NAME_RE.search(path.name)
+        m = _NAME_RE.search(journal_sort_key(path.name))
         if m:
             try:
                 day = datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)

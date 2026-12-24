@@ -74,16 +74,9 @@ def commodity_key(token: str) -> str:
 
 
 def journal_sort_key(path: Path) -> str:
-    """Chronological order for journal file names, old style and new.
-
-    New: ``Journal.2026-10-14T205310.01.log``.
-    """
-    name = path.name
-    m = re.match(r"Journal\.(\d{2})(\d{2})(\d{2})(\d{6})\.(\d+)\.log$", name)
-    if m:
-        yy, mm, dd, hms, part = m.groups()
-        return f"Journal.20{yy}-{mm}-{dd}T{hms}.{part}.log"
-    return name
+    """Chronological order for journal file names, every style."""
+    from core.journal_index import journal_sort_key as _key
+    return _key(path.name)
 
 
 def fresh_state() -> dict:

@@ -21,22 +21,19 @@ from core import debug as _dbg
 UPLOADERS = ("eddn", "edsm", "edastro", "inara")
 CATCHUP_DAYS = 30
 HEAD_LINES = 60
-_NAME_RE = re.compile(r"^Journal\.(\d{4}-\d{2}-\d{2}T\d{6}|\d{12})\.\d{2}\.log$")
 
 _done = False
 
 
 def _stamp(name: str) -> str:
-    s = _NAME_RE.match(name).group(1)
-    return s.replace("-", "").replace("T", "") if "T" in s else "20" + s
+    """YYYYMMDDHHMMSS from a journal name of any style."""
+    from core.journal_index import journal_sort_key
+    return journal_sort_key(name)[8:25].replace("-", "").replace("T", "")
 
 
 def journal_files(journal_dir: Path) -> list[Path]:
-    try:
-        files = [p for p in Path(journal_dir).iterdir() if _NAME_RE.match(p.name)]
-    except OSError:
-        return []
-    return sorted(files, key=lambda p: (_stamp(p.name), p.name))
+    from core.journal_index import journal_files as _files
+    return _files(journal_dir)
 
 
 def _head(path: Path) -> tuple[str | None, int | None]:
