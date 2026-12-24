@@ -4,7 +4,11 @@ Last updated: 20261223
 
 ---
 
-## Released in 20261223
+## Unreleased
+
+### Fixed: stuck on an old journal
+- EDLD could watch an old journal instead of the game's newest, showing a ship and system from long ago and never updating until a restart, which only refreshed what Frontier's servers send (Assets). It picked the newest journal by its name, and two kinds of name sort after every current one: the game's old style (`Journal.210518183015.01.log`, before 2021), and beta builds' `JournalBeta.*` and `JournalAlpha.*`. It now picks by the time in the name, old style and new.
+- Beta and alpha journals, from another server, are no longer read at all: not by the live monitor, the journal index (which drops any it already held), history import, the hold, or the dossier. Backups still keep them.
 
 ### Added: hazardous cargo, and black markets for it
 - While the hold (ship or SRV) carries hazardous cargo, goods that are stolen or illegal at some market, the Cargo tab ends with **Black markets**: two lines, **Nearest** and **Nearest (Boom)** (controlling faction in Boom), each with distance, station, system, distance from the star, and "no large pad" where it applies. Fleet carriers are left out. Looked up from Spansh on reaching another system; EDAM shows it too.

@@ -32,6 +32,28 @@ _HEAD = 160
 _WHOLE_FILE_AT = 48
 
 _OLD_NAME = re.compile(r"Journal\.(\d{2})(\d{2})(\d{2})(\d{6})\.(\d+)\.log$")
+#: The live game's journals, new style and old. Beta and alpha builds write
+#: JournalBeta.* and JournalAlpha.* beside them: another server, not read.
+_LIVE_NAME = re.compile(r"Journal\.(?:\d{4}-\d{2}-\d{2}T\d{6}|\d{12})\.\d+\.log$")
+
+
+def is_live_journal(name: str) -> bool:
+    return bool(_LIVE_NAME.fullmatch(name))
+
+
+def journal_files(journal_dir) -> list[Path]:
+    """The live game's journals in ``journal_dir``, oldest first.
+
+    By the time in each name, old style and new: plain name order puts
+    ``Journal.210518183015.01.log`` after every ``Journal.2026-…`` file, and
+    ``JournalBeta.*`` after both.
+    """
+    try:
+        with os.scandir(journal_dir) as it:
+            names = [e.name for e in it if is_live_journal(e.name)]
+    except OSError:
+        return []
+    return [Path(journal_dir) / n for n in sorted(names, key=journal_sort_key)]
 
 
 def journal_sort_key(name: str) -> str:
@@ -211,7 +233,7 @@ class JournalIndex:
             with os.scandir(self.journal_dir) as it:
                 for entry in it:
                     name = entry.name
-                    if not (name.startswith("Journal") and name.endswith(".log")):
+                    if not is_live_journal(name):
                         continue
                     try:
                         st = entry.stat()

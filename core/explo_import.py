@@ -29,7 +29,6 @@ from core.body_ingest import Ingestor
 # How often to check the stop flag while reading a single (possibly huge) file.
 _STOP_CHECK_LINES = 1000
 
-_JOURNAL_GLOB = "Journal*.log"
 _TOKEN_RE = re.compile(r"Journal\.(.+?)\.\d+\.log$")
 
 
@@ -105,8 +104,9 @@ class JournalImporter:
             done = self._db.imported_journals()
         except Exception:
             done = set()
+        from core.journal_index import journal_files
         files = [
-            p for p in self._journal_dir.glob(_JOURNAL_GLOB)
+            p for p in journal_files(self._journal_dir)
             if p.name not in done and p.name not in exclude_names
         ]
         files.sort(key=journal_datetime)

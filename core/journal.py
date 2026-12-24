@@ -399,8 +399,10 @@ def windows_saved_games() -> Path | None:
 
 
 def find_latest_journal(journal_dir: Path) -> Path | None:
-    journals = sorted(journal_dir.glob("Journal*.log"), reverse=True)
-    return journals[0] if journals else None
+    """The live game's newest journal, by the time in its name."""
+    from core.journal_index import journal_files
+    journals = journal_files(journal_dir)
+    return journals[-1] if journals else None
 
 
 def trace(message: str, trace_mode: bool = False) -> None:
@@ -631,12 +633,9 @@ def bootstrap_last_session_end(
     Sets ``state.last_shutdown_time`` so the ``LoadGame`` handler can compare
     against it. Left as None when no earlier journal exists.
     """
-    try:
-        journals = sorted(journal_dir.glob("Journal*.log"))
-    except OSError:
-        return
-
-    earlier = [j for j in journals if j.name < current.name]
+    from core.journal_index import journal_files, journal_sort_key
+    journals = journal_files(journal_dir)
+    earlier = [j for j in journals if journal_sort_key(j.name) < journal_sort_key(current.name)]
     if not earlier:
         return
 

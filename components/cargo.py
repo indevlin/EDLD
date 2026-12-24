@@ -255,7 +255,8 @@ class CargoPlugin(BasePlugin):
         # replay then ran over ancient journals and reported their hold — or,
         # once an empty result was allowed to stand, no hold at all.
         # find_latest_journal() has always picked by name; this now agrees.
-            journals = sorted(jdir.glob("Journal*.log"))[-4:]
+            from core.journal_index import journal_files
+            journals = journal_files(jdir)[-4:]
         except Exception:
             return
 

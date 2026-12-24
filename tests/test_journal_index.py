@@ -221,20 +221,58 @@ def test_holdings_and_discoveries_ask_for_every_event_they_read():
 
 
 def test_no_history_reader_globs_the_journals_any_more():
-    """Every full-history reader goes through the index. What is left reading
-    files directly reads one or a few: the newest journal (find_latest_journal,
-    the session-end check), the last four for the hold (cargo), the backups,
-    the EDSM gap check (a window of days) and the dossier's own incremental
-    ledger."""
-    allowed = {"core/journal.py": 2, "components/cargo.py": 1, "components/backups.py": 1,
-               "components/edsm_gaps.py": 1, "core/dossier/ledger.py": 1,
-               "core/explo_import.py": 1}
+    """Every reader goes through the index or journal_files(), which know the
+    live game's journals and their order. Only the backups glob, on purpose:
+    they keep every file the game wrote, beta included."""
+    allowed = {"components/backups.py": 1}
     found = {}
     for path in list(ROOT.glob("core/**/*.py")) + list(ROOT.glob("components/*.py")) + [ROOT / "edld.py"]:
         n = len(re.findall(r'glob\(\s*["\']Journal\*\.log|_JOURNAL_GLOB\s*=', path.read_text(encoding="utf-8")))
         if n:
             found[str(path.relative_to(ROOT))] = n
     assert found == allowed
+
+
+# ── Which journal is newest ─────────────────────────────────────────────────
+
+def _mixed(tmp_path):
+    d = tmp_path / "mixed"
+    d.mkdir()
+    for name in ("Journal.210518183015.01.log", "Journal.2026-01-26T190000.01.log",
+                 "Journal.2026-12-23T061200.01.log", "Journal.2026-12-23T061200.02.log",
+                 "JournalBeta.2026-01-20T120000.01.log", "JournalAlpha.2026-02-01T120000.01.log",
+                 "Journal.notes.log"):
+        _write(d / name, [_ev("Fileheader"), _ev("Location", StarSystem=name)])
+    return d
+
+
+def test_the_newest_journal_is_newest_by_its_time_not_its_name(tmp_path):
+    """An old-style name, or a beta journal, sorts after every current one by
+    name: the live monitor then sat on it and never saw the game again."""
+    from core.journal import find_latest_journal
+    from core.journal_index import journal_files
+    d = _mixed(tmp_path)
+    assert find_latest_journal(d).name == "Journal.2026-12-23T061200.02.log"
+    assert [p.name for p in journal_files(d)] == [
+        "Journal.210518183015.01.log", "Journal.2026-01-26T190000.01.log",
+        "Journal.2026-12-23T061200.01.log", "Journal.2026-12-23T061200.02.log"]
+
+
+def test_beta_journals_are_not_indexed_and_are_dropped_if_they_were(tmp_path):
+    from core.journal_index import JournalIndex
+    d = _mixed(tmp_path)
+    idx = JournalIndex(d, tmp_path / "index.sqlite3")
+    assert all(n.startswith("Journal.") and "notes" not in n for n in idx.files())
+    last = idx.last(("Location",))
+    assert last[1]["StarSystem"] == "Journal.2026-12-23T061200.02.log", "the newest event is the live game's"
+    # An index built before beta journals were left out loses them.
+    db = idx._open()
+    db.execute("INSERT INTO files (name, sort, size, mtime, head) VALUES (?,?,0,0,?)",
+               ("JournalBeta.2026-01-20T120000.01.log", "JournalBeta.2026-01-20T120000.01.log", b""))
+    db.commit()
+    idx._seen = {}
+    idx._refresh()
+    assert "JournalBeta.2026-01-20T120000.01.log" not in idx.files()
 
 
 # ── Journal History: the checkpoint ─────────────────────────────────────────

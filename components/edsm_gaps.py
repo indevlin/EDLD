@@ -34,7 +34,8 @@ def journal_jumps(journal_dir: Path, since: datetime) -> list[dict]:
     """Every FSDJump and CarrierJump in the journals since ``since``, each
     carrying the ship and game version current when it was written."""
     out: list[dict] = []
-    for path in sorted(Path(journal_dir).glob("Journal*.log")):
+    from core.journal_index import journal_files
+    for path in journal_files(journal_dir):
         m = _NAME_RE.search(path.name)
         if m:
             try:

@@ -137,8 +137,8 @@ class Ledger:
         Returns the number of events applied.
         """
         try:
-            files = sorted(Path(journal_dir).glob("Journal*.log"),
-                           key=journal_sort_key)
+            from core.journal_index import journal_files
+            files = journal_files(journal_dir)
         except OSError:
             return 0
         if not self.s.get("purchases_backfilled"):
