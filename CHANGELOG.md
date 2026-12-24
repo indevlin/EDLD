@@ -8,6 +8,7 @@ Last updated: 20261223
 
 ### Fixed: stuck on an old journal
 - EDLD could watch an old journal instead of the game's newest, showing a ship and system from long ago and never updating until a restart, which only refreshed what Frontier's servers send (Assets). It picked the newest journal by its name, and two kinds of name sort after every current one: the game's old style (`Journal.210518183015.01.log`, before 2021), and beta builds' `JournalBeta.*` and `JournalAlpha.*`. It now picks by the time in the name, in every style the game has used: `Journal.210518183015.01.log`, `Journal.20220315T145101.01.log` (Odyssey before Update 11, previously skipped) and `Journal.2022-03-15T145101.01.log`. The dossier, the EDSM flight log and the upload catch-up use the same order.
+- Legacy journals are no longer read either: a journal whose Fileheader shows a 3.x client (Horizons 3.8) and a time from 29 November 2022 07:00 UTC, when Update 14 split the galaxy, is Legacy play in a separate galaxy. Horizons 3.8 journals from before the split, the same commander and galaxy, are still read, as is Horizons 4.0.
 - Beta and alpha journals, from another server, are no longer read at all: not by the live monitor, the journal index (which drops any it already held), history import, the hold, or the dossier. Backups still keep them.
 
 ### Added: Force Update, Reset Player Data, and the diagnostic log in Options

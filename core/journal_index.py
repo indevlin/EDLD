@@ -44,19 +44,64 @@ def is_live_journal(name: str) -> bool:
     return bool(_LIVE_NAME.fullmatch(name))
 
 
+#: Update 14 split the galaxy: from this time a 3.x client plays Legacy, a
+#: separate galaxy, and its journals are not read.
+LEGACY_FROM = "2022-11-29T07:00:00Z"
+#: Names dated before this cannot be Legacy; a day early, as names are not UTC.
+_LEGACY_NAMES_FROM = "2022-11-28"
+_legacy: dict[str, bool] = {}
+
+
+def _first_line(path) -> bytes | None:
+    """The first whole line, or None while there is none yet."""
+    try:
+        with open(path, "rb") as f:
+            line = f.readline(8192)
+    except OSError:
+        return None
+    return line if line.endswith(b"\n") else None
+
+
+def journal_kind(path) -> str:
+    """``live``, ``legacy``, or ``unknown`` while a post-split journal has no
+    whole first line yet. Legacy: a Fileheader from a 3.x client written
+    after the split."""
+    name = Path(path).name
+    if journal_sort_key(name)[8:18] < _LEGACY_NAMES_FROM:
+        return "live"
+    key = os.fspath(path)
+    if key in _legacy:
+        return "legacy" if _legacy[key] else "live"
+    line = _first_line(path)
+    if line is None:
+        return "unknown"
+    try:
+        head = loads(line)
+    except ValueError:
+        head = None
+    legacy = (isinstance(head, dict) and head.get("event") == "Fileheader"
+              and str(head.get("gameversion", "")).startswith("3.")
+              and str(head.get("timestamp", "")) >= LEGACY_FROM)
+    _legacy[key] = legacy
+    return "legacy" if legacy else "live"
+
+
 def journal_files(journal_dir) -> list[Path]:
     """The live game's journals in ``journal_dir``, oldest first.
 
-    By the time in each name, old style and new: plain name order puts
+    By the time in each name, every style: plain name order puts
     ``Journal.210518183015.01.log`` after every ``Journal.2026-…`` file, and
-    ``JournalBeta.*`` after both.
+    ``JournalBeta.*`` after both. Legacy journals, and post-split journals
+    with no whole first line yet, are left out.
     """
     try:
         with os.scandir(journal_dir) as it:
             names = [e.name for e in it if is_live_journal(e.name)]
     except OSError:
         return []
-    return [Path(journal_dir) / n for n in sorted(names, key=journal_sort_key)]
+    base = Path(journal_dir)
+    return [base / n for n in sorted(names, key=journal_sort_key)
+            if journal_kind(base / n) == "live"]
 
 
 def journal_sort_key(name: str) -> str:
@@ -242,6 +287,8 @@ class JournalIndex:
                 for entry in it:
                     name = entry.name
                     if not is_live_journal(name):
+                        continue
+                    if journal_kind(entry.path) != "live":
                         continue
                     try:
                         st = entry.stat()

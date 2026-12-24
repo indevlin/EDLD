@@ -389,7 +389,8 @@ def test_all_three_name_styles_sort_by_their_time(tmp_path):
         "JournalBeta.2026-12-01T100000.01.log",
     ]
     for n in names:
-        (tmp_path / n).write_text("")
+        (tmp_path / n).write_text('{"timestamp":"2026-12-24T15:08:49Z","event":"Fileheader",'
+                                  '"gameversion":"4.3.0.1"}\n')
     assert is_live_journal("Journal.20220315T145101.01.log")
     got = [p.name for p in journal_files(tmp_path)]
     assert got == [
@@ -400,3 +401,62 @@ def test_all_three_name_styles_sort_by_their_time(tmp_path):
         "Journal.221111091530.01.log",
         "Journal.2026-12-24T090849.01.log",
     ]
+
+
+def _head(path, version, ts):
+    path.write_text(json.dumps({"timestamp": ts, "event": "Fileheader",
+                                "gameversion": version}) + "\n"
+                    + json.dumps({"timestamp": ts, "event": "LoadGame"}) + "\n")
+
+
+def test_legacy_journals_are_left_out(tmp_path):
+    from core import journal_index as J
+    J._legacy.clear()
+    _head(tmp_path / "Journal.221111091530.01.log", "3.8.0.407", "2022-11-11T09:15:30Z")
+    _head(tmp_path / "Journal.221128221000.01.log", "3.8.0.407", "2022-11-29T04:10:00Z")
+    _head(tmp_path / "Journal.221203120000.01.log", "3.8.0.407", "2022-12-03T12:00:00Z")
+    _head(tmp_path / "Journal.2022-12-03T130000.01.log", "4.0.0.1450", "2022-12-03T13:00:00Z")
+    _head(tmp_path / "Journal.2026-12-24T090849.01.log", "4.3.0.1", "2026-12-24T15:08:49Z")
+    got = [p.name for p in J.journal_files(tmp_path)]
+    assert got == [
+        "Journal.221111091530.01.log",          # 3.8 before the split: the live galaxy
+        "Journal.221128221000.01.log",          # 3.8 hours before the split
+        "Journal.2022-12-03T130000.01.log",     # Horizons 4.0 after it
+        "Journal.2026-12-24T090849.01.log",
+    ]
+    assert J.journal_kind(tmp_path / "Journal.221203120000.01.log") == "legacy"
+
+
+def test_a_journal_with_no_first_line_yet_waits(tmp_path):
+    from core import journal_index as J
+    J._legacy.clear()
+    p = tmp_path / "Journal.2026-12-24T090849.01.log"
+    p.write_text("")
+    assert J.journal_kind(p) == "unknown"
+    assert J.journal_files(tmp_path) == []
+    p.write_text('{"timestamp":"2026-12-24T15:08:49Z","event":"Fileheader","gameversion":"3.8.0.407"')
+    assert J.journal_kind(p) == "unknown"
+    _head(p, "3.8.0.407", "2026-12-24T15:08:49Z")
+    assert J.journal_kind(p) == "legacy"
+    assert J.journal_files(tmp_path) == []
+
+
+def test_journals_dated_before_the_split_are_not_opened(tmp_path, monkeypatch):
+    from core import journal_index as J
+    J._legacy.clear()
+    (tmp_path / "Journal.210813193839.01.log").write_text("")
+    monkeypatch.setattr(J, "_first_line", lambda path: (_ for _ in ()).throw(AssertionError))
+    assert [p.name for p in J.journal_files(tmp_path)] == ["Journal.210813193839.01.log"]
+
+
+def test_the_index_drops_legacy_journals(tmp_path):
+    from core import journal_index as J
+    J._legacy.clear()
+    jdir = tmp_path / "j"
+    jdir.mkdir()
+    _head(jdir / "Journal.2026-12-24T090849.01.log", "4.3.0.1", "2026-12-24T15:08:49Z")
+    _head(jdir / "Journal.221203120000.01.log", "3.8.0.407", "2022-12-03T12:00:00Z")
+    idx = J.JournalIndex(jdir, tmp_path / "idx.sqlite3")
+    idx._refresh()
+    names = [r[0] for r in idx._open().execute("SELECT name FROM files")]
+    assert names == ["Journal.2026-12-24T090849.01.log"]
