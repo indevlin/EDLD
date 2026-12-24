@@ -46,15 +46,17 @@ def price_source(core) -> tuple[str, str]:
             f"→ {tgt}" if tgt else "No target set")
 
 
-def _hold(rows: list, items: dict, ctx: dict) -> int:
+def _hold(rows: list, items: dict, ctx: dict, illegal: set | None = None) -> int:
     from core.ui_helpers import cargo_manifest
     freight, limpets = cargo_manifest(items, ctx)
     total = 0
+    illegal = illegal or set()
     for item in freight:
         line = item["price"] * item["count"]
         total += line
         name = ("⚠ " if item["stolen"] else "") + item["name"]
-        rows.append(_cells(name, item["count"], item["price"], line))
+        warn = item["stolen"] or item.get("key") in illegal
+        rows.append(_cells(name, item["count"], item["price"], line, "val health-warn" if warn else "val"))
     if limpets:
         rows.append(R.kv("", ""))
     for item in limpets:
@@ -64,9 +66,58 @@ def _hold(rows: list, items: dict, ctx: dict) -> int:
     return total
 
 
-def _cells(name, count, price, line):
+def _cells(name, count, price, line, classes: str = "val"):
     from core.ui_helpers import fmt_cargo_cr
-    return R.cells(name, [f"{count} t", fmt_cargo_cr(price), fmt_cargo_cr(line)])
+    return R.cells(name, [f"{count} t", fmt_cargo_cr(price), fmt_cargo_cr(line)], classes)
+
+
+def _bm_place(p: dict) -> tuple[str, str]:
+    """(value, the line under it) for one black market."""
+    from components.finder import _age_days
+    under = [p["system"]]
+    if p.get("ls") is not None:
+        under.append(f"{int(round(float(p['ls']))):,} ls")
+    if p.get("large_pad") is False:
+        under.append("no large pad")
+    age = _age_days(p.get("updated"))
+    if age is not None:
+        under.append(f"seen {age:.0f} d ago" if age >= 1 else "seen today")
+    where = "here" if p["ly"] < 0.05 else f"{p['ly']:.1f} ly"
+    return f"{where} · {p['station']}", " · ".join(under)
+
+
+def black_market_rows(core) -> list:
+    """The Black market section: what aboard needs one, and the nearest two."""
+    bm = getattr(core, "_plugins", {}).get("black_market")
+    goods = bm.flagged() if bm is not None else []
+    if not goods:
+        return []
+    rows: list = [R.kv("", ""), R.hdr("Black market")]
+    stolen = [g["name"] for g in goods if g["stolen"]]
+    illegal = [g["name"] for g in goods if g["illegal"] and not g["stolen"]]
+    if stolen:
+        rows.append(R.note("Stolen: " + ", ".join(stolen)))
+    if illegal:
+        rows.append(R.note("Illegal elsewhere: " + ", ".join(illegal)))
+    res = bm.result or {}
+    if res.get("pending") or not res:
+        rows.append(R.note("Looking up black markets…"))
+        return rows
+    if res.get("error"):
+        rows.append(R.note(res["error"]))
+    for label, key in (("Nearest", "nearest"), ("Nearest in Boom", "boom")):
+        p = res.get(key)
+        if p:
+            value, under = _bm_place(p)
+            rows += [R.kv(label, value), R.note(under, indent="  ")]
+        elif not res.get("error"):
+            why = ("none in the nearest Spansh lists" if key == "nearest" or res.get("state_known")
+                   else "Spansh did not report faction states")
+            rows.append(R.kv(label, "—"))
+            rows.append(R.note(why, indent="  "))
+    if res.get("system"):
+        rows.append(R.note(f"Looked up from {res['system']}, from what Spansh has on record."))
+    return rows
 
 
 def _table():
@@ -87,8 +138,12 @@ def cargo(core) -> Tab:
     ctx = cargo_price_context(s)
     cap_str = f"{used}/{cap} t" if cap else (f"{used} t" if used else "—")
 
+    illegal = set()
+    bm = getattr(core, "_plugins", {}).get("black_market")
+    if bm is not None:
+        illegal = bm._illegal_elsewhere()
     rows: list = [R.hdr("Ship"), _table(), R.rule()]
-    total = _hold(rows, items, ctx)
+    total = _hold(rows, items, ctx, illegal)
     rows.append(R.kv("", ""))
     rows.append(R.rule())
     rows.append(R.cells("Totals", [cap_str, "", fmt_cargo_cr(total)]))
@@ -97,13 +152,14 @@ def cargo(core) -> Tab:
         srv_items = getattr(s, "srv_cargo_items", None) or {}
         srv_used = int(getattr(s, "srv_cargo_count", 0) or 0)
         rows += [R.kv("", ""), R.hdr("SRV"), _table(), R.rule()]
-        srv_total = _hold(rows, srv_items, ctx)
+        srv_total = _hold(rows, srv_items, ctx, illegal)
         tonnage = srv_tonnage(srv_used, srv_cargo_capacity(getattr(s, "srv_type", "")))
         if srv_items:
             rows.append(R.cells("Totals", [tonnage, "", fmt_cargo_cr(srv_total)]))
         else:
             # Count-only cargo event: tonnage is known, contents are not.
             rows.append(R.cells("Carrying", [tonnage, "", fmt_cargo_cr(0)]))
+    rows += black_market_rows(core)
     return Tab("cargo", "Cargo", rows)
 
 

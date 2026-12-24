@@ -14,6 +14,8 @@ this module is given it).  Columns:
     first_seen          ISO-8601 UTC, when the commodity was first recorded
     last_updated        ISO-8601 UTC, when ``mean_price`` last changed
     updates             number of price drifts recorded since ``first_seen``
+    illegal_elsewhere   ``1`` when the game marks it illegal at other markets,
+                        ``0`` when it does not, blank before any market said
 
 Zero prices
 -----------
@@ -45,6 +47,7 @@ FIELDNAMES: list[str] = [
     "first_seen",
     "last_updated",
     "updates",
+    "illegal_elsewhere",
 ]
 
 #: Frontier wraps display keys as ``$<symbol>_name;`` — commodity names.
@@ -102,6 +105,7 @@ def row_from_item(item: dict) -> dict | None:
         "category":           cat,
         "category_localised": item.get("Category_Localised") or _pretty(cat),
         "mean_price":         max(0, _int(item.get("MeanPrice", 0))),
+        "illegal_elsewhere":  ("1" if item["IllegalElsewhere"] else "0") if "IllegalElsewhere" in item else "",
     }
 
 
@@ -132,6 +136,11 @@ class CommodityLedger:
         with self._lock:
             return {k: dict(v) for k, v in self._rows.items()}
 
+    def illegal_elsewhere(self) -> set[str]:
+        """Commodities the game marks illegal at other markets."""
+        with self._lock:
+            return {k for k, v in self._rows.items() if v.get("illegal_elsewhere") == "1"}
+
     def load(self) -> int:
         """Read the CSV into memory. Returns the number of rows loaded."""
         with self._lock:
@@ -155,6 +164,7 @@ class CommodityLedger:
                             "first_seen":         raw.get("first_seen", "") or "",
                             "last_updated":       raw.get("last_updated", "") or "",
                             "updates":            _int(raw.get("updates", 0)),
+                            "illegal_elsewhere":  raw.get("illegal_elsewhere", "") or "",
                         }
             except (OSError, csv.Error, UnicodeDecodeError) as exc:
                 self._rows = {}
@@ -204,7 +214,7 @@ class CommodityLedger:
                 # so a renamed commodity or a row recovered from a truncated
                 # file corrects itself.
                 for field in ("id", "name_localised", "category",
-                              "category_localised"):
+                              "category_localised", "illegal_elsewhere"):
                     value = incoming[field]
                     if value and value != existing.get(field):
                         existing[field] = value

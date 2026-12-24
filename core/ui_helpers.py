@@ -557,7 +557,7 @@ def cargo_manifest(items: dict, ctx: dict) -> tuple[list[dict], list[dict]]:
 
         _trace_price(key, mode, gal, tgt, gal_avg, tgt_sell, docked_sell, price)
 
-        row = dict(name=name, count=count, price=price,
+        row = dict(key=key, name=name, count=count, price=price,
                    stolen=bool(info.get("stolen", False)))
         (limpets if is_limpet(name) else freight).append(row)
 
