@@ -35,6 +35,8 @@ class FakeState:
         self.cargo_target_market_name = kw.get("target_name", "")
         self.cargo_mean_prices = kw.get("mean_prices", {}) or {}
         self.cargo_price_galactic = kw.get("pinned", False)
+        self.cargo_items = kw.get("cargo", {}) or {}
+        self.srv_cargo_items = {}
 
 
 def market(station, system, comms, station_type=""):
@@ -302,19 +304,21 @@ def test_all_three_surfaces_agree_on_the_same_table():
 
 # ── The popups render it ──────────────────────────────────────────────────────
 
-TABLE = {
-    "mode": "station",
-    "source_label": "Al Saud Ring · Borfor",
-    "rows": [
-        {"name": "Iridium", "price": 542736, "mineable": False},
-        {"name": "Rhodplumsite", "price": 444758, "mineable": True},
-        {"name": "Low Temp. Diamonds", "price": 350291, "mineable": True},
-    ],
-}
-MINEABLE_IN_TABLE = ["Rhodplumsite", "Low Temp. Diamonds"]
+def _station_table(cargo=None):
+    st = FakeState(market=market("Al Saud Ring", "Borfor", {
+        "iridium": {"name_local": "Iridium", "sell_price": 542736, "mean_price": 1},
+        "rhodplumsite": {"name_local": "Rhodplumsite", "sell_price": 444758, "mean_price": 1},
+        "lowtemperaturediamond": {"name_local": "Low Temp. Diamonds", "sell_price": 350291, "mean_price": 1},
+    }), cargo=cargo)
+    return sell_table(st, LEDGER)
 
 
-def _render_modal(table, size=(70, 24), press=()):
+TABLE = _station_table({"rhodplumsite": {"count": 12, "name_local": "Rhodplumsite"},
+                        "coffee": {"count": 2, "stolen": True, "name_local": "Coffee"}})
+TAB_TITLES = ["Current Cargo", "Mining", "Rhining", "Commodities", "Bartender", "Black Market"]
+
+
+def _render_modal(table, size=(110, 30), press=(), pane="cargo", sorts=None, saved=None):
     """Boot the modal inside a real Textual app against the real stylesheet.
     """
     import asyncio
@@ -332,7 +336,8 @@ def _render_modal(table, size=(70, 24), press=()):
     async def _run():
         app = _Host()
         async with app.run_test(size=size) as pilot:
-            await app.push_screen(SellModal(table))
+            await app.push_screen(SellModal(table, sorts=sorts,
+                                            on_sort=(lambda *a: saved.append(a)) if saved is not None else None))
             await pilot.pause()
             for key in press:
                 await pilot.press(key)
@@ -340,16 +345,11 @@ def _render_modal(table, size=(70, 24), press=()):
             out["lines"] = ["".join(seg.text for seg in strip).rstrip()
                             for strip in app.screen._compositor.render_strips()]
             out["stack"] = list(app.screen_stack)
-            # Query the modal screen, not the app: app.query() searches the
-            # default screen and would quietly find nothing here.
-            # Scoped to the visible pane: both tabs are composed, so an
-            # app-wide query would mix the mineable rows in with the rest and
-            # the alignment assertions below would compare across panes.
-            pane = app.screen.query_one("#sell-rows-mineable")
-            out["regions"] = {
-                cls: [w.region for w in pane.query(f".{cls}")]
-                for cls in ("sell-name", "sell-price")
-            }
+            # Scoped to one pane: every tab is composed, so an app-wide query
+            # would compare cells across panes.
+            box = app.screen.query_one(f"#sell-rows-{pane}")
+            out["regions"] = {cls: [w.region for w in box.query(f".{cls}")] for cls in ("sell-name", "sell-price")}
+            out["names"] = [str(w.render()) for w in box.query(".sell-name")]
             out["tabs"] = [str(t.label) for t in app.screen.query("Tab")]
             out["active"] = app.screen.query_one("#sell-tabs").active
             out["width"] = app.screen.size.width
@@ -357,39 +357,54 @@ def _render_modal(table, size=(70, 24), press=()):
     return out
 
 
-def test_the_tui_popup_draws_the_heading_and_the_mineable_rows():
+def test_the_tui_popup_draws_the_heading_and_opens_on_current_cargo():
     out = _render_modal(TABLE)
     screen = "\n".join(out["lines"])
     assert "Al Saud Ring" in screen
-    for name in MINEABLE_IN_TABLE:
-        assert name in screen
-    assert "444,758 cr" in screen
+    assert out["active"] == "sell-tab-cargo"
+    assert "Rhodplumsite" in screen and "444,758 cr" in screen
+    assert "⚠ Coffee" in screen, "stolen cargo stays marked"
 
 
-def test_the_tui_popup_opens_on_mineable_not_on_everything():
-    """The default tab is the whole point: arriving with a hold of ore, the
-    answer wanted is about ore, not about the 300 things not being carried."""
-    out = _render_modal(TABLE)
-    assert out["active"] == "sell-tab-mineable"
-    # Iridium is the most valuable thing in the market and cannot be mined,
-    # so its absence from the opening screen is the assertion that matters.
-    assert "Iridium" not in "\n".join(out["lines"])
-
-
-def test_the_tui_tabs_are_named_and_counted():
+def test_the_tui_tabs_are_named_ordered_and_counted():
     tabs = _render_modal(TABLE)["tabs"]
-    assert tabs == ["Mineable (2)", "All Items (3)"]
+    assert [t.rsplit(" (", 1)[0] for t in tabs] == TAB_TITLES
+    assert tabs[0] == "Current Cargo (2)"
+    assert tabs[1] == "Mining (42)" and tabs[2] == "Rhining (37)"
 
 
-def test_switching_to_all_items_shows_what_mineable_hid():
-    out = _render_modal(TABLE, press=["right"])
-    assert out["active"] == "sell-tab-all"
-    assert "Iridium" in "\n".join(out["lines"])
+def test_every_tab_opens_a_to_z():
+    for tab in TABLE["tabs"]:
+        names = [str(r.get("name") or r.get("item")).lstrip("⚠ ").lower() for r in tab["rows"]]
+        assert names == sorted(names), tab["id"]
+
+
+def test_mining_lists_what_the_market_does_not_buy_too():
+    out = _render_modal(TABLE, press=["right"], pane="mining")
+    assert out["active"] == "sell-tab-mining"
+    assert "Painite" in out["names"], "a complete list, priced or not"
+    screen = "\n".join(out["lines"])
+    assert "Alexandrite" in screen and "—" in screen
+
+
+def test_a_number_key_sorts_and_the_choice_is_reported():
+    saved = []
+    out = _render_modal(TABLE, press=["right", "2"], pane="mining", saved=saved)
+    assert saved == [("mining", "price", True)], "a price heading sorts highest first"
+    assert out["names"][:2] == ["Rhodplumsite", "Low Temp. Diamonds"]
+    out = _render_modal(TABLE, press=["right", "2", "2"], pane="mining", saved=(saved := []))
+    assert saved[-1] == ("mining", "price", False)
+
+
+def test_a_remembered_sort_is_where_the_tab_opens():
+    out = _render_modal(TABLE, press=["right"], pane="mining", sorts={"mining": ["price", True]})
+    assert out["names"][:2] == ["Rhodplumsite", "Low Temp. Diamonds"]
+    assert "Sell ▼" in "\n".join(out["lines"])
 
 
 def test_no_tui_price_is_laid_out_off_screen():
     """Every price cell has to land inside the modal, not past its edge."""
-    out = _render_modal(TABLE)
+    out = _render_modal(TABLE, press=["right"], pane="mining")
     assert out["regions"]["sell-price"], "no price cells were laid out at all"
     for region in out["regions"]["sell-price"]:
         assert region.right <= out["width"], (
@@ -398,32 +413,21 @@ def test_no_tui_price_is_laid_out_off_screen():
 
 
 def test_the_tui_price_column_is_aligned():
-    """All prices share one right edge — a ragged column is unreadable at a
-    glance, which is the only thing this popup is for."""
-    rights = {r.right for r in _render_modal(TABLE)["regions"]["sell-price"]}
+    """All prices share one right edge."""
+    rights = {r.right for r in _render_modal(TABLE, press=["right"], pane="mining")["regions"]["sell-price"]}
     assert len(rights) == 1, f"price column is ragged: {sorted(rights)}"
 
 
-def test_the_tui_popup_says_how_to_close_itself():
-    assert "Ctrl+S" in "\n".join(_render_modal(TABLE)["lines"])
+def test_the_tui_popup_says_how_to_close_and_sort():
+    screen = "\n".join(_render_modal(TABLE)["lines"])
+    assert "Ctrl+S" in screen and "1–4" in screen
 
 
-def test_an_empty_tui_popup_explains_itself_rather_than_showing_nothing():
-    screen = "\n".join(_render_modal(
-        {"source_label": GALACTIC_LABEL, "rows": []})["lines"])
-    assert GALACTIC_LABEL in screen
-    assert "No mineable goods bought here." in screen
-
-
-def test_a_market_with_no_ore_says_so_rather_than_looking_broken():
-    """An empty Mineable tab beside a full All Items tab is a real answer —
-    this market buys no ore — and must not read as a failure to load."""
-    ore_free = {"source_label": "X", "rows": [
-        {"name": "Beer", "price": 500, "mineable": False}]}
-    out = _render_modal(ore_free)
+def test_an_empty_hold_explains_itself_rather_than_showing_nothing():
+    out = _render_modal(sell_table(FakeState(), {}))
     screen = "\n".join(out["lines"])
-    assert "No mineable goods bought here." in screen
-    assert out["tabs"] == ["Mineable (0)", "All Items (1)"]
+    assert GALACTIC_LABEL in screen
+    assert "The hold is empty." in screen
 
 
 def test_the_tui_modal_closes_on_both_of_its_keys():
@@ -495,43 +499,32 @@ def qapp():
     yield app
 
 
-def test_the_gui_popup_draws_the_heading_and_both_tabs(qapp):
+def test_the_gui_popup_draws_the_heading_and_six_tabs(qapp):
     from gui.sell_dialog import SellDialog
     dlg = SellDialog(None, TABLE, theme="default")
     assert dlg._heading.text() == TABLE["source_label"]
-
-    for grid in (dlg._mineable, dlg._all):
-        assert grid.columnCount() == 2, "two columns and no more"
-        assert [grid.horizontalHeaderItem(i).text() for i in range(2)] == \
-            ["Commodity", "Sell"]
-
-    assert [dlg._all.item(r, 0).text() for r in range(dlg._all.rowCount())] == \
-        [row["name"] for row in TABLE["rows"]]
-    assert dlg._all.item(0, 1).text() == "542,736 cr"
-    assert [dlg._mineable.item(r, 0).text()
-            for r in range(dlg._mineable.rowCount())] == MINEABLE_IN_TABLE
-
-
-def test_the_gui_popup_opens_on_mineable(qapp):
-    from gui.sell_dialog import SellDialog
-    dlg = SellDialog(None, TABLE, theme="default")
+    assert [dlg._tabs.tabText(i).rsplit(" (", 1)[0] for i in range(dlg._tabs.count())] == TAB_TITLES
     assert dlg._tabs.currentIndex() == 0
-    assert dlg._tabs.currentWidget() is dlg._mineable
-    assert [dlg._tabs.tabText(i) for i in range(2)] == \
-        ["Mineable (2)", "All Items (3)"]
+    grid = dlg.grid("mining")
+    assert [grid.horizontalHeaderItem(i).text() for i in range(grid.columnCount())] == ["Commodity ▲", "Sell"]
+    cargo = dlg.grid("cargo")
+    assert [cargo.horizontalHeaderItem(i).text() for i in range(3)] == ["Commodity ▲", "Tons", "Sell"]
+    assert [cargo.item(r, 0).text() for r in range(cargo.rowCount())] == ["⚠ Coffee", "Rhodplumsite"]
+    bar = dlg.grid("bartender")
+    assert [bar.horizontalHeaderItem(i).text() for i in range(4)] == ["Item ▲", "Kind", "Held", "Last paid"]
 
 
-def test_the_gui_price_column_is_right_aligned(qapp):
+def test_the_gui_number_columns_are_right_aligned(qapp):
     from PySide6.QtCore import Qt as _Qt
 
     from gui.sell_dialog import SellDialog
-    # The dialog is bound to a name, not chained through: dropping the last
-    # Python reference takes the C++ object with it and the next call on the
-    # table raises "already deleted".
+    # Bound to a name: dropping the last reference deletes the C++ object.
     dlg = SellDialog(None, TABLE, theme="default")
-    for grid in (dlg._mineable, dlg._all):
-        for r in range(grid.rowCount()):
-            assert grid.item(r, 1).textAlignment() & _Qt.AlignRight
+    grid = dlg.grid("cargo")
+    for r in range(grid.rowCount()):
+        assert not grid.item(r, 0).textAlignment() & _Qt.AlignRight
+        assert grid.item(r, 1).textAlignment() & _Qt.AlignRight
+        assert grid.item(r, 2).textAlignment() & _Qt.AlignRight
 
 
 def test_the_gui_popup_binds_its_own_close_key(qapp):
@@ -543,21 +536,30 @@ def test_the_gui_popup_binds_its_own_close_key(qapp):
     assert "Ctrl+S" in keys, "the key that opens it does not close it"
 
 
-def test_the_gui_popup_can_be_refilled_in_place(qapp):
-    """The window is reused between openings, so a stale table left behind
-    would quote a market the commander has long since left."""
+def test_a_gui_heading_click_sorts_and_reverses(qapp):
     from gui.sell_dialog import SellDialog
-    dlg = SellDialog(None, TABLE, theme="default")
-    dlg.set_table({"source_label": GALACTIC_LABEL, "rows": [
-        {"name": "Gold", "price": 47113, "mineable": True}]})
-    assert dlg._heading.text() == GALACTIC_LABEL
-    assert dlg._all.rowCount() == 1
-    assert dlg._all.item(0, 0).text() == "Gold"
-    # Both tabs and both counts are refilled, not just the visible one.
-    assert dlg._mineable.rowCount() == 1
-    assert [dlg._tabs.tabText(i) for i in range(2)] == \
-        ["Mineable (1)", "All Items (1)"]
-    assert dlg._tabs.currentIndex() == 0, "a refill must land back on Mineable"
+    saved = []
+    dlg = SellDialog(None, TABLE, theme="default", on_sort=lambda *a: saved.append(a))
+    grid = dlg.grid("mining")
+    assert grid.item(0, 0).text() == "Alexandrite", "opens A to Z"
+    grid.horizontalHeader().sectionClicked.emit(1)
+    assert [grid.item(r, 0).text() for r in range(2)] == ["Rhodplumsite", "Low Temp. Diamonds"]
+    assert grid.horizontalHeaderItem(1).text() == "Sell ▼"
+    assert grid.item(grid.rowCount() - 1, 1).text() == "—", "unpriced rows last"
+    grid.horizontalHeader().sectionClicked.emit(1)
+    assert grid.item(0, 0).text() == "Low Temp. Diamonds"
+    grid.horizontalHeader().sectionClicked.emit(0)
+    assert grid.item(0, 0).text() == "Alexandrite"
+    assert saved == [("mining", "price", True), ("mining", "price", False), ("mining", "name", False)]
+
+
+def test_a_remembered_gui_sort_survives_a_refill(qapp):
+    from gui.sell_dialog import SellDialog
+    dlg = SellDialog(None, TABLE, theme="default", sorts={"mining": ["price", True]})
+    assert dlg.grid("mining").item(0, 0).text() == "Rhodplumsite"
+    dlg.set_table(_station_table())
+    assert dlg.grid("mining").item(0, 0).text() == "Rhodplumsite"
+    assert dlg._tabs.tabText(0) == "Current Cargo (0)", "every tab refilled, not just the visible one"
 
 
 def test_the_gui_toggle_opens_then_closes_one_window(qapp):
@@ -645,6 +647,13 @@ def test_the_real_gui_menu_carries_the_entry(qapp):
     ("Water",             "$MARKET_category_chemicals;"),
     ("Liquid oxygen",     "$MARKET_category_chemicals;"),
     ("Hydrogen Peroxide", "$MARKET_category_chemicals;"),
+    # Rhino surface yields outside Minerals.
+    ("Iridium",  "$MARKET_category_metals;"),
+    ("Titanium", "$MARKET_category_metals;"),
+    ("Uranium",  "$MARKET_category_metals;"),
+    ("Lithium",  "$MARKET_category_metals;"),
+    ("Helium-3", "$MARKET_category_chemicals;"),
+    ("Copper",   "$MARKET_category_metals;"),
 ])
 def test_these_can_be_mined(name, category):
     from data.mining import is_mineable
@@ -652,13 +661,8 @@ def test_these_can_be_mined(name, category):
 
 
 @pytest.mark.parametrize("name,category", [
-    ("Iridium",        "$MARKET_category_metals;"),
     ("Steel",          "$MARKET_category_metals;"),
     ("Aluminium",      "$MARKET_category_metals;"),
-    ("Titanium",       "$MARKET_category_metals;"),
-    ("Uranium",        "$MARKET_category_metals;"),
-    ("Lithium",        "$MARKET_category_metals;"),
-    ("Helium-3",       "$MARKET_category_chemicals;"),
     ("Hydrogen Fuel",  "$MARKET_category_chemicals;"),
     ("Thargoid Probe", "$MARKET_category_salvage;"),
     ("Beer",           "$MARKET_category_drugs;"),
@@ -694,13 +698,13 @@ def test_the_sell_table_marks_each_row():
         "painite": {"name_local": "Painite", "sell_price": 247663,
                     "category": "$MARKET_category_minerals;",
                     "category_local": "Minerals", "mean_price": 1},
-        "iridium": {"name_local": "Iridium", "sell_price": 542736,
-                    "category": "$MARKET_category_metals;",
-                    "category_local": "Metals", "mean_price": 1},
+        "steel": {"name_local": "Steel", "sell_price": 5000,
+                  "category": "$MARKET_category_metals;",
+                  "category_local": "Metals", "mean_price": 1},
     }))
     t = sell_table(st, LEDGER)
     by_name = {r["name"]: r["mineable"] for r in t["rows"]}
-    assert by_name == {"Painite": True, "Iridium": False}
+    assert by_name == {"Painite": True, "Steel": False}
     assert [r["name"] for r in mineable_rows(t)] == ["Painite"]
 
 
@@ -709,8 +713,8 @@ def test_the_catalogue_rows_are_marked_too():
     ledger = {
         "painite": {"name_localised": "Painite", "category": "minerals",
                     "mean_price": 247663},
-        "iridium": {"name_localised": "Iridium", "category": "metals",
-                    "mean_price": 542736},
+        "steel": {"name_localised": "Steel", "category": "metals",
+                  "mean_price": 5000},
         "tritium": {"name_localised": "Tritium", "category": "chemicals",
                     "mean_price": 40000},
     }
@@ -738,11 +742,8 @@ def test_the_category_match_survives_frontiers_wrapper(category):
 # full width, or two panels that stripe out of phase all look exactly like
 # working code from the source.
 
-STRIPE_TABLE = {
-    "source_label": "Al Saud Ring · Borfor",
-    "rows": [{"name": f"Commodity {i}", "price": 100000 - i * 1000,
-              "mineable": True} for i in range(6)],
-}
+STRIPE_TABLE = sell_table(FakeState(cargo={f"commodity{i}": {"count": 1, "name_local": f"Commodity {i}"}
+                                           for i in range(6)}), {})
 
 THEMES = ["default", "default-green", "default-light"]
 
@@ -773,7 +774,7 @@ def _tui_row_colours(theme: str, rows: int = 4):
             await app.push_screen(SellModal(STRIPE_TABLE))
             await pilot.pause()
             strips = app.screen._compositor.render_strips()
-            pane = app.screen.query_one("#sell-rows-mineable")
+            pane = app.screen.query_one("#sell-rows-cargo")
             for widget in list(pane.query(".sell-row"))[:rows]:
                 region = widget.region
                 seen, x = [], 0
@@ -870,7 +871,7 @@ def test_the_gui_rows_alternate(qapp, theme):
     dlg.show()
     qapp.processEvents()
 
-    grid = dlg._mineable
+    grid = dlg.grid("cargo")
     assert grid.alternatingRowColors()
     # The viewport alone, so the header height does not shift the sampling
     # down by one row and invert the apparent phase.
@@ -900,7 +901,7 @@ def test_both_front_ends_stripe_in_phase(qapp):
     dlg.resize(440, 560)
     dlg.show()
     qapp.processEvents()
-    grid = dlg._mineable
+    grid = dlg.grid("cargo")
     viewport = grid.viewport()
     pixmap = QPixmap(viewport.size())
     viewport.render(pixmap)
@@ -912,3 +913,111 @@ def test_both_front_ends_stripe_in_phase(qapp):
                                       rect.y() + rect.height() // 2).name()
         assert {gui_colour} == set(tui_first[r]), \
             f"row {r}: TUI {set(tui_first[r])} vs GUI {gui_colour}"
+
+
+# ── The six tabs' contents ────────────────────────────────────────────────────
+
+def _tab(table, tab_id):
+    return next(t for t in table["tabs"] if t["id"] == tab_id)
+
+
+def test_mining_and_rhining_are_complete_and_overlap():
+    t = sell_table(FakeState(), {})
+    ship = {r["key"] for r in _tab(t, "mining")["rows"]}
+    rhino = {r["key"] for r in _tab(t, "rhining")["rows"]}
+    assert {"painite", "opal", "lowtemperaturediamond", "tritium", "cobalt", "bertrandite"} <= ship
+    assert {"iridium", "helium3", "quartzpyroxenite", "periclasedunite", "thortveitite", "ruby"} <= rhino
+    assert "platinum" in ship and "platinum" in rhino, "some are mined both ways"
+    assert "ruby" not in ship and "painite" not in rhino
+
+
+def test_every_commodity_refined_in_the_journals_is_listed():
+    """What MiningRefined has reported across years of journals."""
+    refined = {"platinum", "tritium", "lowtemperaturediamond", "osmium", "bastnasite", "gold", "palladium",
+               "bromellite", "thortveitite", "samarium", "cobalt", "painite", "ruby", "silver", "indite",
+               "gallite", "monazite", "helium3", "magnesite", "rhodplumsite", "quartzpyroxenite", "deuterium",
+               "copper", "coltan", "uraninite", "thorium", "periclasedunite", "methanolmonohydratecrystals",
+               "haematite", "lithiumhydroxide", "rutile", "praseodymium", "methaneclathrate", "lepidolite",
+               "bertrandite"}
+    t = sell_table(FakeState(), {})
+    listed = {r["key"] for tab in ("mining", "rhining") for r in _tab(t, tab)["rows"]}
+    assert refined <= listed, sorted(refined - listed)
+
+
+def test_commodities_leave_out_salvage_and_limpets_unless_a_market_trades_it():
+    ledger = {"personaleffects": {"name_localised": "Personal Effects", "mean_price": 0},
+              "aiRelics".lower(): {"name_localised": "AI Relics", "mean_price": 138613}}
+    t = sell_table(FakeState(), ledger)
+    keys = {r["key"] for r in _tab(t, "commodities")["rows"]}
+    assert {"gold", "beer", "onionheadc", "harmasilversearum"} <= keys, "rares and ordinary goods"
+    assert "drones" not in keys and "personaleffects" not in keys
+    assert "airelics" in keys, "salvage a market has been seen pricing"
+    black = {r["key"] for r in _tab(t, "blackmarket")["rows"]}
+    assert "personaleffects" in black and "airelics" not in black
+    assert "thargoidheart" not in black and "occupiedcryopod" not in black, "rescue and xeno salvage"
+
+
+def test_black_market_carries_illegal_goods_and_what_was_paid():
+    ledger = {"onionheadc": {"name_localised": "Onionhead Gamma Strain", "mean_price": 9000}}
+    t = sell_table(FakeState(), ledger, {"illegal": {"onionheadc"},
+                                         "black_market": {"coffee": {"price": 880, "when": "x"}}})
+    rows = {r["key"]: r for r in _tab(t, "blackmarket")["rows"]}
+    assert rows["onionheadc"]["average"] == 9000 and rows["onionheadc"]["last"] is None
+    assert rows["coffee"]["last"] == 880
+
+
+def test_bartender_lists_goods_and_data_with_what_is_held_and_paid():
+    st = FakeState()
+    st.engineering_locker = {"items": {"gmeds": {"count": 3}}, "data": {"internalcorrespondence": {"count": 2}},
+                             "components": {"graphene": {"count": 9}}}
+    st.engineering_backpack = {"items": [{"name": "GMeds", "count": 1}]}
+    t = sell_table(st, {}, {"bartender": {"gmeds": {"price": 5000}}})
+    rows = {r["key"]: r for r in _tab(t, "bartender")["rows"]}
+    assert rows["gmeds"]["held"] == 4 and rows["gmeds"]["last"] == 5000 and rows["gmeds"]["kind"] == "Goods"
+    assert rows["internalcorrespondence"]["kind"] == "Data"
+    assert "graphene" not in rows, "components are bartered, not sold"
+
+
+def test_sorting_keeps_empty_cells_last_both_ways():
+    from core.sell_table import sort_rows
+    rows = [{"name": "B", "price": None}, {"name": "a", "price": 5}, {"name": "C", "price": 9}]
+    assert [r["name"] for r in sort_rows(rows, "price", True)] == ["C", "a", "B"]
+    assert [r["name"] for r in sort_rows(rows, "price", False)] == ["a", "C", "B"]
+    assert [r["name"] for r in sort_rows(rows, "name", False)] == ["a", "B", "C"]
+    assert [r["name"] for r in sort_rows(rows, "name", True)] == ["C", "B", "a"]
+
+
+# ── What the cargo component remembers ────────────────────────────────────────
+
+def _cargo_plugin(tmp_path, monkeypatch):
+    import core.state as cs
+    from components.cargo import CargoPlugin
+    monkeypatch.setattr(cs, "cmdr_data_dir", lambda: tmp_path)
+    plugin = CargoPlugin.__new__(CargoPlugin)
+    from core.plugin_loader import PluginStorage
+    plugin.storage = PluginStorage("cargo")
+    plugin._ledger_log = lambda *_a: None
+    return plugin
+
+
+def test_prices_paid_are_remembered_newest_first(tmp_path, monkeypatch):
+    p = _cargo_plugin(tmp_path, monkeypatch)
+    p._note_paid({"event": "MarketSell", "timestamp": "2026-12-23T07:00:00Z", "Type": "coffee",
+                  "SellPrice": 880, "BlackMarket": True})
+    p._note_paid({"event": "MarketSell", "timestamp": "2026-12-22T07:00:00Z", "Type": "coffee",
+                  "SellPrice": 500, "BlackMarket": True})
+    p._note_paid({"event": "MarketSell", "timestamp": "2026-12-23T08:00:00Z", "Type": "gold", "SellPrice": 9})
+    p._note_paid({"event": "SellMicroResources", "timestamp": "2026-12-11T22:08:47Z", "Price": 70000,
+                  "MicroResources": [{"Name": "inorganiccontaminant", "Category": "Item", "Count": 2}]})
+    p._note_paid({"event": "SellMicroResources", "timestamp": "2026-12-11T22:09:00Z", "Price": 99,
+                  "MicroResources": [{"Name": "gmeds", "Count": 1}, {"Name": "insightdatabank", "Count": 1}]})
+    again = _cargo_plugin(tmp_path, monkeypatch)
+    mem = again._sell_memory()
+    assert mem["black_market"] == {"coffee": {"price": 880, "when": "2026-12-23T07:00:00Z"}}
+    assert mem["bartender"] == {"inorganiccontaminant": {"price": 35000, "when": "2026-12-11T22:08:47Z"}}
+
+
+def test_a_chosen_sort_is_kept(tmp_path, monkeypatch):
+    p = _cargo_plugin(tmp_path, monkeypatch)
+    p.set_sell_sort("mining", "price", True)
+    assert _cargo_plugin(tmp_path, monkeypatch).sell_sort() == {"mining": ["price", True]}

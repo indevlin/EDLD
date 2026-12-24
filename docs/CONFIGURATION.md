@@ -443,6 +443,7 @@ where to find them and what they mean.
 | `data/cargo.commodities.csv` | Every commodity ever seen in a market |
 | `data/cargo.commodities.md` | The sell table, as Markdown |
 | `data/cargo.commodities.html` | The sell table, as a standalone HTML page |
+| `data/cargo.sell_table.json` | What black markets and bartenders last paid per unit, and each Sell Table tab's sort |
 
 ### The catalog
 
@@ -453,14 +454,16 @@ instead: one row per commodity, written once and rewritten whenever its
 `MeanPrice` drifts.
 
 ```
-name,id,name_localised,category,category_localised,mean_price,first_seen,last_updated,updates
-gold,128049154,Gold,metals,Metals,47113,2026-09-12T04:11:22Z,2026-09-12T04:11:22Z,0
+name,id,name_localised,category,category_localised,mean_price,first_seen,last_updated,updates,illegal_elsewhere
+gold,128049154,Gold,metals,Metals,47113,2026-09-12T04:11:22Z,2026-09-12T04:11:22Z,0,0
 ```
 
 Rows are keyed on `name`, the internal symbol, and the file is sorted by `id`
 so successive versions diff cleanly. `updates` counts how many times the price
 has moved since `first_seen`, which is the closest thing here to a volatility
-figure.
+figure. `illegal_elsewhere` is `1` when a market marks the commodity illegal at
+other markets (`IllegalElsewhere`), `0` when it does not, and blank before any
+market has said.
 
 A commodity is recorded even when the market reports a `MeanPrice` of 0 —
 identity is worth having wherever it turns up — but a zero never overwrites a
@@ -469,11 +472,29 @@ row heals itself the first time the commodity appears at a station market.
 
 ### The sell table
 
-The Markdown and HTML files are two renderings of what you would be shown by
-pressing **Ctrl+S**: a heading naming the market being quoted, and a
-two-column table of commodity against price, most valuable first. The HTML is
-standalone — no stylesheet to keep beside it — and follows your reader's light
-or dark preference.
+**Ctrl+S** opens it: a heading naming the market being quoted, over six tabs.
+
+| Tab | Lists |
+|-----|-------|
+| Current Cargo | The ship's hold and the SRV's, with tons and price; stolen goods marked ⚠ |
+| Mining | Everything a ship mines (laser, abrasion, sub-surface charge or core) |
+| Rhining | Everything a Rhino mines on a planet's surface |
+| Commodities | Everything markets trade: FDevIDs' commodities and rares, less salvage and limpets, plus anything a market has been seen pricing |
+| Bartender | On-foot goods and data, with how many you hold and what a bartender last paid for one |
+| Black Market | Salvage no market has been seen trading (rescue and xeno salvage aside), goods illegal elsewhere, and anything sold at a black market, with the price last paid there beside the galactic average |
+
+Every list is complete whether or not you have seen a market for it, so
+commodities overlap between tabs, and a price reads "—" where the quoted market
+does not buy it. Each tab opens A to Z. Click a heading (or press its number,
+1–4, in the terminal) to sort by it, highest first for numbers; again to
+reverse. The choice is kept per tab for next time.
+
+A bartender's price is known once you have sold that one item alone: a sale of
+several kinds at once gives only the total.
+
+The Markdown and HTML files carry what the market being quoted pays: commodity
+against price, most valuable first. The HTML is standalone — no stylesheet to
+keep beside it — and follows your reader's light or dark preference.
 
 <div align="center">
 <img src="../images/gui-sell-table.png" alt="The sell table, with example prices, desktop window" width="400"/>

@@ -18,6 +18,24 @@ so the table only ever offers prices that can actually be collected.  Which
 commodities those are is read from the catalog, not from the market in
 hand, so the judgment improves as more markets are seen.
 
+Tabs
+----
+``tabs`` splits the same moment into what the popups show, every list
+complete whether or not a market has been seen:
+
+  * Current Cargo — the ship's hold and the SRV's;
+  * Mining — what a ship mines; Rhining — what a Rhino mines;
+  * Commodities — what markets trade: FDevIDs' commodities and rares, less
+    salvage and limpets, plus anything a market has been seen pricing;
+  * Bartender — on-foot goods and data, with what is held and the price a
+    bartender last paid for one;
+  * Black Market — salvage no market has been seen trading (xeno and rescue
+    salvage aside), goods illegal elsewhere, and what has been sold at a
+    black market, with the price last paid there.
+
+Prices are the quoted market's; "—" when it does not buy the commodity.
+Each tab opens sorted A to Z, and remembers the column last chosen.
+
 Carriers
 --------
 Fleet and squadron carriers are excluded at every point.  Their markets are
@@ -34,7 +52,8 @@ from __future__ import annotations
 import html as _html
 
 from core.ui_helpers import cargo_price_context
-from data.mining import is_mineable
+from data.commodities import COMMODITIES, ONFOOT
+from data.mining import RHINO_MINED, SHIP_MINED, is_mineable
 
 #: What the table calls itself when it is quoting nothing in particular.
 GALACTIC_LABEL = "Galactic Average"
@@ -47,11 +66,15 @@ def is_carrier(station_type: str) -> bool:
 
 # ── Model ─────────────────────────────────────────────────────────────────────
 
-def sell_table(state, ledger_rows: dict | None = None) -> dict:
+def sell_table(state, ledger_rows: dict | None = None, extras: dict | None = None) -> dict:
     """Resolve the sell table for the current moment.
 
-    Returns ``{"mode", "source_label", "rows"}`` where each row is
-    ``{"name", "price"}`` and rows are ordered by price, highest first.
+    Returns ``{"mode", "source_label", "rows", "tabs"}``. Each row is
+    ``{"name", "price", "mineable"}``, ordered by price, highest first: what
+    this market pays for. ``tabs`` is described in the module docstring.
+
+    ``extras``: ``black_market`` and ``bartender``, {symbol: {"price": per
+    unit}} last paid; ``illegal``, symbols illegal elsewhere.
     """
     ctx = cargo_price_context(state)
     mode = ctx["mode"]
@@ -80,7 +103,8 @@ def sell_table(state, ledger_rows: dict | None = None) -> dict:
         rows = _rows_from_market(comms, _non_npc_names(ledger_rows or {}))
 
     rows.sort(key=lambda r: (-r["price"], r["name"].lower()))
-    return {"mode": mode, "source_label": label, "rows": rows}
+    return {"mode": mode, "source_label": label, "rows": rows,
+            "tabs": _tabs(state, mode, comms, ledger_rows or {}, extras or {})}
 
 
 def _squash(name: str) -> str:
@@ -132,6 +156,138 @@ def _rows_from_ledger(ledger_rows: dict) -> list[dict]:
                         or is_mineable(key),
         })
     return rows
+
+
+# ── Tabs ──────────────────────────────────────────────────────────────────────
+
+#: Tab ids, in the order the popups show them.
+TAB_ORDER = ("cargo", "mining", "rhining", "commodities", "bartender", "blackmarket")
+TAB_TITLES = {"cargo": "Current Cargo", "mining": "Mining", "rhining": "Rhining",
+              "commodities": "Commodities", "bartender": "Bartender", "blackmarket": "Black Market"}
+
+#: Column key → heading, and whether it holds a number.
+COLUMNS = {"name": ("Commodity", False), "item": ("Item", False), "kind": ("Kind", False),
+           "tons": ("Tons", True), "held": ("Held", True), "price": ("Sell", True),
+           "last": ("Last paid", True), "average": ("Average", True)}
+TAB_COLUMNS = {"cargo": ("name", "tons", "price"), "mining": ("name", "price"), "rhining": ("name", "price"),
+               "commodities": ("name", "price"), "bartender": ("item", "kind", "held", "last"),
+               "blackmarket": ("name", "last", "average")}
+
+#: Salvage that goes to rescue and xeno contacts, not to a black market.
+_NOT_BLACK_MARKET = ("thargoid", "titan", "guardian", "mollusc", "pod ", "caustic", "coral sap", "cyst",
+                     "bone fragments", "organ sample", "protective membrane", "xenobiological",
+                     "spire mineral", "anomaly particles", "escape pod", "unclassified relic",
+                     "political prisoners", "hostages")
+
+
+def _named(key: str, ledger_rows: dict) -> str:
+    row = ledger_rows.get(key) or {}
+    return row.get("name_localised") or (COMMODITIES.get(key) or ("",))[0] or _pretty(key)
+
+
+def _priced(comms: dict, mode: str, ledger_rows: dict):
+    """symbol → what the quoted market pays, or None."""
+    by: dict[str, int] = {}
+    for k, c in (comms or {}).items():
+        price = _int(c.get("sell_price", 0))
+        if price > 0:
+            by[_squash(k)] = price
+            by[_squash(c.get("name_local"))] = price
+
+    def price(key: str):
+        if mode == "galactic":
+            return _int((ledger_rows.get(key) or {}).get("mean_price", 0)) or None
+        return by.get(_squash(key)) or by.get(_squash(_named(key, ledger_rows))) \
+            or by.get(_squash((COMMODITIES.get(key) or ("",))[0])) or None
+    return price
+
+
+def _tabs(state, mode: str, comms: dict, ledger_rows: dict, extras: dict) -> list[dict]:
+    price = _priced(comms, mode, ledger_rows)
+    seen = {k for k, r in ledger_rows.items() if _int(r.get("mean_price", 0)) > 0}
+
+    listed = {_squash(k): c.get("name_local") for k, c in (comms or {}).items() if c.get("name_local")}
+
+    def name(k: str) -> str:
+        return listed.get(_squash(k)) or _named(k, ledger_rows)
+
+    def goods(keys) -> list[dict]:
+        return [{"key": k, "name": name(k), "price": price(k)} for k in keys]
+
+    hold: dict[str, dict] = {}
+    for items in (getattr(state, "cargo_items", None) or {}, getattr(state, "srv_cargo_items", None) or {}):
+        for k, it in items.items():
+            row = hold.setdefault(k, {"key": k, "name": it.get("name_local") or _named(k, ledger_rows),
+                                      "tons": 0, "price": price(k), "stolen": False})
+            row["tons"] += _int(it.get("count", 0))
+            row["stolen"] |= bool(it.get("stolen"))
+    for r in hold.values():
+        if r["stolen"]:
+            r["name"] = "⚠ " + r["name"]
+
+    market = {k for k, (_n, cat, _r) in COMMODITIES.items() if cat not in ("Salvage", "NonMarketable")} | seen
+    bm_hist = extras.get("black_market") or {}
+    salvage = {k for k, (n, cat, _r) in COMMODITIES.items() if cat == "Salvage" and k not in seen
+               and not any(w in n.lower() for w in _NOT_BLACK_MARKET)}
+    black = salvage | set(extras.get("illegal") or ()) | set(bm_hist)
+    bm_rows = [{"key": k, "name": name(k), "last": (bm_hist.get(k) or {}).get("price"),
+                "average": _int((ledger_rows.get(k) or {}).get("mean_price", 0)) or None} for k in black]
+
+    held: dict[str, int] = {}
+    locker = getattr(state, "engineering_locker", None) or {}
+    for group in ("items", "data"):
+        for k, it in (locker.get(group) or {}).items():
+            held[k] = held.get(k, 0) + _int(it.get("count", 0))
+    for group in ("items", "data"):
+        for it in (getattr(state, "engineering_backpack", None) or {}).get(group) or []:
+            k = str(it.get("name", "")).lower()
+            held[k] = held.get(k, 0) + _int(it.get("count", 0))
+    bar_hist = extras.get("bartender") or {}
+    bar_rows = [{"key": k, "item": n, "kind": kind, "held": held.get(k) or None,
+                 "last": (bar_hist.get(k) or {}).get("price")} for k, (n, kind) in ONFOOT.items()]
+
+    rows = {"cargo": list(hold.values()), "mining": goods(SHIP_MINED), "rhining": goods(RHINO_MINED),
+            "commodities": goods(market), "bartender": bar_rows, "blackmarket": bm_rows}
+    return [{"id": t, "title": TAB_TITLES[t], "columns": list(TAB_COLUMNS[t]),
+             "rows": sort_rows(rows[t], TAB_COLUMNS[t][0], False)} for t in TAB_ORDER]
+
+
+def sort_rows(rows: list[dict], column: str, descending: bool) -> list[dict]:
+    """Rows by one column; empty cells last either way, then A to Z."""
+    def label(r):
+        return str(r.get("name") or r.get("item") or "").lstrip("⚠ ").lower()
+    full = [r for r in rows if r.get(column) not in (None, "")]
+    empty = sorted((r for r in rows if r.get(column) in (None, "")), key=label)
+    if COLUMNS.get(column, ("", False))[1]:
+        full.sort(key=lambda r: (-r[column] if descending else r[column], label(r)))
+    else:
+        full.sort(key=lambda r: str(r[column]).lstrip("⚠ ").lower(), reverse=descending)
+    return full + empty
+
+
+def cell_text(column: str, value) -> str:
+    if value in (None, ""):
+        return "—"
+    if column in ("price", "last", "average"):
+        return _credits(value)
+    if column == "tons":
+        return f"{value} t"
+    if column == "held":
+        return f"{value:,}"
+    return str(value)
+
+
+def tab_headings(tab: dict) -> list[str]:
+    return [COLUMNS[c][0] for c in tab["columns"]]
+
+
+def tab_cells(tab: dict, rows: list[dict] | None = None) -> list[list[str]]:
+    """A tab's rows as display strings, column by column."""
+    return [[cell_text(c, r.get(c)) for c in tab["columns"]] for r in (tab["rows"] if rows is None else rows)]
+
+
+def is_numeric(column: str) -> bool:
+    return COLUMNS.get(column, ("", False))[1]
 
 
 def _int(value, default: int = 0) -> int:

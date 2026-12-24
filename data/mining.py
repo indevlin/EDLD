@@ -29,8 +29,31 @@ MINEABLE_CHEMICALS: frozenset[str] = frozenset({
     "hydrogenperoxide", "liquidoxygen", "tritium", "water",
 })
 
+#: Mined from a ship (laser, abrasion, sub-surface charge or core), by
+#: commodity symbol: the ring hotspot list plus Cobalt, from rocky rings.
+SHIP_MINED: frozenset[str] = frozenset({
+    "alexandrite", "bauxite", "benitoite", "bertrandite", "bromellite", "cobalt", "coltan", "cryolite",
+    "gallite", "gold", "goslarite", "grandidierite", "hydrogenperoxide", "indite", "jadeite",
+    "lanthanum", "lepidolite", "liquidoxygen", "lithiumhydroxide", "lowtemperaturediamond",
+    "methaneclathrate", "methanolmonohydratecrystals", "moissanite", "monazite", "musgravite",
+    "opal", "osmium", "painite", "palladium", "platinum", "praseodymium", "pyrophyllite",
+    "rhodplumsite", "rutile", "samarium", "serendibite", "silver", "taaffeite", "thorium",
+    "tritium", "uraninite", "water",
+})
+
+#: Mined with a Rhino on a planet's surface, by commodity symbol: the 37 in
+#: the Rhino Planetary Mining field guide's community survey (Appendix C).
+RHINO_MINED: frozenset[str] = frozenset({
+    "alexandrite", "bastnasite", "copper", "deuterium", "diamond", "gold", "grandidierite",
+    "haematite", "helium", "helium3", "iridium", "jadeite", "lithium", "lowtemperaturediamond",
+    "magnesite", "methanolmonohydratecrystals", "monazite", "olivine", "osmium", "palladium",
+    "periclasedunite", "platinum", "quartzpyroxenite", "rhodplumsite", "ruby", "samarium",
+    "sapphire", "serendibite", "silver", "tantalum", "thorium", "thortveitite", "titanium",
+    "tritium", "uraninite", "uranium", "water",
+})
+
 #: Every named exception to the category rule, squashed for comparison.
-MINEABLE_NAMES: frozenset[str] = MINEABLE_METALS | MINEABLE_CHEMICALS
+MINEABLE_NAMES: frozenset[str] = MINEABLE_METALS | MINEABLE_CHEMICALS | SHIP_MINED | RHINO_MINED
 
 
 def _squash(text: str) -> str:
@@ -53,7 +76,7 @@ def _category_key(category: str) -> str:
 
 
 def is_mineable(name: str = "", category: str = "") -> bool:
-    """True when a mining laser, sub-surface charge, or core can produce this.
+    """True when a ship or a Rhino can mine this.
     """
     if _category_key(category) in MINEABLE_CATEGORIES:
         return True

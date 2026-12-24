@@ -454,7 +454,8 @@ PreferencesScreen Button { height: 3; margin-left: 1; }
 SellModal { align: center middle; }
 
 #sell-outer {
-    width: 60%;
+    width: 90%;
+    max-width: 110;
     height: 80%;
     background: $block-bg;
     border: solid $accent;
@@ -473,6 +474,12 @@ SellModal { align: center middle; }
 .sell-row   { width: 100%; height: 1; background: $block-bg; }
 .sell-name  { width: 1fr; background: transparent; }
 .sell-price { width: 14; text-align: right; background: transparent; }
+.sell-heading { width: 14; text-align: right; background: transparent; color: $dim; }
+.sell-heading.sell-col-name, .sell-heading.sell-col-item { width: 1fr; text-align: left; }
+.sell-col-tons { width: 9; }
+.sell-col-kind { width: 7; text-align: left; }
+.sell-col-held { width: 8; }
+.sell-head { background: $block-bg; }
 
 /* Zebra striping.  $row-alt is derived from $block-bg in core.palette rather
    than being a palette entry a theme states, so custom themes get it free.

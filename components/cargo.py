@@ -61,6 +61,7 @@ class CargoPlugin(BasePlugin):
         "Market",           # Market.json updated (player opened market UI)
         "Docked",           # Market.json written when player docks
         "Location",         # Market.json written on session start at station
+        "SellMicroResources",  # Sold goods or data to a bartender (prices only)
     ]
 
     #: Set in on_load; a class default so an instance used without it (tests,
@@ -369,6 +370,7 @@ class CargoPlugin(BasePlugin):
 
     def on_event(self, event, state, *args, **kwargs):
         """Dispatch, then persist the ship's hold if it changed."""
+        self._note_paid(event)
         if self._already_counted(event, state):
             # Still note which vessel the game is reporting on: refines are
             # routed by it, and that must follow the replay.
@@ -748,11 +750,67 @@ class CargoPlugin(BasePlugin):
         except Exception as exc:
             self._ledger_log(f"Cargo.json poll failed: {exc}")
 
+    # ── What black markets and bartenders paid, and the sell table's sorts ──
+
+    def _sell_memory(self) -> dict:
+        mem = getattr(self, "_sell_mem", None)
+        if mem is None:
+            try:
+                mem = self.storage.read_json("sell_table.json") or {}
+            except Exception:
+                mem = {}
+            for k in ("black_market", "bartender", "sort"):
+                mem.setdefault(k, {})
+            self._sell_mem = mem
+        return mem
+
+    def _save_sell_memory(self) -> None:
+        try:
+            self.storage.write_json(self._sell_memory(), "sell_table.json")
+        except Exception as exc:
+            self._ledger_log(f"sell table memory write failed: {exc}")
+
+    def _note_paid(self, event: dict) -> None:
+        """Per-unit prices a black market or a bartender paid, newest kept."""
+        ev = event.get("event")
+        ts = str(event.get("timestamp", "") or "")
+        if ev == "MarketSell" and event.get("BlackMarket"):
+            book, key = "black_market", _canonicalise_key(event.get("Type", ""))
+            price = int(event.get("SellPrice", 0) or 0)
+        elif ev == "SellMicroResources":
+            got = [m for m in event.get("MicroResources") or [] if isinstance(m, dict)]
+            # One kind sold: the total is its price. A mixed sale prices none.
+            if len({str(m.get("Name", "")).lower() for m in got}) != 1:
+                return
+            count = sum(int(m.get("Count", 0) or 0) for m in got)
+            book, key = "bartender", str(got[0].get("Name", "")).lower()
+            price = int(event.get("Price", 0) or 0) // count if count else 0
+        else:
+            return
+        if not key or price <= 0:
+            return
+        mem = self._sell_memory()[book]
+        if str((mem.get(key) or {}).get("when", "")) > ts:
+            return
+        mem[key] = {"price": price, "when": ts}
+        self._save_sell_memory()
+
+    def sell_sort(self) -> dict:
+        """{tab: [column, descending]} last chosen in the sell table."""
+        return dict(self._sell_memory()["sort"])
+
+    def set_sell_sort(self, tab: str, column: str, descending: bool) -> None:
+        self._sell_memory()["sort"][str(tab)] = [str(column), bool(descending)]
+        self._save_sell_memory()
+
     def sell_table(self) -> dict:
         """The current sell table, for the TUI and GUI popups."""
         ledger = getattr(self, "_ledger", None)
         rows = ledger.rows() if ledger is not None else {}
-        return sell_table(self.core.state, rows)
+        mem = self._sell_memory()
+        extras = {"black_market": mem["black_market"], "bartender": mem["bartender"],
+                  "illegal": ledger.illegal_elsewhere() if ledger is not None else set()}
+        return sell_table(self.core.state, rows, extras)
 
     def _write_sell_files(self) -> None:
         """Write the sell table beside the catalog, as Markdown and HTML."""

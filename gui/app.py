@@ -639,7 +639,9 @@ class EdldWindow(QMainWindow):
         if not isinstance(table, dict):
             return
         if existing is None:
-            existing = SellDialog(self, table, theme=self._theme)
+            existing = SellDialog(self, table, theme=self._theme,
+                                  sorts=self._core.plugin_call("cargo", "sell_sort") or {},
+                                  on_sort=lambda t, c, d: self._core.plugin_call("cargo", "set_sell_sort", t, c, d))
             self._sell_dialog = existing
         else:
             existing.set_table(table)

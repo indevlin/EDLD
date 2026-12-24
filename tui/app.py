@@ -554,7 +554,9 @@ class EdldTui(App):
         table = self._core.plugin_call("cargo", "sell_table")
         if not isinstance(table, dict):
             return
-        self.push_screen(SellModal(table))
+        self.push_screen(SellModal(
+            table, sorts=self._core.plugin_call("cargo", "sell_sort") or {},
+            on_sort=lambda t, c, d: self._core.plugin_call("cargo", "set_sell_sort", t, c, d)))
 
 
 #: Windows a Role view draws, by window name.
