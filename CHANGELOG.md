@@ -6,15 +6,16 @@ Last updated: 20261223
 
 ## Unreleased
 
-### Added: black markets for what you carry
-- While the hold (ship or SRV) carries stolen goods, or goods the game marks illegal at other markets, the Cargo tab ends with **Black markets**: two lines, **Nearest** and **Nearest (Boom)** (controlling faction in Boom), each with distance, station, system, distance from the star, and "no large pad" where it applies. Fleet carriers are left out. Looked up from Spansh on reaching another system; EDAM shows it too.
-- Those goods carry ⚠ in the hold, in the warning colour, as stolen goods already did; the Sell Table's Current Cargo tab marks them the same way. Illegal-elsewhere goods are the ones a market lists with `IllegalElsewhere`: legal where you bought them (Onionhead Gamma Strain or Harma Silver Sea Rum at Gabriel Enterprise) and illegal at most other markets.
-- The commodity ledger (`cargo.commodities.csv`) gains an `illegal_elsewhere` column, filled in as markets are opened.
+### Added: hazardous cargo, and black markets for it
+- While the hold (ship or SRV) carries hazardous cargo, goods that are stolen or illegal at some market, the Cargo tab ends with **Black markets**: two lines, **Nearest** and **Nearest (Boom)** (controlling faction in Boom), each with distance, station, system, distance from the star, and "no large pad" where it applies. Fleet carriers are left out. Looked up from Spansh on reaching another system; EDAM shows it too.
+- Hazardous goods carry ⚠ in the hold, in the warning colour, as stolen goods already did; the Sell Table's Current Cargo tab marks them the same way.
+- Whether a good is illegal somewhere comes from everything markets say: a market listing it with `IllegalElsewhere` (Market.json, or CAPI's market), a station's CAPI prohibited list (illegal there), and a sale the journal marks `IllegalGoods`. A market that lists a good as legal elsewhere marks it legal everywhere. The newest word wins, so a replayed sale cannot undo a newer market; carrier markets are not counted. Onionhead Gamma Strain and Harma Silver Sea Rum, legal at Gabriel Enterprise and illegal at most other markets, count; so does Tobacco sold at a black market.
+- The commodity ledger (`cargo.commodities.csv`) gains `illegal_somewhere` (`1`, `0`, or blank before any word) and `illegal_seen` (when that word was heard).
 
 ### Changed: the Sell Table has six tabs
 - **Current Cargo, Mining, Rhining, Commodities, Bartender, Black Market**, in that order, replacing Mineable and All Items. Every list is complete, whether or not you have opened a market that trades it, and a price reads "—" where the quoted market does not buy it.
 - **Mining** is everything a ship mines; **Rhining** everything a Rhino mines (the 37 in the Rhino field guide's survey). The old Mineable list missed Rhino yields filed under Metals and Chemicals: Iridium, Lithium, Tantalum, Titanium, Uranium, Copper, Helium and Helium-3.
-- **Commodities** is what markets trade, rares included, without salvage and limpets. **Bartender** lists on-foot goods and data with how many you hold and the price a bartender last paid for one. **Black Market** lists salvage no market has been seen trading, goods illegal elsewhere, and anything you have sold at a black market, with the price last paid there.
+- **Commodities** is what markets trade, rares included, without salvage and limpets. **Bartender** lists on-foot goods and data with how many you hold and the price a bartender last paid for one. **Black Market** lists salvage no market has been seen trading, goods illegal somewhere, and anything you have sold at a black market, with the price last paid there.
 - Every tab opens A to Z. Clicking a heading sorts by it (numbers highest first), again reverses it, and the choice is kept per tab. In the terminal, 1–4 sort by column too.
 - The commodity list comes from FDevIDs, through the new `scripts/export_commodities.py` (`data/commodities.py`).
 

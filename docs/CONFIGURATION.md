@@ -454,16 +454,22 @@ instead: one row per commodity, written once and rewritten whenever its
 `MeanPrice` drifts.
 
 ```
-name,id,name_localised,category,category_localised,mean_price,first_seen,last_updated,updates,illegal_elsewhere
-gold,128049154,Gold,metals,Metals,47113,2026-09-12T04:11:22Z,2026-09-12T04:11:22Z,0,0
+name,id,name_localised,category,category_localised,mean_price,first_seen,last_updated,updates,illegal_somewhere,illegal_seen
+gold,128049154,Gold,metals,Metals,47113,2026-09-12T04:11:22Z,2026-09-12T04:11:22Z,0,0,2026-09-12T04:11:22Z
 ```
 
 Rows are keyed on `name`, the internal symbol, and the file is sorted by `id`
 so successive versions diff cleanly. `updates` counts how many times the price
 has moved since `first_seen`, which is the closest thing here to a volatility
-figure. `illegal_elsewhere` is `1` when a market marks the commodity illegal at
-other markets (`IllegalElsewhere`), `0` when it does not, and blank before any
-market has said.
+figure. `illegal_somewhere` is `1` when the commodity is illegal at some market,
+`0` when a market says it is legal everywhere, and blank before any word;
+`illegal_seen` is when that word was heard, and the newest word wins. The words
+come from a market listing the commodity with `IllegalElsewhere` (Market.json,
+or the CAPI market, where listed-and-not-illegal-elsewhere means legal
+everywhere), a station's CAPI prohibited list, and a sale the journal marks
+`IllegalGoods`. Carrier markets are not counted. Stolen goods and goods illegal
+somewhere are hazardous cargo: marked ⚠ in the Cargo panel, with the nearest
+black markets below it.
 
 A commodity is recorded even when the market reports a `MeanPrice` of 0 —
 identity is worth having wherever it turns up — but a zero never overwrites a
@@ -476,12 +482,12 @@ row heals itself the first time the commodity appears at a station market.
 
 | Tab | Lists |
 |-----|-------|
-| Current Cargo | The ship's hold and the SRV's, with tons and price; ⚠ on goods stolen or illegal elsewhere |
+| Current Cargo | The ship's hold and the SRV's, with tons and price; ⚠ on hazardous cargo, stolen or illegal somewhere |
 | Mining | Everything a ship mines (laser, abrasion, sub-surface charge or core) |
 | Rhining | Everything a Rhino mines on a planet's surface |
 | Commodities | Everything markets trade: FDevIDs' commodities and rares, less salvage and limpets, plus anything a market has been seen pricing |
 | Bartender | On-foot goods and data, with how many you hold and what a bartender last paid for one |
-| Black Market | Salvage no market has been seen trading (rescue and xeno salvage aside), goods illegal elsewhere, and anything sold at a black market, with the price last paid there beside the galactic average |
+| Black Market | Salvage no market has been seen trading (rescue and xeno salvage aside), goods illegal somewhere, and anything sold at a black market, with the price last paid there beside the galactic average |
 
 Every list is complete whether or not you have seen a market for it, so
 commodities overlap between tabs, and a price reads "—" where the quoted market

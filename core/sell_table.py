@@ -24,14 +24,14 @@ Tabs
 complete whether or not a market has been seen:
 
   * Current Cargo — the ship's hold and the SRV's, ⚠ on what is stolen or
-    illegal elsewhere;
+    illegal at some market;
   * Mining — what a ship mines; Rhining — what a Rhino mines;
   * Commodities — what markets trade: FDevIDs' commodities and rares, less
     salvage and limpets, plus anything a market has been seen pricing;
   * Bartender — on-foot goods and data, with what is held and the price a
     bartender last paid for one;
   * Black Market — salvage no market has been seen trading (xeno and rescue
-    salvage aside), goods illegal elsewhere, and what has been sold at a
+    salvage aside), goods illegal at some market, and what has been sold at a
     black market, with the price last paid there.
 
 Prices are the quoted market's; "—" when it does not buy the commodity.
@@ -75,7 +75,7 @@ def sell_table(state, ledger_rows: dict | None = None, extras: dict | None = Non
     this market pays for. ``tabs`` is described in the module docstring.
 
     ``extras``: ``black_market`` and ``bartender``, {symbol: {"price": per
-    unit}} last paid; ``illegal``, symbols illegal elsewhere.
+    unit}} last paid; ``illegal``, symbols illegal at some market.
     """
     ctx = cargo_price_context(state)
     mode = ctx["mode"]

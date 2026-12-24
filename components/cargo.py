@@ -770,10 +770,25 @@ class CargoPlugin(BasePlugin):
         except Exception as exc:
             self._ledger_log(f"sell table memory write failed: {exc}")
 
+    def note_capi_market(self, market: dict) -> None:
+        """What a station's CAPI market says about legality: its prohibited
+        list (illegal here) and each listed good's illegalElsewhere."""
+        ledger = getattr(self, "_ledger", None)
+        if ledger is None or not market:
+            return
+        ledger.note_illegal(market.get("prohibited") or ())
+        flags = market.get("illegal_elsewhere") or {}
+        ledger.note_illegal([k for k, v in flags.items() if v])
+        ledger.note_illegal([k for k, v in flags.items() if not v], illegal=False)
+
     def _note_paid(self, event: dict) -> None:
-        """Per-unit prices a black market or a bartender paid, newest kept."""
+        """Per-unit prices a black market or a bartender paid, newest kept;
+        and goods sold illegally, which are illegal somewhere."""
         ev = event.get("event")
         ts = str(event.get("timestamp", "") or "")
+        ledger = getattr(self, "_ledger", None)
+        if ev == "MarketSell" and event.get("IllegalGoods") and ledger is not None:
+            ledger.note_illegal([event.get("Type", "")], when=ts)
         if ev == "MarketSell" and event.get("BlackMarket"):
             book, key = "black_market", _canonicalise_key(event.get("Type", ""))
             price = int(event.get("SellPrice", 0) or 0)
@@ -809,7 +824,7 @@ class CargoPlugin(BasePlugin):
         rows = ledger.rows() if ledger is not None else {}
         mem = self._sell_memory()
         extras = {"black_market": mem["black_market"], "bartender": mem["bartender"],
-                  "illegal": ledger.illegal_elsewhere() if ledger is not None else set()}
+                  "illegal": ledger.illegal_somewhere() if ledger is not None else set()}
         return sell_table(self.core.state, rows, extras)
 
     def _write_sell_files(self) -> None:
