@@ -23,8 +23,9 @@
 | `FullStackSize` | `20` | ✅ | Mission stack size that triggers the "stack full" announcement |
 | `WarnCooldown` | `15` | ✅ | Minutes between repeated inactivity / kill-rate alerts |
 | `TruncateNames` | `30` | ✅ | Maximum character length for pilot/faction names in output |
+| `DebugLog` | `"off"` | ❌ | Diagnostic log: `"off"`, `"debug"` or `"trace"`, as starting with `--debug` or `-d`. A flag given at start wins |
 
-In Options, the journal folder and UTC are on the General page; the
+In Options, the journal folder, UTC and the diagnostic log are on the General page; the
 kill-message keys (`TruncateNames`, `PirateNames`, `BountyValue`,
 `BountyFaction`, `ExtendedStats`) and the inactivity alerts (`WarnNoKills`,
 `WarnKillRate`, `WarnCooldown`) on the Combat page.
@@ -175,6 +176,7 @@ python edld.py [-p PROFILE] [-t] [-d | --debug]
                [--edcars | --dasht | --tui | --term | --text | --headless]
                [--mode MODE] [-s] [--pair] [--paired] [--unpair ID]
                [--shortcuts] [--remove-shortcuts] [--version] [--selftest]
+               [--update | --force-update | --rollback] [--reset-player-data]
                [--overlay-probe] [--overlay-doctor] [--overlay-selftest]
 ```
 
@@ -197,6 +199,10 @@ python edld.py [-p PROFILE] [-t] [-d | --debug]
 | `--paired` | List paired devices, then exit |
 | `--unpair ID` | Remove a paired device by the ID `--paired` shows, then exit |
 | `--version` | Print the version and exit |
+| `--update` | Install the latest release in place if it is newer, then exit |
+| `--force-update` | Install the latest release in place even if it is this version, then exit. **Help → Force Update…** in the desktop window, **Force Update** in the terminal's command palette (`Ctrl+P`) |
+| `--rollback` | Put back the copy the last update replaced, then exit |
+| `--reset-player-data` | Set aside what EDLD built from the journals and read every journal again, then carry on starting — see [Resetting player data](#resetting-player-data) |
 | `--selftest` | Report whether each interface can be loaded, then exit |
 | `--overlay-probe` | Report whether this machine can show the overlay, then exit |
 | `--overlay-doctor` | Explain why the overlay is or is not drawing, then exit |
@@ -208,6 +214,8 @@ plugin errors, unhandled exceptions and debug lines go to
 lines such as each overlay frame. Without either flag no log file is written.
 Log files last written more than a week ago are deleted at start-up.
 To report a bug, reproduce it with `--debug`, or `--trace` if asked.
+`[Settings] DebugLog` (Options → General → Diagnostic Log) does the same
+for every start; a flag given at start wins.
 
 The interface flags are mutually exclusive, and passing one alongside a
 conflicting `--mode` is an error rather than a silent resolution.
@@ -398,6 +406,35 @@ Discord.WebhookURL = 'https://discord.com/api/webhooks/...'
 - **Fuel alerts** trigger on *either* the percentage threshold *or* the estimated time-remaining threshold — whichever fires first.
 - **Duplicate suppression** caps repeated identical Discord messages at 5 before switching to a suppression notice, preventing notification floods.
 - **Journal path (Linux/Proton):** varies — use `find ~/ -name "Journal*.log"` to locate it.
+
+---
+
+## Resetting player data
+
+**File → Reset Player Data…** (desktop), **Reset Player Data** in the
+terminal's command palette (`Ctrl+P`), or `--reset-player-data` sets aside
+what EDLD built from the journals and reads every journal again. From a
+menu, EDLD asks first, then starts again; the reset is done at that start,
+before anything opens the files. Close any other copy of EDLD reading the
+same data folder first.
+
+Moved, keeping their paths, to `<data dir>/reset-backups/<YYYYMMDD-HHMMSS>/`:
+
+| Where | What |
+|-------|------|
+| `cache/` | `journal-index-*`, `checkpoint-*`, `journal-history-*` |
+| `commanders/<FID>/` | `last_session.pickle`, `dossier/` |
+| `commanders/<FID>/data/` | `assets.json`, `cargo.json`, `cargo.cargo.json`, `cargo.commodities.md`, `cargo.commodities.html`, `colonisation.json`, `combat_zones.zones.json`, `community_goals.json`, `discoveries.ledger.json`, `dossier.json`, `mining.ringstats.json`, `missions.json`, `navigation.json`, `navigation.route.json`, `ship_health.json` |
+
+Colonisation sites you cleared by hand stay cleared. The body catalog
+(`explo.db`) keeps its bodies and forgets which journals it imported, so it
+imports them all again; nothing is counted twice.
+
+Everything else stays: `config.toml`, window layouts, CAPI data, the
+commodity ledger, mining maps and hotspots, your plans, builds, roles and
+home system, and the record of what was sent to EDDN, EDSM, EDAstro, Inara
+and EDCMDR, so nothing is uploaded again. The first start after a reset
+takes longer while the journal index is rebuilt.
 
 ---
 

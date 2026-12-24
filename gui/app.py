@@ -271,6 +271,10 @@ class EdldWindow(QMainWindow):
         prefs.triggered.connect(self.action_options)
         file_menu.addAction(prefs)
         file_menu.addSeparator()
+        reset_data = QAction("Reset &Player Data…", self)
+        reset_data.triggered.connect(self.action_reset_player_data)
+        file_menu.addAction(reset_data)
+        file_menu.addSeparator()
         quit_act = QAction("&Quit", self)
         quit_act.setShortcut(QKeySequence("Ctrl+Q"))
         quit_act.triggered.connect(self.close)
@@ -343,6 +347,9 @@ class EdldWindow(QMainWindow):
         repo.triggered.connect(
             lambda: webbrowser.open(f"https://github.com/{self._github_repo}"))
         help_menu.addAction(repo)
+        force = QAction("&Force Update…", self)
+        force.triggered.connect(self.action_force_update)
+        help_menu.addAction(force)
         help_menu.addSeparator()
         about = QAction("&About", self)
         about.triggered.connect(self.action_about)
@@ -453,6 +460,27 @@ class EdldWindow(QMainWindow):
         from gui.update_dialog import UpdateDialog
         UpdateDialog(self, self._github_repo, version, upd, theme=self._theme,
                      on_installed=self.close).open()
+
+    def action_force_update(self) -> None:
+        """Install the latest release in place, even if it is this version."""
+        from core.state import VERSION
+        from gui.update_dialog import UpdateDialog
+        upd = self._core._plugins.get("updater")
+        UpdateDialog(self, self._github_repo, VERSION, upd, theme=self._theme,
+                     on_installed=self.close, force=True).open()
+
+    def action_reset_player_data(self) -> None:
+        """Ask, leave the reset for the next start, and start again."""
+        from PySide6.QtWidgets import QMessageBox
+        from core import player_reset, selfupdate
+        answer = QMessageBox.question(
+            self, "Reset Player Data", player_reset.CONFIRM,
+            QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
+        if answer != QMessageBox.Yes:
+            return
+        player_reset.request()
+        selfupdate.restart_on_exit()
+        self.close()
 
     def _on_ksw_status(self, symbol: str) -> None:
         """Embed the session status indicator in the window title."""

@@ -4,6 +4,9 @@ Update and restart downloads the release on a worker thread, checks its
 signature and checksum, puts it in place of this copy and closes the window;
 the new copy starts as this one exits. Later closes the dialog; Skip this
 version stops it being offered until a newer one is out.
+
+With ``force`` the latest release is installed even when it is this
+version, and there is nothing to skip.
 """
 from __future__ import annotations
 
@@ -20,19 +23,23 @@ class UpdateDialog(QDialog):
     _done = Signal(object, object)
 
     def __init__(self, parent, repo: str, version: str, updater, theme: str = "default",
-                 on_installed=None) -> None:
+                 on_installed=None, force: bool = False) -> None:
         super().__init__(parent)
         from gui.eng_dialogs import _dress
         self._repo, self._version, self._updater = repo, version, updater
         self._on_installed = on_installed
         self._info = None
-        self.setWindowTitle(f"EDLD v{version}")
+        self._force = force
+        self.setWindowTitle("Force Update" if force else f"EDLD v{version}")
         self.setMinimumSize(560, 420)
         _dress(self, theme)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(8)
-        lay.addWidget(QLabel(f"EDLD v{version} is out."))
+        self._head = QLabel(f"Reading the latest release (this copy is v{version})…"
+                            if force else f"EDLD v{version} is out.")
+        self._head.setWordWrap(True)
+        lay.addWidget(self._head)
         self._notes = QTextBrowser()
         self._notes.setOpenExternalLinks(True)
         self._notes.setPlainText("Reading the release notes…")
@@ -45,7 +52,7 @@ class UpdateDialog(QDialog):
         self._status.setProperty("role", "dim")
         lay.addWidget(self._status)
         self._buttons = QDialogButtonBox()
-        self._go = QPushButton("Update and restart")
+        self._go = QPushButton("Reinstall and restart" if force else "Update and restart")
         self._go.setDefault(True)
         self._later = QPushButton("Later")
         self._skip = QPushButton("Skip this version")
@@ -56,6 +63,7 @@ class UpdateDialog(QDialog):
         self._go.clicked.connect(self._start)
         self._later.clicked.connect(self.reject)
         self._skip.clicked.connect(self._skip_it)
+        self._skip.setVisible(not force)
         lay.addWidget(self._buttons)
         self._progress.connect(self._show_progress)
         self._done.connect(self._finish)
@@ -105,6 +113,14 @@ class UpdateDialog(QDialog):
                 return
             self._info = value
             self._notes.setMarkdown(value.get("notes") or "(No notes.)")
+            if self._force:
+                self._head.setText(f"The latest release, v{value.get('version') or '?'}, "
+                                   f"is installed in place of this copy (v{self._version}).")
+            from core import selfupdate
+            why = selfupdate.blocked()
+            if why:
+                self._status.setText(why)
+                return
             self._go.setEnabled(True)
             return
         self._bar.setVisible(False)

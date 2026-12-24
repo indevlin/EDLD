@@ -57,6 +57,10 @@ PirateNames = false
 # [HOT] Minimum scan stage required to log an outgoing scan (Default: 1)
 MinScanLevel = 1
 
+# [RESTART] Diagnostic log: "off", "debug" or "trace", the same as starting
+# with --debug or -d. A flag given at start wins (Default: "off")
+DebugLog = "off"
+
 # [RESTART] Set to false on a second machine reading the same journals: it then
 # uploads nothing to EDDN, EDSM, EDAstro or Inara and draws no overlay, so
 # those services do not get every event twice. The machine running the game

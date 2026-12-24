@@ -88,9 +88,17 @@ _LEVELS = [
     ("3  + Ping",    "3"),
 ]
 
+_DEBUG_LOG_PAIRS = (("off", "Off"), ("debug", "Debug"), ("trace", "Trace"))
+
+
+def _debug_log(settings: dict) -> str:
+    v = str(settings.get("DebugLog", "off")).strip().lower()
+    return v if v in ("off", "debug", "trace") else "off"
+
+
 # Restart-required keys per config section.  Kept identical to the TUI's table.
 _RESTART_KEYS: dict[str, set[str]] = {
-    "Settings": {"JournalFolder"},
+    "Settings": {"JournalFolder", "DebugLog"},
     "Discord":  {"WebhookURL", "UserID", "Identity",
                  "ForumChannel", "ThreadCmdrNames", "Timestamp"},
     "EDDN":     {"Enabled", "TestMode"},
@@ -515,6 +523,13 @@ class PreferencesDialog(QDialog):
         form.addRow("Use UTC Timestamps",
                     self._bool_combo(s.get("UseUTC", False), "Settings", "UseUTC"))
         lay.addLayout(form)
+
+        lay.addWidget(_section("DIAGNOSTICS  (⚠ restart required)"))
+        diag = QFormLayout()
+        diag.addRow("Diagnostic Log",
+                    self._choice_pairs(_debug_log(s), "Settings", "DebugLog",
+                                       _DEBUG_LOG_PAIRS))
+        lay.addLayout(diag)
         lay.addStretch(1)
         return page
 

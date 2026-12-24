@@ -79,7 +79,7 @@ _LEVEL_SELECT: list[tuple[str, str]] = [
 
 # Restart-required keys per config section.
 _RESTART_KEYS: dict[str, set[str]] = {
-    "Settings": {"JournalFolder"},
+    "Settings": {"JournalFolder", "DebugLog"},
     "Discord":  {"WebhookURL", "UserID", "Identity",
                  "ForumChannel", "ThreadCmdrNames", "Timestamp"},
     "EDDN":     {"Enabled", "TestMode"},
@@ -87,6 +87,11 @@ _RESTART_KEYS: dict[str, set[str]] = {
     "EDAstro":  {"Enabled", "UploadCarrierEvents"},
     "Inara":    {"Enabled", "ApiKey"},
 }
+
+
+def _debug_log(settings: dict) -> str:
+    v = str(settings.get("DebugLog", "off")).strip().lower()
+    return v if v in ("off", "debug", "trace") else "off"
 
 
 # ── Screen ────────────────────────────────────────────────────────────────────
@@ -167,6 +172,13 @@ class PreferencesScreen(ModalScreen):
                                     [("Off", "false"), ("On", "true")],
                                     value="true" if s.get("UseUTC", False) else "false",
                                     id="g-utc", classes="pref-bool-sel", allow_blank=False)
+                        yield Label("DIAGNOSTICS  (⚠ restart required)", classes="pref-section")
+                        with Horizontal(classes="pref-row"):
+                            yield Label("Diagnostic Log", classes="key")
+                            yield Select(
+                                    [("Off", "off"), ("Debug", "debug"), ("Trace", "trace")],
+                                    value=_debug_log(s),
+                                    id="g-debuglog", classes="pref-bool-sel", allow_blank=False)
                         yield from self._merged_parts("pref-tab-general")
 
                     # ── Notifications ─────────────────────────────────────────
@@ -554,6 +566,9 @@ class PreferencesScreen(ModalScreen):
             "ksw-fuel":       ("SessionMgmt", "QuitOnLowFuel"),
             "ksw-hull":       ("SessionMgmt", "QuitOnLowHull"),
         }
+        if wid == "g-debuglog":
+            self._record("Settings", "DebugLog", str(event.value))
+            return
         if wid in _BOOL_MAP:
             section, key = _BOOL_MAP[wid]
             self._record(section, key, event.value == "true")

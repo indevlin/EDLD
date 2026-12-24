@@ -335,9 +335,19 @@ def rollback() -> str:
 _restart: list[str] = []
 
 
-def restart_on_exit(program: Path | None = None) -> None:
-    """Start the new copy, with this one's arguments, once this one exits."""
-    _restart[:] = [str(program or executable())] + sys.argv[1:]
+# Arguments that act once and are not passed on to the restarted copy.
+ONE_SHOT = ("--update", "--force-update", "--rollback", "--reset-player-data")
+
+
+def restart_on_exit(program: Path | None = None, extra: list[str] | None = None) -> None:
+    """Start the new copy, with this one's arguments plus ``extra``, once
+    this one exits. From source the script is started again."""
+    head = [str(program or executable())]
+    if program is None and not frozen():
+        head.append(str(Path(sys.argv[0]).resolve()))
+    args = [a for a in sys.argv[1:] if a not in ONE_SHOT]
+    args += [a for a in (extra or []) if a not in args]
+    _restart[:] = head + args
 
 
 def _child_env(wait: bool) -> dict:
@@ -417,12 +427,17 @@ def _wait_for(pid: int, limit: float = 30.0) -> None:
             return
 
 
-def update_now(repo: str, version: str, progress=None) -> str:
-    """Check, download and install the latest release; what happened."""
+def update_now(repo: str, version: str, progress=None, force: bool = False) -> str:
+    """Check, download and install the latest release; what happened.
+    With ``force`` the latest is installed even when it is not newer."""
     from core.state import version_key
     info = release_info(repo)
-    if not info["version"] or version_key(info["version"]) <= version_key(version):
+    if not info["version"]:
+        return "No release was found."
+    if not force and version_key(info["version"]) <= version_key(version):
         return f"EDLD v{version} is the latest."
     staged = prepare(info, progress)
     install(staged)
+    if version_key(info["version"]) == version_key(version):
+        return f"Reinstalled v{info['version']}."
     return f"Updated to v{info['version']}."

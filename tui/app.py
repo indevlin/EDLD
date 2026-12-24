@@ -520,6 +520,40 @@ class EdldTui(App):
             return bool(squad.access(self._core).get("show"))
         return True
 
+    def get_system_commands(self, screen):
+        """The command palette (Ctrl+P): Textual's own, plus EDLD's."""
+        yield from super().get_system_commands(screen)
+        try:
+            from textual.app import SystemCommand
+        except ImportError:
+            return
+        yield SystemCommand("Force Update",
+                            "Install the latest release in place, even if it is this version",
+                            self.action_force_update)
+        yield SystemCommand("Reset Player Data",
+                            "Read every journal again; the configuration stays",
+                            self.action_reset_player_data)
+
+    def action_force_update(self) -> None:
+        from core.state import GITHUB_REPO, VERSION
+        from tui.update_modal import UpdateModal
+        upd = self._core._plugins.get("updater")
+        self.push_screen(UpdateModal(GITHUB_REPO, VERSION, upd, force=True))
+
+    def action_reset_player_data(self) -> None:
+        """Ask, leave the reset for the next start, and start again."""
+        from core import player_reset, selfupdate
+
+        def _on_confirm(ok: bool | None) -> None:
+            if ok:
+                player_reset.request()
+                selfupdate.restart_on_exit()
+                self.exit()
+
+        self.push_screen(ConfirmModal("Reset player data?",
+                                      player_reset.CONFIRM.replace("\n\n", " ")),
+                         _on_confirm)
+
     def action_options(self) -> None:
         self.push_screen(PreferencesScreen(self._core),
                          lambda _r=None: self._refresh_block("block-helm"))

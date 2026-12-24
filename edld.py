@@ -97,6 +97,11 @@ parser.add_argument("--version", action="store_true",
                     help="Print the version and exit")
 parser.add_argument("--update", action="store_true",
                     help="Download, check and install the latest release, then exit")
+parser.add_argument("--force-update", action="store_true",
+                    help="Install the latest release even if it is this version, then exit")
+parser.add_argument("--reset-player-data", action="store_true",
+                    help="Set aside what was built from the journals (not the configuration) "
+                         "and read every journal again")
 parser.add_argument("--rollback", action="store_true",
                     help="Put back the copy the last update replaced, then exit")
 parser.add_argument("--selftest", action="store_true",
@@ -128,18 +133,27 @@ args = parser.parse_args()
 # First of the exit handlers, so the restart after an update runs last.
 from core import selfupdate as _selfupdate
 _selfupdate.on_start()
-if args.update or args.rollback:
+if args.update or args.force_update or args.rollback:
     try:
         if args.rollback:
             print(_selfupdate.rollback())
         else:
             from core.state import VERSION as _V, GITHUB_REPO as _R
             why = _selfupdate.blocked()
-            print(why or _selfupdate.update_now(_R, _V))
+            print(why or _selfupdate.update_now(_R, _V, force=args.force_update))
     except Exception as _e:
         print(f"Update failed: {_e}")
         sys.exit(1)
     sys.exit(0)
+
+# ── Player data reset (core/player_reset.py) ─────────────────────────────────
+# Before anything opens the journal index or the commander files.
+from core import player_reset as _player_reset
+if args.reset_player_data:
+    _player_reset.request()
+_reset_result = _player_reset.run_pending()
+if _reset_result is not None:
+    print(f"[EDLD] {_player_reset.describe(_reset_result)}")
 
 if args.mode in _modes.RETIRED:
     args.mode = _modes.RETIRED[args.mode]
@@ -388,8 +402,11 @@ if _added_keys:
           + ", ".join(_added_keys))
 config_dict = load_config_file(config_path)
 notify_test = bool(args.test)  if args.test  is not None else False
-trace_mode  = bool(args.trace) if args.trace is not None else DEBUG_MODE
-log_level   = "trace" if trace_mode else ("debug" if args.debug else None)
+from core.config import saved_log_level as _saved_log_level
+_saved_log  = _saved_log_level(config_dict, args.config_profile)
+trace_mode  = bool(args.trace) if args.trace is not None else (DEBUG_MODE or _saved_log == "trace")
+log_level   = "trace" if trace_mode else (
+    "debug" if (args.debug or _saved_log == "debug") else None)
 
 # Preliminary manager — profile may be updated after commander name is known.
 # Debug log facility is initialized LATER (after the commander/profile

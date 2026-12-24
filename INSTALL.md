@@ -113,7 +113,9 @@ The copy it replaces is kept beside it (`EDLD.old` or `EDLD.exe.old`)
 until the start after next. **Options → Updates → Put back the
 previous copy**, or `--rollback`, restores it. `--update` installs the latest
 release without opening a window, for a server or a script; `EDLD-server`
-updates itself the same way.
+updates itself the same way. **Help → Force Update…** (terminal: **Force
+Update** in the `Ctrl+P` palette), or `--force-update`, installs the latest
+release even when it is the version you have, to repair a copy in place.
 
 It needs to be able to write to the folder the binary is in, so keep it
 somewhere of your own (your home folder, `%LOCALAPPDATA%`) rather than a

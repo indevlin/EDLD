@@ -198,3 +198,56 @@ def test_asset_names_follow_the_release_workflow(monkeypatch):
     monkeypatch.setattr(S, "platform_name", lambda: "linux")
     assert S.asset_name("20270101") == "EDLD-server-20270101-linux.tar.gz"
 
+
+
+# ── forced update and restart arguments ───────────────────────────────────────
+
+def _fake_release(monkeypatch, version):
+    calls = []
+    monkeypatch.setattr(S, "release_info", lambda repo: {"version": version})
+    monkeypatch.setattr(S, "prepare", lambda info, progress=None: calls.append("prepare") or "staged")
+    monkeypatch.setattr(S, "install", lambda staged: calls.append("install") or Path("x"))
+    return calls
+
+
+def test_the_same_version_is_not_installed_unless_forced(monkeypatch):
+    calls = _fake_release(monkeypatch, "20261224")
+    assert S.update_now("r", "20261224") == "EDLD v20261224 is the latest."
+    assert calls == []
+    assert S.update_now("r", "20261224", force=True) == "Reinstalled v20261224."
+    assert calls == ["prepare", "install"]
+
+
+def test_a_forced_update_still_installs_a_newer_release(monkeypatch):
+    calls = _fake_release(monkeypatch, "20261225")
+    assert S.update_now("r", "20261224", force=True) == "Updated to v20261225."
+    assert calls == ["prepare", "install"]
+
+
+def test_no_release_installs_nothing_even_forced(monkeypatch):
+    calls = _fake_release(monkeypatch, "")
+    assert S.update_now("r", "20261224", force=True) == "No release was found."
+    assert calls == []
+
+
+def test_one_shot_arguments_are_not_passed_to_the_restarted_copy(monkeypatch):
+    monkeypatch.setattr(S, "frozen", lambda: True)
+    monkeypatch.setattr(S.sys, "argv", ["edld", "--mode", "gui", "--reset-player-data",
+                                        "--force-update"])
+    S.restart_on_exit(Path("/opt/edld"))
+    try:
+        assert S._restart == ["/opt/edld", "--mode", "gui"]
+    finally:
+        S._restart.clear()
+
+
+def test_from_source_the_script_is_started_again(monkeypatch, tmp_path):
+    script = tmp_path / "edld.py"
+    script.write_text("")
+    monkeypatch.setattr(S, "frozen", lambda: False)
+    monkeypatch.setattr(S.sys, "argv", [str(script), "--debug"])
+    S.restart_on_exit()
+    try:
+        assert S._restart[1:] == [str(script.resolve()), "--debug"]
+    finally:
+        S._restart.clear()

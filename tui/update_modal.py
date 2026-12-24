@@ -3,6 +3,7 @@
 The terminal counterpart of gui/update_dialog.py: Update and restart
 downloads and checks the release on a worker thread, puts it in place and
 quits; the new copy starts in the same terminal as this one exits.
+With ``force`` the latest release is installed even when it is this version.
 """
 from __future__ import annotations
 
@@ -19,22 +20,25 @@ from textual.widgets import Button, Label, Static
 class UpdateModal(ModalScreen):
     BINDINGS = [Binding("escape", "dismiss", "Later")]
 
-    def __init__(self, repo: str, version: str, updater, **kw) -> None:
+    def __init__(self, repo: str, version: str, updater, force: bool = False, **kw) -> None:
         super().__init__(**kw)
         self._repo, self._version, self._updater = repo, version, updater
+        self._force = force
         self._info = None
         self._busy = False
 
     def compose(self) -> ComposeResult:
         with Vertical(id="eng-modal-outer"):
-            yield Label(f" EDLD v{self._version} is out ", classes="block-title")
+            yield Label(" Force Update " if self._force else f" EDLD v{self._version} is out ",
+                        classes="block-title")
             with VerticalScroll(id="update-notes"):
                 yield Static("Reading the release notes…", id="update-notes-text")
             yield Label("", id="update-status", classes="dim")
             with Horizontal(classes="eng-modal-buttons"):
-                yield Button("Update and restart", id="update-go", variant="primary",
-                             disabled=True)
-                yield Button("Skip this version", id="update-skip")
+                yield Button("Reinstall and restart" if self._force else "Update and restart",
+                             id="update-go", variant="primary", disabled=True)
+                if not self._force:
+                    yield Button("Skip this version", id="update-skip")
                 yield Button("Later", id="update-later")
 
     def on_mount(self) -> None:
@@ -55,6 +59,14 @@ class UpdateModal(ModalScreen):
             return
         self._info = info
         text.update(Text(info.get("notes") or "(No notes.)"))
+        if self._force:
+            self._status(f"v{info.get('version') or '?'} is installed in place of "
+                         f"this copy (v{self._version}).")
+        from core import selfupdate
+        why = selfupdate.blocked()
+        if why:
+            self._status(why)
+            return
         self.query_one("#update-go", Button).disabled = False
 
     def _status(self, msg: str) -> None:

@@ -461,6 +461,17 @@ def remember_interface(config_path: Path, profile: str | None, mode_id: str) -> 
     return True
 
 
+DEBUG_LOG_CHOICES = ("off", "debug", "trace")
+
+
+def saved_log_level(config: dict, config_profile: str | None = None) -> str:
+    """Settings.DebugLog as one of DEBUG_LOG_CHOICES."""
+    v = load_setting(config if isinstance(config, dict) else {}, config_profile,
+                     "Settings", {"DebugLog": "off"}, False).get("DebugLog", "off")
+    v = str(v).strip().lower()
+    return v if v in DEBUG_LOG_CHOICES else "off"
+
+
 # ── Config defaults ───────────────────────────────────────────────────────────
 
 CFG_DEFAULTS_SETTINGS = {
@@ -474,6 +485,7 @@ CFG_DEFAULTS_SETTINGS = {
     "BountyValue":    False,
     "ExtendedStats":  False,
     "MinScanLevel":   1,
+    "DebugLog":       "off",   # off | debug | trace; the -d and --debug flags win
 }
 
 CFG_DEFAULTS_EXTRA = {
