@@ -4,7 +4,7 @@ Last updated: 20261223
 
 ---
 
-## Unreleased
+## Released in 20261223
 
 ### Added: hazardous cargo, and black markets for it
 - While the hold (ship or SRV) carries hazardous cargo, goods that are stolen or illegal at some market, the Cargo tab ends with **Black markets**: two lines, **Nearest** and **Nearest (Boom)** (controlling faction in Boom), each with distance, station, system, distance from the star, and "no large pad" where it applies. Fleet carriers are left out. Looked up from Spansh on reaching another system; EDAM shows it too.
