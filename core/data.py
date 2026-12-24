@@ -1156,6 +1156,17 @@ class CAPISource:
             "star_system":  data.get("starsystem", ""),
             "commodities":  processed,
         }
+        # Legality, from station markets only: carriers are player-run.
+        if "carrier" not in str(data.get("outpostType") or "").lower():
+            prohibited = data.get("prohibited") or {}
+            names = prohibited.values() if isinstance(prohibited, dict) else prohibited
+            flags = {_canon(c.get("name") or ""): bool(c.get("illegalElsewhere"))
+                     for c in items if "illegalElsewhere" in c and c.get("name")}
+            try:
+                self._dp._plugin_call("cargo", "note_capi_market", {
+                    "prohibited": [str(n) for n in names if n], "illegal_elsewhere": flags})
+            except Exception:
+                pass
         mean_prices = {k: v["mean_price"] for k, v in processed.items() if v["mean_price"]}
         if mean_prices:
             existing = getattr(state, "cargo_mean_prices", None) or {}

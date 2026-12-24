@@ -54,7 +54,7 @@ def _hold(rows: list, items: dict, ctx: dict, illegal: set | None = None) -> int
     for item in freight:
         line = item["price"] * item["count"]
         total += line
-        # Stolen, or illegal at other markets: either way, a black market's.
+        # Hazardous: stolen, or illegal at some market.
         warn = item["stolen"] or item.get("key") in illegal
         name = ("⚠ " if warn else "") + item["name"]
         rows.append(_cells(name, item["count"], item["price"], line, "val health-warn" if warn else "val"))
@@ -126,7 +126,7 @@ def cargo(core) -> Tab:
     illegal = set()
     bm = getattr(core, "_plugins", {}).get("black_market")
     if bm is not None:
-        illegal = bm._illegal_elsewhere()
+        illegal = bm.illegal_somewhere()
     rows: list = [R.hdr("Ship"), _table(), R.rule()]
     total = _hold(rows, items, ctx, illegal)
     rows.append(R.kv("", ""))

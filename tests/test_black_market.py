@@ -1,4 +1,4 @@
-"""Black markets for stolen and illegal-elsewhere cargo: the ledger's flag,
+"""Black markets for hazardous cargo, stolen or illegal somewhere: the ledger's flag,
 what counts as aboard, the two Spansh lookups, and the Cargo tab."""
 from __future__ import annotations
 
@@ -20,17 +20,75 @@ def _item(sym, illegal=None, mean=1000):
     return it
 
 
-def test_ledger_records_illegal_elsewhere(tmp_path):
+def test_ledger_records_illegal_somewhere(tmp_path):
     led = CommodityLedger(tmp_path / "c.csv")
     led.apply([_item("onionheadc", True), _item("gold", False), _item("coffee")])
-    assert led.illegal_elsewhere() == {"onionheadc"}
+    assert led.illegal_somewhere() == {"onionheadc"}
     again = CommodityLedger(tmp_path / "c.csv")
     again.load()
-    assert again.illegal_elsewhere() == {"onionheadc"}
-    assert again.rows()["coffee"]["illegal_elsewhere"] == ""
+    assert again.illegal_somewhere() == {"onionheadc"}
+    assert again.rows()["coffee"]["illegal_somewhere"] == ""
+    assert again.rows()["gold"]["illegal_somewhere"] == "0", "listed and legal elsewhere: legal everywhere"
     # An older Market.json without the field leaves what is known alone.
     again.apply([_item("onionheadc")])
-    assert again.illegal_elsewhere() == {"onionheadc"}
+    assert again.illegal_somewhere() == {"onionheadc"}
+
+
+def test_illegal_here_counts_and_unknown_goods_get_a_row(tmp_path):
+    led = CommodityLedger(tmp_path / "c.csv")
+    assert led.note_illegal(["BattleWeapons", "$slaves_name;"], when="2026-12-20T00:00:00Z") == 2
+    assert led.illegal_somewhere() == {"battleweapons", "slaves"}
+    assert led.rows()["slaves"]["illegal_seen"] == "2026-12-20T00:00:00Z"
+
+
+def test_the_newest_word_wins_and_a_replay_cannot_undo_it(tmp_path):
+    led = CommodityLedger(tmp_path / "c.csv")
+    led.note_illegal(["tobacco"], when="2026-12-20T00:00:00Z")
+    led.note_illegal(["tobacco"], illegal=False, when="2026-12-22T00:00:00Z")
+    assert "tobacco" not in led.illegal_somewhere()
+    led.note_illegal(["tobacco"], when="2026-12-21T00:00:00Z")
+    assert "tobacco" not in led.illegal_somewhere(), "an older sale replayed later"
+    led.note_illegal(["tobacco"], when="2026-12-23T00:00:00Z")
+    assert "tobacco" in led.illegal_somewhere()
+
+
+def test_an_illegal_sale_and_a_capi_market_are_sources(tmp_path):
+    from components.cargo import CargoPlugin
+    p = CargoPlugin.__new__(CargoPlugin)
+    p._ledger = CommodityLedger(tmp_path / "c.csv")
+    p._sell_mem = {"black_market": {}, "bartender": {}, "sort": {}}
+    p._save_sell_memory = lambda: None
+    p._note_paid({"event": "MarketSell", "timestamp": "2026-12-23T07:00:00Z", "Type": "tobacco",
+                  "SellPrice": 4000, "IllegalGoods": True, "BlackMarket": True})
+    p._note_paid({"event": "MarketSell", "timestamp": "2026-12-23T07:01:00Z", "Type": "gold", "SellPrice": 9})
+    assert p._ledger.illegal_somewhere() == {"tobacco"}
+    p.note_capi_market({"prohibited": ["Slaves", "BattleWeapons"],
+                        "illegal_elsewhere": {"onionheadc": True, "tobacco": False}})
+    assert p._ledger.illegal_somewhere() == {"slaves", "battleweapons", "onionheadc"}
+
+
+def test_a_capi_station_market_reaches_the_ledger_and_a_carrier_does_not():
+    from core.data import DataProvider
+    calls = []
+    dp = DataProvider.__new__(DataProvider)
+    dp._plugin_call = lambda *a: calls.append(a)
+    ext = _extractor(dp)
+    state = types.SimpleNamespace(cargo_mean_prices={})
+    commodity = {"name": "Tobacco", "displayName": "Tobacco", "sellPrice": 1, "buyPrice": 1, "meanPrice": 5000,
+                 "illegalElsewhere": 1}
+    ext._extract_market({"name": "Gabriel Enterprise", "id": 1, "outpostType": "starport",
+                         "prohibited": {"128049213": "Slaves"}, "commodities": [commodity]}, state)
+    ext._extract_market({"name": "X7Z-12T", "id": 2, "outpostType": "fleetcarrier", "prohibited": [],
+                         "commodities": [commodity]}, state)
+    notes = [a for a in calls if a[:2] == ("cargo", "note_capi_market")]
+    assert notes == [("cargo", "note_capi_market", {"prohibited": ["Slaves"], "illegal_elsewhere": {"tobacco": True}})]
+
+
+def _extractor(dp):
+    from core.data import CAPISource
+    ext = CAPISource.__new__(CAPISource)
+    ext._dp = dp
+    return ext
 
 
 class _Spansh:
@@ -102,7 +160,7 @@ def test_lookups(tmp_path):
         "two lines and nothing else: no goods list, notes or footer"
     warn = {row[1]: row[3] for row in rows if row[0] == "cells"}
     assert warn["⚠ Coffee"] == "val health-warn"
-    assert warn["⚠ Onionhead Gamma Strain"] == "val health-warn", "illegal elsewhere carries the mark too"
+    assert warn["⚠ Onionhead Gamma Strain"] == "val health-warn", "illegal somewhere carries the mark too"
     assert warn["Gold"] == "val"
 
 

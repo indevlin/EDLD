@@ -14,8 +14,10 @@ this module is given it).  Columns:
     first_seen          ISO-8601 UTC, when the commodity was first recorded
     last_updated        ISO-8601 UTC, when ``mean_price`` last changed
     updates             number of price drifts recorded since ``first_seen``
-    illegal_elsewhere   ``1`` when the game marks it illegal at other markets,
-                        ``0`` when it does not, blank before any market said
+    illegal_somewhere   ``1`` when it is illegal at some market, ``0`` when a
+                        market says it is legal everywhere, blank before any
+                        word; the newest word wins (see ``note_illegal``)
+    illegal_seen        when that word was heard
 
 Zero prices
 -----------
@@ -47,7 +49,8 @@ FIELDNAMES: list[str] = [
     "first_seen",
     "last_updated",
     "updates",
-    "illegal_elsewhere",
+    "illegal_somewhere",
+    "illegal_seen",
 ]
 
 #: Frontier wraps display keys as ``$<symbol>_name;`` — commodity names.
@@ -105,7 +108,8 @@ def row_from_item(item: dict) -> dict | None:
         "category":           cat,
         "category_localised": item.get("Category_Localised") or _pretty(cat),
         "mean_price":         max(0, _int(item.get("MeanPrice", 0))),
-        "illegal_elsewhere":  ("1" if item["IllegalElsewhere"] else "0") if "IllegalElsewhere" in item else "",
+        # Listed here, so legal here: IllegalElsewhere settles everywhere else.
+        "illegal_somewhere":  ("1" if item["IllegalElsewhere"] else "0") if "IllegalElsewhere" in item else "",
     }
 
 
@@ -136,10 +140,41 @@ class CommodityLedger:
         with self._lock:
             return {k: dict(v) for k, v in self._rows.items()}
 
-    def illegal_elsewhere(self) -> set[str]:
-        """Commodities the game marks illegal at other markets."""
+    def illegal_somewhere(self) -> set[str]:
+        """Commodities illegal at some market, as last heard."""
         with self._lock:
-            return {k for k, v in self._rows.items() if v.get("illegal_elsewhere") == "1"}
+            return {k for k, v in self._rows.items() if v.get("illegal_somewhere") == "1"}
+
+    def note_illegal(self, names, illegal: bool = True, when: str = "") -> int:
+        """Record what a market said: ``illegal`` for goods it prohibits or
+        that were sold to it illegally; ``False`` for goods it lists as legal
+        everywhere. Names are commodity symbols in any spelling. Unknown goods
+        get a row. ``when`` (ISO UTC, default now) is when it was said: older
+        than what is on file, it is ignored, so a replayed sale cannot undo a
+        newer market. Returns how many rows changed."""
+        if not self._loaded:
+            self.load()
+        flag, changed = "1" if illegal else "0", 0
+        when = when or _utcnow()
+        with self._lock:
+            for raw in names or ():
+                name = canonical_name(str(raw or ""))
+                if not name:
+                    continue
+                row = self._rows.get(name)
+                if row is None:
+                    row = self._rows[name] = {
+                        "name": name, "id": "", "name_localised": _pretty(name), "category": "",
+                        "category_localised": "", "mean_price": 0, "first_seen": when,
+                        "last_updated": when, "updates": 0, "illegal_somewhere": "", "illegal_seen": ""}
+                if str(row.get("illegal_seen") or "") > when:
+                    continue
+                if row.get("illegal_somewhere") != flag:
+                    changed += 1
+                row["illegal_somewhere"], row["illegal_seen"] = flag, when
+            if changed:
+                self._write_locked()
+        return changed
 
     def load(self) -> int:
         """Read the CSV into memory. Returns the number of rows loaded."""
@@ -164,7 +199,8 @@ class CommodityLedger:
                             "first_seen":         raw.get("first_seen", "") or "",
                             "last_updated":       raw.get("last_updated", "") or "",
                             "updates":            _int(raw.get("updates", 0)),
-                            "illegal_elsewhere":  raw.get("illegal_elsewhere", "") or "",
+                            "illegal_somewhere":  raw.get("illegal_somewhere", "") or "",
+                            "illegal_seen":       raw.get("illegal_seen", "") or "",
                         }
             except (OSError, csv.Error, UnicodeDecodeError) as exc:
                 self._rows = {}
@@ -193,6 +229,7 @@ class CommodityLedger:
                 existing = self._rows.get(incoming["name"])
 
                 if existing is None:
+                    incoming["illegal_seen"] = now if incoming["illegal_somewhere"] else ""
                     incoming["first_seen"] = now
                     incoming["last_updated"] = now
                     incoming["updates"] = 0
@@ -214,11 +251,16 @@ class CommodityLedger:
                 # so a renamed commodity or a row recovered from a truncated
                 # file corrects itself.
                 for field in ("id", "name_localised", "category",
-                              "category_localised", "illegal_elsewhere"):
+                              "category_localised"):
                     value = incoming[field]
                     if value and value != existing.get(field):
                         existing[field] = value
                         dirty = True
+                word = incoming["illegal_somewhere"]
+                if word and str(existing.get("illegal_seen") or "") <= now:
+                    if word != existing.get("illegal_somewhere"):
+                        dirty = True
+                    existing["illegal_somewhere"], existing["illegal_seen"] = word, now
 
             if dirty:
                 self._write_locked()

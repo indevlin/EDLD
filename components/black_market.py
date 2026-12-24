@@ -1,7 +1,7 @@
 """components/black_market.py — where to sell what a station would not buy.
 
-While the hold (ship or SRV) carries stolen goods, or goods the game marks
-illegal at other markets (Market.json's IllegalElsewhere), finds from Spansh
+While the hold (ship or SRV) carries hazardous cargo, stolen goods or goods
+illegal at some market (the commodity ledger's illegal_somewhere), finds from Spansh
 the nearest station with a black market and the nearest one whose controlling
 faction is in Boom. Asked again on reaching another system, or when such goods
 come aboard. The Ship window's Cargo tab shows the answer.
@@ -35,7 +35,7 @@ def _stations(rows: list) -> list[dict]:
 class BlackMarketPlugin(BasePlugin):
     PLUGIN_NAME = "black_market"
     PLUGIN_DISPLAY = "Black Markets"
-    PLUGIN_DESCRIPTION = "Nearest black market, and nearest in Boom, while carrying stolen or illegal-elsewhere goods."
+    PLUGIN_DESCRIPTION = "Nearest black market, and nearest in Boom, while carrying stolen or illegal goods."
     SUBSCRIBED_EVENTS: list[str] = []
 
     def on_load(self, core) -> None:
@@ -47,15 +47,15 @@ class BlackMarketPlugin(BasePlugin):
 
     # ── what is aboard ───────────────────────────────────────────────────────
 
-    def _illegal_elsewhere(self) -> set[str]:
+    def illegal_somewhere(self) -> set[str]:
         cargo = self.core._plugins.get("cargo")
         ledger = getattr(cargo, "_ledger", None)
-        return ledger.illegal_elsewhere() if ledger is not None else set()
+        return ledger.illegal_somewhere() if ledger is not None else set()
 
     def flagged(self) -> list[dict]:
         """Goods aboard a black market is for: {key, name, tons, stolen, illegal}."""
         s = self.core.state
-        illegal = self._illegal_elsewhere()
+        illegal = self.illegal_somewhere()
         out: dict[str, dict] = {}
         for items in (getattr(s, "cargo_items", None) or {}, getattr(s, "srv_cargo_items", None) or {}):
             for key, it in items.items():
