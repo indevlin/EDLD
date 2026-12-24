@@ -54,8 +54,9 @@ def _hold(rows: list, items: dict, ctx: dict, illegal: set | None = None) -> int
     for item in freight:
         line = item["price"] * item["count"]
         total += line
-        name = ("⚠ " if item["stolen"] else "") + item["name"]
+        # Stolen, or illegal at other markets: either way, a black market's.
         warn = item["stolen"] or item.get("key") in illegal
+        name = ("⚠ " if warn else "") + item["name"]
         rows.append(_cells(name, item["count"], item["price"], line, "val health-warn" if warn else "val"))
     if limpets:
         rows.append(R.kv("", ""))
@@ -71,52 +72,36 @@ def _cells(name, count, price, line, classes: str = "val"):
     return R.cells(name, [f"{count} t", fmt_cargo_cr(price), fmt_cargo_cr(line)], classes)
 
 
-def _bm_place(p: dict) -> tuple[str, str]:
-    """(value, the line under it) for one black market."""
-    from components.finder import _age_days
-    under = [p["system"]]
+def _bm_place(p: dict) -> str:
+    """One black market on one line: distance, station, system, arrival, pad."""
+    parts = ["here" if p["ly"] < 0.05 else f"{p['ly']:.1f} ly", p["station"], p["system"]]
     if p.get("ls") is not None:
-        under.append(f"{int(round(float(p['ls']))):,} ls")
+        parts.append(f"{int(round(float(p['ls']))):,} ls")
     if p.get("large_pad") is False:
-        under.append("no large pad")
-    age = _age_days(p.get("updated"))
-    if age is not None:
-        under.append(f"seen {age:.0f} d ago" if age >= 1 else "seen today")
-    where = "here" if p["ly"] < 0.05 else f"{p['ly']:.1f} ly"
-    return f"{where} · {p['station']}", " · ".join(under)
+        parts.append("no large pad")
+    return " · ".join(x for x in parts if x)
 
 
 def black_market_rows(core) -> list:
-    """The Black market section: what aboard needs one, and the nearest two."""
+    """Nearest black market, and nearest in Boom, while a ⚠ good is aboard."""
     bm = getattr(core, "_plugins", {}).get("black_market")
-    goods = bm.flagged() if bm is not None else []
-    if not goods:
+    if bm is None or not bm.flagged():
         return []
-    rows: list = [R.kv("", ""), R.hdr("Black market")]
-    stolen = [g["name"] for g in goods if g["stolen"]]
-    illegal = [g["name"] for g in goods if g["illegal"] and not g["stolen"]]
-    if stolen:
-        rows.append(R.note("Stolen: " + ", ".join(stolen)))
-    if illegal:
-        rows.append(R.note("Illegal elsewhere: " + ", ".join(illegal)))
     res = bm.result or {}
-    if res.get("pending") or not res:
-        rows.append(R.note("Looking up black markets…"))
-        return rows
-    if res.get("error"):
-        rows.append(R.note(res["error"]))
-    for label, key in (("Nearest", "nearest"), ("Nearest in Boom", "boom")):
+    rows: list = [R.hdr("Black markets")]
+    for label, key in (("Nearest", "nearest"), ("Nearest (Boom)", "boom")):
         p = res.get(key)
-        if p:
-            value, under = _bm_place(p)
-            rows += [R.kv(label, value), R.note(under, indent="  ")]
-        elif not res.get("error"):
-            why = ("none in the nearest Spansh lists" if key == "nearest" or res.get("state_known")
-                   else "Spansh did not report faction states")
-            rows.append(R.kv(label, "—"))
-            rows.append(R.note(why, indent="  "))
-    if res.get("system"):
-        rows.append(R.note(f"Looked up from {res['system']}, from what Spansh has on record."))
+        if res.get("pending") or not res:
+            value = "looking up…"
+        elif p:
+            value = _bm_place(p)
+        elif res.get("error"):
+            value = res["error"]
+        elif key == "boom" and not res.get("state_known"):
+            value = "Spansh did not report faction states"
+        else:
+            value = "none in Spansh's nearest 40"
+        rows.append(R.kv(label, value))
     return rows
 
 

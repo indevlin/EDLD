@@ -96,17 +96,13 @@ def test_lookups(tmp_path):
 
     from core.windows.ship import cargo
     rows = cargo(core).rows
-    flat = [" ".join(str(x) for x in row[1:3]) for row in rows]
-    assert any("Black market" in f for f in flat)
-    assert any(row[0] == "note" and row[1] == "Stolen: Coffee" for row in rows)
-    assert any(row[0] == "note" and row[1] == "Illegal elsewhere: Onionhead Gamma Strain" for row in rows)
-    assert ("kv", "Nearest", "here · Gabriel Enterprise", "val") in rows
-    assert ("kv", "Nearest in Boom", "9.2 ly · Boom Town", "val") in rows
-    assert any(row[0] == "note" and "1,234 ls" in row[1] for row in rows)
-    assert any(row[0] == "note" and "B · no large pad" in row[1] for row in rows)
+    i = next(n for n, row in enumerate(rows) if row[:2] == ("hdr", "Black markets"))
+    assert rows[i + 1:] == [("kv", "Nearest", "here · Gabriel Enterprise · Harma · 1,234 ls", "val"),
+                            ("kv", "Nearest (Boom)", "9.2 ly · Boom Town · B · no large pad", "val")], \
+        "two lines and nothing else: no goods list, notes or footer"
     warn = {row[1]: row[3] for row in rows if row[0] == "cells"}
     assert warn["⚠ Coffee"] == "val health-warn"
-    assert warn["Onionhead Gamma Strain"] == "val health-warn"
+    assert warn["⚠ Onionhead Gamma Strain"] == "val health-warn", "illegal elsewhere carries the mark too"
     assert warn["Gold"] == "val"
 
 
@@ -118,7 +114,7 @@ def test_no_state_field(tmp_path):
     assert bm.result["boom"] is None and not bm.result["state_known"]
     from core.windows.ship import cargo
     rows = cargo(core).rows
-    assert any(row[0] == "note" and "Spansh did not report faction states" in row[1] for row in rows)
+    assert ("kv", "Nearest (Boom)", "Spansh did not report faction states", "val") in rows
 
 
 def test_tick_once_per_system(tmp_path):
@@ -128,3 +124,12 @@ def test_tick_once_per_system(tmp_path):
     n = len(sp.calls)
     bm.tick(core.state)
     assert len(sp.calls) == n, "the same system is not asked again"
+
+
+def test_pending_reads_on_both_lines(tmp_path):
+    core, bm = _core(tmp_path, cargo=HOLD)
+    bm.result = {"system": "Harma", "pending": True}
+    from core.windows.ship import cargo
+    rows = cargo(core).rows
+    assert ("kv", "Nearest", "looking up…", "val") in rows
+    assert ("kv", "Nearest (Boom)", "looking up…", "val") in rows
