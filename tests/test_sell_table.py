@@ -1021,3 +1021,10 @@ def test_a_chosen_sort_is_kept(tmp_path, monkeypatch):
     p = _cargo_plugin(tmp_path, monkeypatch)
     p.set_sell_sort("mining", "price", True)
     assert _cargo_plugin(tmp_path, monkeypatch).sell_sort() == {"mining": ["price", True]}
+
+
+def test_current_cargo_marks_illegal_elsewhere_like_stolen():
+    st = FakeState(cargo={"onionheadc": {"count": 4, "name_local": "Onionhead Gamma Strain"},
+                          "gold": {"count": 1, "name_local": "Gold"}})
+    rows = {r["key"]: r["name"] for r in _tab(sell_table(st, {}, {"illegal": {"onionheadc"}}), "cargo")["rows"]}
+    assert rows == {"onionheadc": "⚠ Onionhead Gamma Strain", "gold": "Gold"}

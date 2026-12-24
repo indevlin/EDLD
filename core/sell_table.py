@@ -23,7 +23,8 @@ Tabs
 ``tabs`` splits the same moment into what the popups show, every list
 complete whether or not a market has been seen:
 
-  * Current Cargo — the ship's hold and the SRV's;
+  * Current Cargo — the ship's hold and the SRV's, ⚠ on what is stolen or
+    illegal elsewhere;
   * Mining — what a ship mines; Rhining — what a Rhino mines;
   * Commodities — what markets trade: FDevIDs' commodities and rares, less
     salvage and limpets, plus anything a market has been seen pricing;
@@ -221,8 +222,9 @@ def _tabs(state, mode: str, comms: dict, ledger_rows: dict, extras: dict) -> lis
                                       "tons": 0, "price": price(k), "stolen": False})
             row["tons"] += _int(it.get("count", 0))
             row["stolen"] |= bool(it.get("stolen"))
+    illegal = set(extras.get("illegal") or ())
     for r in hold.values():
-        if r["stolen"]:
+        if r["stolen"] or r["key"] in illegal:
             r["name"] = "⚠ " + r["name"]
 
     market = {k for k, (_n, cat, _r) in COMMODITIES.items() if cat not in ("Salvage", "NonMarketable")} | seen

@@ -7,8 +7,8 @@ Last updated: 20261223
 ## Unreleased
 
 ### Added: black markets for what you carry
-- While the hold (ship or SRV) carries stolen goods, or goods the game marks illegal at other markets, the Cargo tab ends with a **Black market** section: which goods, then the nearest station with a black market and the nearest one whose controlling faction is in Boom, each with its system, distance from the star, whether it has a large pad, and when Spansh last heard from it. Fleet carriers are left out. Looked up from Spansh on reaching another system; EDAM shows it too.
-- Those goods are drawn in the warning colour in the hold. Illegal-elsewhere goods are the ones a market lists with `IllegalElsewhere`: legal where you bought them (Onionhead Gamma Strain or Harma Silver Sea Rum at Gabriel Enterprise) and illegal at most other markets.
+- While the hold (ship or SRV) carries stolen goods, or goods the game marks illegal at other markets, the Cargo tab ends with **Black markets**: two lines, **Nearest** and **Nearest (Boom)** (controlling faction in Boom), each with distance, station, system, distance from the star, and "no large pad" where it applies. Fleet carriers are left out. Looked up from Spansh on reaching another system; EDAM shows it too.
+- Those goods carry ⚠ in the hold, in the warning colour, as stolen goods already did; the Sell Table's Current Cargo tab marks them the same way. Illegal-elsewhere goods are the ones a market lists with `IllegalElsewhere`: legal where you bought them (Onionhead Gamma Strain or Harma Silver Sea Rum at Gabriel Enterprise) and illegal at most other markets.
 - The commodity ledger (`cargo.commodities.csv`) gains an `illegal_elsewhere` column, filled in as markets are opened.
 
 ### Changed: the Sell Table has six tabs

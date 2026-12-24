@@ -476,7 +476,7 @@ row heals itself the first time the commodity appears at a station market.
 
 | Tab | Lists |
 |-----|-------|
-| Current Cargo | The ship's hold and the SRV's, with tons and price; stolen goods marked ⚠ |
+| Current Cargo | The ship's hold and the SRV's, with tons and price; ⚠ on goods stolen or illegal elsewhere |
 | Mining | Everything a ship mines (laser, abrasion, sub-surface charge or core) |
 | Rhining | Everything a Rhino mines on a planet's surface |
 | Commodities | Everything markets trade: FDevIDs' commodities and rares, less salvage and limpets, plus anything a market has been seen pricing |
