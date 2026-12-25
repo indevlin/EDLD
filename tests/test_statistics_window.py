@@ -27,12 +27,20 @@ def test_the_scan_keeps_the_sol_figures(tmp_path, monkeypatch):
     monkeypatch.setenv("EDLD_JOURNAL_INDEX", "memory")
     r = _scan(tmp_path, [
         _ev("FSDJump", "2026-11-20T10:00:00Z", StarSystem="Lave", StarPos=[75.75, 48.75, 70.75]),
+        _ev("Docked", "2026-11-20T10:02:00Z", StarSystem="Lave", StationName="Lave Station"),
         _ev("FSDJump", "2026-11-20T10:05:00Z", StarSystem="Sol", StarPos=[0, 0, 0]),
-        _ev("Docked", "2026-11-20T10:20:00Z", StarSystem="Sol", StationName="Galileo",
+        _ev("SupercruiseExit", "2026-11-20T10:15:00Z", StarSystem="Sol", Body="Mercury",
+            DistFromStarLS=193.6),
+        _ev("Docked", "2026-11-20T10:17:00Z", StarSystem="Sol", StationName="Galileo",
             DistFromStarLS=503.1),
+        _ev("Died", "2026-11-20T10:19:00Z"),
+        _ev("Location", "2026-11-20T10:30:00Z", StarSystem="Sol", StarPos=[0, 0, 0],
+            DistFromStarLS=0.3),
     ])
     assert round(r["sol"]["furthest"], 1) == 114.5
-    assert r["sol"]["closest"] == pytest.approx(503.1 / 31_557_600)
+    # Mercury and Galileo were lost to a ship destroyed within five minutes; a
+    # respawn's Location is no close point: only Lave, docked at, counts.
+    assert round(r["sol"]["closest"], 1) == 114.5
 
 
 def test_session_and_career_with_its_pages():

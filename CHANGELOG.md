@@ -22,7 +22,7 @@ Last updated: 20261224
 - Route systems Spansh holds no body scans for are marked ✧ undiscovered on the Route tab and EDAM: no one has uploaded a discovery. A system discovered but never uploaded is marked too. Looked up once per system, in the background; `[Navigation] MarkUndiscovered` (Options → Routes) turns it off.
 
 ### Added: furthest from and closest to Sol
-- Career's Summary and Explore show **Furthest from Sol** and **Closest to Sol**, from every journal. Between systems it is the star's distance from Sol; inside Sol, the distance from the Sun itself, so a close pass reads in light seconds, kilometres or metres. With EDCMDR-core 20261225 or later both are sent with the statistics, for the EDCMDR leaderboards.
+- Career's Summary and Explore show **Furthest from Sol** and **Closest to Sol**, from every journal. Between systems it is the star's distance from Sol; inside Sol, the distance from the Sun itself, so a close pass reads in light seconds, kilometres or metres. Closest counts only a point survived and followed by a dock or touchdown in the same system and session, with no ship lost within five minutes, as on the EDCMDR board. With EDCMDR-core 20261225 or later both are sent with the statistics, for the EDCMDR leaderboards.
 
 ### Changed: Session is Statistics, with Career back
 - The Session window is now **Statistics**: a Session tab, and a Career tab whose pages are the lifetime figures the history scan has kept recording: Summary, Combat, Explore, Exobio, Mining, Trade, Credits and PPlay. On EDAM, the same.

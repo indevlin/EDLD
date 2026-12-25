@@ -62,8 +62,6 @@ _SCANNED = (
     # core/squadron.py: which squadron a squadron carrier's figures belong to.
     "SquadronStartup", "JoinedSquadron", "SquadronCreated", "SquadronPromotion",
     "SquadronDemotion", "LeftSquadron", "KickedFromSquadron", "DisbandedSquadron",
-    # Furthest from and closest to Sol (edcmdr_core.sol).
-    "Docked", "SupercruiseExit", "ApproachSettlement",
 )
 
 
@@ -107,7 +105,7 @@ def _carrier_result(kind, stats, finance, deposits, withdrawals) -> dict:
 
 def _history_events() -> tuple[str, ...]:
     from core.credit_flows import CREDIT_EVENTS
-    return tuple(sorted(set(_SCANNED) | set(CREDIT_EVENTS)))
+    return tuple(sorted(set(_SCANNED) | set(CREDIT_EVENTS) | set(_SOL_EVENTS)))
 
 
 HISTORY_EVENTS = _history_events()
@@ -848,7 +846,8 @@ class JournalHistoryPlugin(BasePlugin):
 
         # ── Publish results ───────────────────────────────────────────────────
         self.results = {
-            "sol": {"furthest": getattr(sol_reach, "furthest", None),
+            "sol": {"furthest": (sol_reach.settle() if hasattr(sol_reach, "settle") else None)
+                    or getattr(sol_reach, "furthest", None),
                     "closest": getattr(sol_reach, "closest", None)},
             "career": {
                 "bodies_scanned":    bodies_scanned,
