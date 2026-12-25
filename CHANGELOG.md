@@ -4,6 +4,11 @@ Last updated: 20261225
 
 ---
 
+## Unreleased
+
+### Fixed: exobiology samples count to 3, not 4
+- The Surface panel, the status line and the overlay's EXOBIOLOGY panel counted the game's Analyse, reported a few seconds after the third sample, as a fourth: "4 of 3". Samples are now counted from Log and Sample alone; Analyse marks them complete. Spacing is no longer shown once the third is taken. A species whose sampling began before EDLD was running shows "? of 3" until it completes.
+
 ## Released in 20261225
 
 ### Fixed: the header names the vehicle, the Nomad included

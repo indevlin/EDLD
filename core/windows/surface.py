@@ -205,7 +205,8 @@ def _sample_rows(view: dict) -> list:
         rows.append(R.text("No species being sampled", "dim"))
         return rows
     rows.append(R.kv("Species", sv["species"]))
-    rows.append(R.kv("Samples", f"{len(sv['at'])} of 3",
+    from components.surface_mining import taken_text
+    rows.append(R.kv("Samples", f"{taken_text(sv)} of 3",
                      "val health-good" if sv["stage"] >= 3 else "val"))
     rows.append(R.kv("Clonal distance", f"{sv['distance']:,} m"))
     if sv["stage"] < 3 and sv["nearest_m"] is not None:

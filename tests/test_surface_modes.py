@@ -421,3 +421,38 @@ def test_a_ground_zone_is_combat_while_it_lasts(tmp_path):
     cz.tracker.zone = None
     p.tick(SimpleNamespace(in_preload=False))
     assert p.surface_mode() == "foot"
+
+
+def test_analyse_completes_samples_without_adding_one(tmp_path):
+    p = _plugin(tmp_path)
+    p.on_event({"event": "LaunchSRV", "SRVType": "lander01"}, LIVE)
+    ctx = lambda lat: PanelContext(has_latlong=True, latitude=lat, longitude=LON0,  # noqa: E731
+                                   heading=0.0, body_radius=R, body_name="Body P")
+    for n, (kind, lat) in enumerate((("Log", LAT0), ("Sample", _north(600)),
+                                     ("Sample", _north(1200))), 1):
+        _at(lat)
+        _scan(p, kind)
+        assert p.samples()["taken"] == n
+        assert p.overlay_panel("sample_guide", ctx(lat)).rows[0][1].startswith(f"{n} of 3")
+    rows = p.overlay_panel("sample_guide", ctx(_north(1200))).rows
+    assert [r[0] for r in rows] == ["SAMPLES"]
+    _scan(p, "Analyse")
+    assert p.samples()["taken"] == 3 and len(p.samples()["at"]) == 3
+    assert p.overlay_panel("sample_guide", ctx(_north(1200))).rows[0][1].startswith("3 of 3")
+    tab = SW.surface(p._core)
+    samples = [r for r in tab.rows if r[0] == "kv" and r[1] == "Samples"][0]
+    assert samples[2] == "3 of 3" and "good" in samples[3]
+
+
+def test_sample_without_log_is_unknown(tmp_path):
+    p = _plugin(tmp_path)
+    p.on_event({"event": "LaunchSRV", "SRVType": "lander01"}, LIVE)
+    _at(LAT0)
+    _scan(p, "Sample")
+    assert p.samples()["taken"] is None
+    tab = SW.surface(p._core)
+    assert [r for r in tab.rows if r[0] == "kv" and r[1] == "Samples"][0][2] == "? of 3"
+    _scan(p, "Sample")
+    assert p.samples()["taken"] is None
+    _scan(p, "Analyse")
+    assert p.samples()["taken"] == 3

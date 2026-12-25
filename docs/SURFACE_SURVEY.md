@@ -229,12 +229,14 @@ yet; the pin may stay until one of those clears it.
 
 ### Exobiology samples
 
-In Exobiology mode the panel follows the species you are sampling. Each sample
-— the game's Log, Sample and Analyse — keeps the position it was taken at.
-The panel shows how many of the three are done, the clonal distance for its
-genus (the distance the next sample must be from every earlier one), and how
-far you are from the nearest: *clear* at that distance or more, *too close*
-under it. The map rings each sample at the clonal distance, and the overlay's
+In Exobiology mode the panel follows the species you are sampling. The game
+logs the first sample as Log and the second and third as Sample, then a few
+seconds after the third reports Analyse, which completes them without being a
+sample of its own. Each sample keeps the position it was taken at. The panel
+shows how many of the three are done (*?* when sampling began before EDLD was
+running), the clonal distance for its genus (the distance the next sample must
+be from every earlier one), and until the third, how far you are from the
+nearest: *clear* at that distance or more, *too close* under it. The map rings each sample at the clonal distance, and the overlay's
 `sample_guide` panel carries the same. Logging another species starts again.
 
 ## Planning rigs

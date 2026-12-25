@@ -99,6 +99,12 @@ def _target_row(r: dict, target) -> tuple[str, str]:
 #: The Nomad's launch and dock events, as the SRVs'.
 _VEHICLE_EVENT = {"LaunchVessel": "LaunchSRV", "DockVessel": "DockSRV"}
 
+
+def taken_text(sv: dict) -> str:
+    """Samples taken of a species, or ? when sampling began before EDLD saw it."""
+    t = sv.get("taken")
+    return "?" if t is None else str(t)
+
 class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
     PLUGIN_NAME        = "surface_mining"
     ACTIVITY_TAB_TITLE = "Survey"
@@ -713,17 +719,19 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
     # ── exobiology samples: where each was taken ─────────────────────────────
 
     def _on_sample(self, event: dict, state) -> None:
-        """Log starts a species, Sample and Analyse add to it. Each keeps the
+        """Log is the first sample and each Sample the next; Analyse, a few
+        seconds after the third, only completes them. Each sample keeps the
         position it was taken at, for spacing the next."""
         if getattr(state, "in_preload", False):
             return
-        stage = {"Log": 1, "Sample": 2, "Analyse": 3}.get(event.get("ScanType", ""), 0)
-        if not stage:
+        kind = event.get("ScanType", "")
+        if kind not in ("Log", "Sample", "Analyse"):
             return
         pos = self._live_position()
         key = (event.get("SystemAddress"), event.get("Body"), event.get("Species", ""))
         cur = getattr(self, "_samples", None)
-        if stage == 1 or cur is None or cur["key"] != key:
+        fresh = kind == "Log" or cur is None or cur["key"] != key
+        if fresh:
             from core.exobio_data import clonal_distance
             cur = self._samples = {
                 "key": key,
@@ -734,15 +742,24 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                 "distance": clonal_distance(event.get("Genus_Localised")
                                             or event.get("Species_Localised")
                                             or event.get("Species", "")),
-                "at": [], "stage": 0}
-        cur["stage"] = stage
-        if pos is not None:
+                "at": [], "stage": 0, "taken": 0}
+        if kind == "Analyse":
+            cur["taken"] = 3
+        elif kind == "Log":
+            cur["taken"] = 1
+        elif fresh or cur["taken"] is None:
+            # A Sample with no Log seen: the second or the third, unknown which.
+            cur["taken"] = None
+        else:
+            cur["taken"] = min(3, cur["taken"] + 1)
+        cur["stage"] = 3 if kind == "Analyse" else (cur["taken"] or 2)
+        if kind != "Analyse" and pos is not None:
             cur["at"].append((pos.latitude, pos.longitude))
         self._live_changed()
 
     def samples(self) -> dict | None:
         """The species being sampled: species, genus, distance (m), at
-        [(lat, lon)], stage 1-3."""
+        [(lat, lon)], taken (samples, 1-3, None when unknown), stage 1-3."""
         return getattr(self, "_samples", None)
 
     def sample_view(self, pos=None) -> dict | None:
@@ -1487,7 +1504,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         if sv is None or not ctx.has_latlong:
             return None
         from core.overlay_panels import Panel
-        rows = [("SAMPLES", f"{len(sv['at'])} of 3  {sv['species']}")]
+        rows = [("SAMPLES", f"{taken_text(sv)} of 3  {sv['species']}")]
         if sv["stage"] < 3 and sv["nearest_m"] is not None:
             rows.append(("SPACING", f"{sv['nearest_m']:.0f} m of {sv['distance']}  "
                                     + ("clear" if sv["clear"] else "too close")))
@@ -1687,8 +1704,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             sv = self.sample_view(pos)
             if sv is None:
                 return "No species being sampled"
-            n = len(sv["at"])
-            if sv["nearest_m"] is None:
+            n = taken_text(sv)
+            if sv["nearest_m"] is None or sv["stage"] >= 3:
                 return f"{sv['species']}: {n} of 3 taken"
             state = "clear" if sv["clear"] else "too close"
             return (f"{sv['species']}: {n} of 3 · {sv['nearest_m']:.0f} m of "
