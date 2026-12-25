@@ -3,10 +3,10 @@
 The role is the activity, and one switch sets it. Every ship, every SRV type
 and being on foot has its own role, kept until the commander changes it:
 
-    in a ship               Mining, Exploration (with exobiology) or Trade,
-                            shown as that role's window. A ship's role is
-                            guessed from its fitting until it is set. Surface
-                            can be looked at from the ship as well.
+    in a ship               Mining, Exploration (with exobiology), Trade or
+                            Combat, shown as that role's window. A ship's
+                            role is guessed from its fitting until it is set.
+                            Surface can be looked at from the ship as well.
     in an SRV               Mining, Exobiology, Combat or Vehicle, and
     on foot                 Exobiology, Combat or On foot, shown as the Surface
                             panel in the matching mode (core/surface_modes.py).
@@ -23,12 +23,13 @@ from __future__ import annotations
 ROLE_WORD = "Role"
 
 #: Roles a ship can have, and what the slot shows for each.
-ROLES = (("mining", "Mining"), ("exploration", "Exploration"), ("trade", "Trade"))
+ROLES = (("mining", "Mining"), ("exploration", "Exploration"), ("trade", "Trade"),
+         ("combat", "Combat"))
 ROLE_LABEL = dict(ROLES)
 
 #: The ship roles as the switch names them.
 ROLE_CHOICE = {"mining": "Mining", "exploration": "Exploration & Exobiology",
-               "trade": "Trade"}
+               "trade": "Trade", "combat": "Combat"}
 
 #: Roles out of the ship: each is the Surface mode of the same name.
 SURFACE_ROLES = (("mining", "Mining"), ("exobiology", "Exobiology"), ("combat", "Combat"),
@@ -52,9 +53,9 @@ VIEW_LABEL = dict(VIEWS)
 
 #: The windows each view draws, and the wire groups EDAM shows for it.
 VIEW_WINDOWS = {"surface": "surface", "mining": "mining", "exploration": "exploration",
-                "trade": "trade"}
+                "trade": "trade", "combat": "combat"}
 VIEW_GROUPS = {"surface": ("surface",), "mining": ("mining",),
-               "exploration": ("exploration",), "trade": ("trade",)}
+               "exploration": ("exploration",), "trade": ("trade",), "combat": ("combat",)}
 
 #: Fitting that marks a role, by the module's internal name.
 _MINING = ("hpt_mininglaser", "hpt_mining_", "int_refinery", "int_dronecontrol_prospector")
@@ -81,18 +82,20 @@ def guess(modules, cargo_capacity: int = 0) -> str:
     """The role a fitting suggests, or "" for none.
 
     Mining tools or a refinery mean mining. A detailed surface scanner on a
-    ship with no weapons means exploring. A big hold on anything else means
-    trading. A guess only: the commander's own choice replaces it.
+    ship with no weapons means exploring. A big hold on an unarmed ship means
+    trading, and weapons with neither combat. A guess only: the
+    commander's own choice replaces it.
     """
     names = _names(modules)
     if any(n.startswith(p) for n in names for p in _MINING):
         return "mining"
     armed = any(n.startswith(p) for n in names for p in _WEAPON)
-    if not armed and any(n.startswith(p) for n in names for p in _EXPLORE):
+    scanner = any(n.startswith(p) for n in names for p in _EXPLORE)
+    if not armed and scanner:
         return "exploration"
     if not armed and int(cargo_capacity or 0) >= TRADE_CARGO_T:
         return "trade"
-    return ""
+    return "combat" if armed and not scanner else ""
 
 
 def label(role: str) -> str:

@@ -105,7 +105,9 @@ def _carrier_result(kind, stats, finance, deposits, withdrawals) -> dict:
 
 def _history_events() -> tuple[str, ...]:
     from core.credit_flows import CREDIT_EVENTS
-    return tuple(sorted(set(_SCANNED) | set(CREDIT_EVENTS) | set(_SOL_EVENTS)))
+    from core.career_detail import EVENTS as DETAIL_EVENTS
+    return tuple(sorted(set(_SCANNED) | set(CREDIT_EVENTS) | set(_SOL_EVENTS)
+                        | set(DETAIL_EVENTS)))
 
 
 HISTORY_EVENTS = _history_events()
@@ -125,7 +127,7 @@ _ACC = (
     "exobio_value_by_genus", "exobio_first_bonus", "pp_system_merits",
     "pp_total_merits", "pp_pledge_merits", "pp_power", "pp_pledged_since",
     "pp_pledge_count", "pp_active", "pp_current_system",
-    "pp_merits_by_activity", "pp_recent_activity", "latest_carrier_stats",
+    "latest_carrier_stats",
     "latest_carrier_ts", "bounties_earned", "bounties_redeemed",
     "bonds_earned", "bonds_redeemed", "kill_count", "income_missions",
     "income_trade", "finance_in", "finance_out", "cbank_deposits",
@@ -134,12 +136,13 @@ _ACC = (
     "latest_credits", "latest_credits_ts", "latest_statistics",
     "latest_statistics_ts", "current_system", "rc_fid", "rc_balance",
     "rc_flow", "squadron_id", "squadron_carrier_sqid", "sol_reach",
+    "career_detail",
 )
 
 #: Bump when what the scan accumulates changes meaning, to discard saved
 #: checkpoints. Any change to this file or to core/credit_flows.py, or a new
 #: EDLD version, discards them anyway.
-CHECKPOINT_VERSION = 2
+CHECKPOINT_VERSION = 3
 
 
 class _Checkpoint:
@@ -165,7 +168,8 @@ class _Checkpoint:
         h = hashlib.sha1(f"{CHECKPOINT_VERSION}:{VERSION}".encode())
         try:
             import core.credit_flows as _cf
-            for f in (__file__, _cf.__file__):
+            import core.career_detail as _cd
+            for f in (__file__, _cf.__file__, _cd.__file__):
                 h.update(Path(f).read_bytes())
         except Exception:
             pass          # a frozen build has no sources; its version decides
@@ -301,20 +305,12 @@ class JournalHistoryPlugin(BasePlugin):
         pp_pledge_count   = 0       # how many pledges seen across the scan
         pp_active         = False   # True once we see a Powerplay/Join event
         pp_current_system = ""      # system at time of PowerplayMerits event
-        # Merits-by-activity: the journal's PowerplayMerits event records
-        # MeritsGained but not *what* earned them.
-        pp_merits_by_activity: dict[str, int] = {
-            "Combat": 0, "Trade": 0, "Exploration": 0,
-            "Missions": 0, "Other": 0,
-        }
 
         def _pp_reset_pledge(power: str, when=None) -> None:
             """Start tracking a fresh pledge, discarding the previous one."""
             nonlocal pp_total_merits, pp_pledge_merits, pp_power
             nonlocal pp_pledged_since, pp_active, pp_pledge_count
             pp_system_merits.clear()
-            for _k in pp_merits_by_activity:
-                pp_merits_by_activity[_k] = 0
             pp_total_merits  = 0
             pp_pledge_merits = 0
             pp_power         = power or ""
@@ -322,9 +318,6 @@ class JournalHistoryPlugin(BasePlugin):
             pp_active        = bool(power)
             if power:
                 pp_pledge_count += 1
-
-        # Sliding window of recent activity classifications (most recent last).
-        pp_recent_activity: list[str] = []
 
         # Most recent CarrierStats per kind ("fleet", "squadron"; see
         # _carrier_kind).  Authoritative for capacity / current jump range /
@@ -411,6 +404,11 @@ class JournalHistoryPlugin(BasePlugin):
         # Furthest from and closest to Sol.
         sol_reach = _Reach() if _Reach is not None else None
 
+        # Career figures in detail, PowerPlay merits by power and activity
+        # among them (core/career_detail.py).
+        from core.career_detail import CareerDetail
+        career_detail = CareerDetail()
+
         # Carry on from the last run's checkpoint: the journals it covered
         # are not read again.
         if resume is not None:
@@ -424,7 +422,6 @@ class JournalHistoryPlugin(BasePlugin):
                 exobio_value_by_genus, exobio_first_bonus, pp_system_merits,
                 pp_total_merits, pp_pledge_merits, pp_power, pp_pledged_since,
                 pp_pledge_count, pp_active, pp_current_system,
-                pp_merits_by_activity, pp_recent_activity,
                 latest_carrier_stats, latest_carrier_ts, bounties_earned,
                 bounties_redeemed, bonds_earned, bonds_redeemed, kill_count,
                 income_missions, income_trade, finance_in, finance_out,
@@ -433,7 +430,7 @@ class JournalHistoryPlugin(BasePlugin):
                 market_sell_profit, latest_credits, latest_credits_ts,
                 latest_statistics, latest_statistics_ts, current_system,
                 rc_fid, rc_balance, rc_flow, squadron_id, squadron_carrier_sqid,
-                sol_reach,
+                sol_reach, career_detail,
             ) = (resume[k] for k in _ACC)
 
         # Only the events this scan reads (HISTORY_EVENTS), from the journal
@@ -466,31 +463,7 @@ class JournalHistoryPlugin(BasePlugin):
                 if _d is not None:
                     rc_flow += _d
 
-            # ── Activity classification for PowerPlay attribution ─────
-            # Maintain a short rolling window of "what was the commander
-            # doing".  Each PowerplayMerits grant is later attributed to
-            # the dominant activity in this window.
-            _act = None
-            if name in ("Bounty", "FactionKillBond", "ShipTargeted",
-                        "CommitCrime", "Died", "PVPKill", "Interdiction"):
-                _act = "Combat"
-            elif name in ("MarketSell", "MarketBuy", "PowerplayCollect",
-                          "PowerplayDeliver", "BuyTradeData", "SellDrones"):
-                _act = "Trade"
-            elif name in ("Scan", "SellExplorationData",
-                          "MultiSellExplorationData", "SAAScanComplete",
-                          "FSSDiscoveryScan", "FSSAllBodiesFound",
-                          "ScanOrganic", "SellOrganicData"):
-                _act = "Exploration"
-            elif name in ("MissionCompleted", "MissionAccepted",
-                          "MissionRedirected"):
-                _act = "Missions"
-            elif name in ("DatalinkScan", "DataScanned", "USSDrop"):
-                _act = "Other"
-            if _act is not None:
-                pp_recent_activity.append(_act)
-                if len(pp_recent_activity) > 12:
-                    pp_recent_activity.pop(0)
+            career_detail.note(ev)
 
             # ── Location tracking ─────────────────────────────────────
             if name in ("FSDJump", "Location", "CarrierJump"):
@@ -646,18 +619,6 @@ class JournalHistoryPlugin(BasePlugin):
                     sys = current_system or "Unknown"
                     pp_system_merits[sys] = pp_system_merits.get(sys, 0) + gained
                     pp_pledge_merits += gained
-                    # Attribute to the activity that dominated the recent
-                    # window.  Ties and empty windows fall to "Other".
-                    if pp_recent_activity:
-                        counts: dict[str, int] = {}
-                        for a in pp_recent_activity:
-                            counts[a] = counts.get(a, 0) + 1
-                        dominant = max(counts, key=counts.get)
-                    else:
-                        dominant = "Other"
-                    pp_merits_by_activity[dominant] = (
-                        pp_merits_by_activity.get(dominant, 0) + gained
-                    )
 
             # ── Combat / Income ───────────────────────────────────────
             elif name == "Bounty":
@@ -845,7 +806,9 @@ class JournalHistoryPlugin(BasePlugin):
             checkpoint.save(files[:-1], sizes, snap)
 
         # ── Publish results ───────────────────────────────────────────────────
+        detail = career_detail.result()
         self.results = {
+            "detail": detail,
             "sol": {"furthest": (sol_reach.settle() if hasattr(sol_reach, "settle") else None)
                     or getattr(sol_reach, "furthest", None),
                     "closest": getattr(sol_reach, "closest", None)},
@@ -893,8 +856,8 @@ class JournalHistoryPlugin(BasePlugin):
                 "total_merits":   pp_total_merits,
                 "system_merits":  dict(sorted(pp_system_merits.items(),
                                               key=lambda x: -x[1])),
-                "by_activity":    dict(sorted(pp_merits_by_activity.items(),
-                                              key=lambda x: -x[1])),
+                # Every merit earned for this power, by what earned it.
+                "by_activity":    (detail["powerplay"].get(pp_power) or {}).get("activity", {}),
             },
             "combat": {
                 "kill_count":        kill_count,

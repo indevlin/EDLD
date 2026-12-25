@@ -658,6 +658,7 @@ BLOCK_DOM_ID = {
     "mining":       "block-mining",
     "surface":      "block-surface",
     "trade":        "block-trade",
+    "combat":       "block-combat",
     "exploration":  "block-exploration",
     "engineering":  "block-engineering",
     "helm":         "block-helm",

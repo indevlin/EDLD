@@ -16,6 +16,8 @@ def test_the_fitting_suggests_a_role():
     assert R.guess([_mod("int_refinery_size4_class5")]) == "mining"
     assert R.guess([_mod("int_detailedsurfacescanner_tiny")]) == "exploration"
     assert R.guess([_mod("int_detailedsurfacescanner_tiny"), _mod("hpt_multicannon_gimbal_medium")]) == ""
+    assert R.guess([_mod("hpt_multicannon_gimbal_medium")]) == "combat"
+    assert R.guess([_mod("hpt_beamlaser_turret_large")], cargo_capacity=400) == "combat"
     assert R.guess([_mod("int_cargorack_size6_class1")], cargo_capacity=256) == "trade"
     assert R.guess([], cargo_capacity=32) == ""
 
@@ -96,7 +98,8 @@ def test_guessed_until_set_and_set_sticks():
 def test_one_switch_in_the_ship_sets_its_role():
     p, core, sm = _plugin()
     assert (p.role(), p.view()) == ("mining", "mining")
-    assert [r for r, _n in R.choices("ship")] == ["mining", "exploration", "trade", "surface"]
+    assert [r for r, _n in R.choices("ship")] == ["mining", "exploration", "trade", "combat",
+                                                  "surface"]
     p.set_role("trade")
     assert (p.role(), p.view()) == ("trade", "trade") and p.role_is_set()
     p.set_role("surface")
@@ -132,7 +135,8 @@ def test_edam_buttons_and_the_bar():
     from core import panel_actions
     p, core, sm = _plugin()
     ids = [a["id"] for a in panel_actions.actions(core, "role.view")]
-    assert ids == ["role-next", "role:mining", "role:exploration", "role:trade", "role:surface"]
+    assert ids == ["role-next", "role:mining", "role:exploration", "role:trade", "role:combat",
+                   "role:surface"]
     labels = {a["id"]: a["label"] for a in panel_actions.actions(core, "role.view")}
     assert labels["role:exploration"] == "Exploration & Exobiology"
     assert panel_actions.run(core, "role.view", "role:exploration")["ok"]

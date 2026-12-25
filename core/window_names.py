@@ -15,6 +15,7 @@ BLOCK_DISPLAY = {
     "mining":       "Mining",
     "surface":      "Surface",
     "trade":        "Trade",
+    "combat":       "Combat",
     "engineering":  "Engineering",
     "commander":    "Commander",
     "status":       "Crew / Alerts",

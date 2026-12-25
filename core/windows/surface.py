@@ -244,7 +244,10 @@ def surface(core, query: str = "", editable: bool = True, view: dict | None = No
     elif mode == "exobiology":
         rows += _sample_rows(view) + _body_bio_rows(core)
     elif mode == "combat":
-        rows = _mode_rows(view) + _combat_rows(core) + _pin_rows(view) + _map_rows(core)
+        from core.windows import combat
+        out = "foot" if view.get("situation") == "foot" else "srv"
+        rows = (_mode_rows(view) + _combat_rows(core) + combat.surface_rows(core, out)
+                + _pin_rows(view) + _map_rows(core))
     return Tab("surface", "Surface", rows)
 
 

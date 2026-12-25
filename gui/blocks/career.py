@@ -32,7 +32,7 @@ class CareerBlock(GuiBlock):
         for title, key in W.CAREER_PAGES:
             pane = self.scroll()
             self._panes[key] = pane
-            self._pages.addTab(pane, title)
+            self._pages.addTab(pane, title.replace("&", "&&"))   # & marks a shortcut in Qt
         pl.addWidget(self._pages, 1)
         self._tabs.addTab(page, "Career")
         layout.addWidget(self._tabs, 1)

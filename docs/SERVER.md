@@ -587,6 +587,7 @@ the desktop's tab order.
 | `surface` | `surface.surface` (live: the guide, the map, the rigs, this body's deposits, with its own `actions`) | Role: Surface |
 | `mining` | `mining.hotspots`, `mining.sites` (both `filter`), `mining.grounds` | Role: Mining |
 | `trade` | `trade.hold`, `trade.market`, `trade.session`, `trade.hauling` | Role: Trade |
+| `combat` | `combat.session`: this session's ship combat; `combat.recent`: the latest kills | Role: Combat |
 | `squad_goals` | `squad_goals.events`, sent only while you are signed in to Frontier and in a squadron (or invited) | Squad Goals |
 | `session` | `session.session` | Session |
 

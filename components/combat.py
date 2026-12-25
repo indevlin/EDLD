@@ -1,7 +1,9 @@
 """components/combat.py — Combat session aggregator.
 
 Maintains session-scoped counters: kills, bounties, bonds, deaths, fighter
-losses, faction tallies, and ship tallies.
+losses, faction tallies, and ship tallies; and the same kept apart for the
+ship, the SRV and on foot (``by_mode``), with each kill's time, for the
+Combat role (core/windows/combat.py).
 """
 from __future__ import annotations
 import time
@@ -19,6 +21,17 @@ except ImportError:
 RECENT_KILL_WINDOW = 5
 
 
+def _bucket() -> dict:
+    return {"kills": 0, "bounty": 0, "bonds": 0, "bond_cr": 0, "types": {}, "type_cr": {},
+            "factions": {},
+            "systems": {}, "grades": {}, "crimes": {}, "interdicted": {}, "times": [],
+            "largest": None, "log": [], "deaths": 0, "rebuy": 0}
+
+
+def _inc(d: dict, key, n: int = 1) -> None:
+    d[key] = d.get(key, 0) + n
+
+
 class CombatPlugin(BasePlugin, ActivityProviderMixin):
 
     PLUGIN_NAME        = "combat"
@@ -26,7 +39,11 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
     PLUGIN_VERSION     = "2.0.0"
     PLUGIN_DESCRIPTION = "Session combat: kills, bounties, bonds, deaths, idle and rate alerts."
     SUBSCRIBED_EVENTS  = ["Bounty", "FactionKillBond", "Died", "FighterDestroyed",
-                          "SupercruiseDestinationDrop"]
+                          "SupercruiseDestinationDrop", "RedeemVoucher", "CommitCrime",
+                          "Interdicted", "EscapeInterdiction", "Interdiction",
+                          "SRVDestroyed", "Location", "LoadGame", "LaunchSRV",
+                          "LaunchVessel", "DockSRV", "DockVessel", "Resurrect",
+                          "Disembark", "Embark"]
     ACTIVITY_TAB_TITLE = "Combat"
     DEFAULT_WIDTH  = 8
     DEFAULT_HEIGHT = 5
@@ -36,6 +53,7 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
         core.register_block(self, priority=20)
         core.register_session_provider(self)
         self._reset_counters()
+        self.mode = "ship"          # ship | srv | foot (core/career_detail.py)
         # Alert cooldown timestamps (plugin-local; survive session resets)
         self._last_inactive_alert_mono: float | None = None
         self._last_rate_alert_mono:     float | None = None
@@ -56,6 +74,8 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
         self.recent_kill_times:   list  = []
         self.last_kill_time             = None
         self.session_start_time         = None
+        self.redeemed:            int   = 0
+        self.by_mode:             dict  = {m: _bucket() for m in ("ship", "srv", "foot")}
 
     def on_session_reset(self) -> None:
         self._reset_counters()
@@ -68,6 +88,11 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
         ev       = event.get("event")
         logtime  = event.get("_logtime")
         max_trunc = settings.get("TruncateNames", 30)
+
+        from core import career_detail as CD
+        if ev in CD.MODE_EVENTS and ev != "SRVDestroyed":
+            self.mode = CD.mode_after(self.mode, event)
+        self._tally(event, state)
 
         match ev:
 
@@ -169,6 +194,64 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
                 if not engagement.jumping_away(state, event.get("_logtime")):
                     self.fighter_losses += 1
                     if gq: gq.put(("stats_update", None))
+
+    def _tally(self, event: dict, state) -> None:
+        """The kept-apart figures: by_mode."""
+        from core import career_detail as CD
+        ev = event.get("event")
+        when = event.get("_logtime")
+        system = getattr(state, "pilot_system", None) or LABEL_UNKNOWN
+        here = self.by_mode.get(self.mode) or self.by_mode["ship"]
+        if ev == "Bounty":
+            value = int(event.get("TotalReward")
+                        or sum(int(r.get("Reward", 0) or 0) for r in event.get("Rewards") or [])
+                        or event.get("Reward") or 0)
+            victim = (event.get("VictimFaction_Localised") or event.get("VictimFaction")
+                      or LABEL_UNKNOWN)
+            npc = CD.foot_npc(event.get("Target"), event.get("Target_Localised", ""))
+            b = self.by_mode["foot"] if npc else here
+            target = npc[0] if npc else (target_display(event.get("Target", ""),
+                                                        event.get("Target_Localised"))
+                                         or LABEL_UNKNOWN)
+            b["kills"] += 1
+            b["bounty"] += value
+            _inc(b["types"], target)
+            _inc(b["type_cr"], target, value)
+            _inc(b["factions"], victim)
+            _inc(b["systems"], system)
+            if npc:
+                _inc(b["grades"], npc[1] if npc[1] is not None else 0)
+            if when is not None:
+                b["times"].append(when)
+            if b["largest"] is None or value > b["largest"][0]:
+                b["largest"] = (value, target)
+            b["log"].append((when, target, value, victim))
+            del b["log"][:-50]
+        elif ev == "FactionKillBond":
+            here["bonds"] += 1
+            here["bond_cr"] += int(event.get("Reward", 0) or 0)
+            if when is not None:
+                here["times"].append(when)
+        elif ev == "Died":
+            here["deaths"] += 1
+            here["rebuy"] += int(event.get("Cost", 0) or 0)
+        elif ev == "SRVDestroyed":
+            self.by_mode["srv"]["deaths"] += 1
+            self.mode = "ship"
+        elif ev == "CommitCrime":
+            kind = str(event.get("CrimeType") or LABEL_UNKNOWN)
+            b = self.by_mode["foot"] if kind.startswith("onFoot") else here
+            _inc(b["crimes"], kind)
+        elif ev == "RedeemVoucher" and event.get("Type") == "bounty":
+            self.redeemed += int(event.get("Amount", 0) or 0)
+        elif ev == "Interdicted":
+            _inc(self.by_mode["ship"]["interdicted"],
+                 "submitted" if event.get("Submitted") else "fought")
+        elif ev == "EscapeInterdiction":
+            _inc(self.by_mode["ship"]["interdicted"], "escaped")
+        elif ev == "Interdiction":
+            _inc(self.by_mode["ship"]["interdicted"],
+                 "made" if event.get("Success") else "made_failed")
 
     def tick(self, state) -> None:
         """Called every second."""

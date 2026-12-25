@@ -81,7 +81,7 @@ strip until you open the Alerts section.
 | Alerts | `Ctrl+1` | The alert feed, with its Clear button |
 | Command | `Ctrl+2` | The Commander window (Info, with Crew / SLF under it; Ranks, Wallet), Ship (Stats) over Cargo, and Modules |
 | Helm | `Ctrl+3` | The Helm panel: the game's controls and EDLD's automation, as buttons |
-| Role | `Ctrl+4` | What you are doing now: Surface out of the ship, else the ship's role — Mining, Exploration or Trade (see below) |
+| Role | `Ctrl+4` | What you are doing now: Surface out of the ship, else the ship's role — Mining, Exploration, Trade or Combat (see below) |
 | Objectives | `Ctrl+5` | Missions and colonization |
 | Navigation | `Ctrl+6` | The route and the plot and survey forms |
 | Fleet | `Ctrl+7` | Ships — a line each, opened with **+** to its figures and fitting — stored modules, the fleet carrier, the squadron carrier and Carrier Log, beside Engineering: Fitting and Materials |
@@ -97,8 +97,8 @@ Where you are decides how the role is shown:
 
 | You are | Roles | It shows |
 |---------|-------|----------|
-| In a ship | Mining, Exploration & Exobiology, Trade | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken) or **Trade** (Hold, This Market, Session, Hauling) |
-| In an SRV | Mining, Exobiology, Combat, Vehicle | **Surface**, live, beside its map, in that role's mode ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)) |
+| In a ship | Mining, Exploration & Exobiology, Trade, Combat | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken), **Trade** (Hold, This Market, Session, Hauling) or **Combat** (Session: kills and rates, bounties earned and redeemed, bonds, losses, interdictions, kills by ship type, victim faction and system, crimes; Recent kills) |
+| In an SRV | Mining, Exobiology, Combat, Vehicle | **Surface**, live, beside its map, in that role's mode ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)); in Combat, this session's kills in the SRV by target, or on foot by type and suit grade |
 | On foot | Exobiology, Combat, On foot | The same |
 
 The pill says the role: **ROLE: MINING**, **ROLE: EXOBIOLOGY**, or **ROLE**
@@ -237,9 +237,42 @@ locker and the backpack, restocked at Pioneer Supplies), then the carriers.
 
 **Carrier Log** is the carriers' lifetime figures — bank, travel and services
 rendered — from your journals, the fleet carrier and the squadron carrier side
-by side. **Session** holds this session's totals. The lifetime figures the
-Career window used to show are still recorded from your journals, and appear
-on [edcmdr.com](https://edcmdr.com) if you contribute.
+by side.
+
+### Statistics
+
+**Statistics** has two tabs: **Session**, this session's totals, and
+**Career**, the lifetime figures from every journal, on eight pages: Summary,
+Ship combat, Ground & SRV, Mining, Explore & Exobio, Trade & Credits, Missions
+& On foot and PowerPlay. They appear on [edcmdr.com](https://edcmdr.com) too if
+you contribute.
+
+Career shows what the journal states and nothing it does not:
+
+- **Kills** are bounty kills, from Bounty events; conflict zone kills are
+  combat bonds, counted apart. Where you were when you made a kill (ship, SRV
+  or on foot) decides its page. An on-foot NPC is shown by type and **suit
+  grade**, the grade in the journal's name for it; the journal gives no combat
+  rank for it, nor a pilot rank for a ship destroyed, so ranks are not shown.
+  Bounties issued are vouchers; they pay when redeemed.
+- **Mining** follows every ton refined: into the Rhino, across to the ship
+  (and on to another ship on a swap, as cargo moves), into and out of a
+  carrier, until it leaves the commander's hands. A sale counts as mined only
+  up to the refined tons still held, so mined tons sold can never exceed tons
+  refined; anything else sold is trade. Tons of one commodity are alike, so a
+  sale of mixed goods takes the refined tons first. *What became of the tons
+  refined* accounts for every ton: sold, handed to missions, carrier fuel,
+  ejected, lost with the vessel, no longer aboard (the hold reported fewer
+  than were refined, with no event saying why), aboard now, or still in a
+  carrier.
+- **Trade** profit is the sale price less what was paid, for goods you did not
+  refine, put under the market where you were docked.
+- **PowerPlay** merits go to the event the game wrote just before each grant:
+  a sale, refining, a bounty, a delivery, a mission. Merits after a sale are
+  mining for the share of the sale you refined, and trade for the rest. Grants
+  that follow a jump, a dock or another event that earns none are
+  **Unknown**. Every power you have pledged to is listed, the current one
+  first, the rest by merits.
 
 Under the sections, the last pill on the rail is **Settings**, as on EDAM. It
 is not a section: it opens Options (`Ctrl+O`, or **File → Options…**) over

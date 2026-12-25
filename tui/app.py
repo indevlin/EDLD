@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 # cargo_update) and its position on the route (cmdr_update) for the Route tab.
 _MSG_DISPATCH: dict[str, list[str]] = {
     "career_update":      ["block-career"],
-    "stats_update":       ["block-career", "block-trade"],
+    "stats_update":       ["block-career", "block-trade", "block-combat"],
     "state_update":       ["block-career", "block-nav"],
     "colonisation_update": ["block-objectives", "block-trade"],
     "crew_update":        ["block-status", "block-commander"],
@@ -94,6 +94,7 @@ _PLUGIN_TO_BLOCK: dict[str, str | tuple] = {
     "automation":    "block-helm",
     "roles":         "block-role",
     "trade":         "block-trade",
+    "combat":        "block-combat",
 }
 
 
@@ -105,6 +106,11 @@ def _fleet_tabs(core):
 def _trade_tabs(core):
     from core.windows import trade
     return trade.tabs(core)
+
+
+def _combat_tabs(core):
+    from core.windows import combat
+    return combat.tabs(core)
 
 
 def _session_tabs(core):
@@ -201,8 +207,9 @@ class EdldTui(App):
             views = {}
             for v, _n in Rl.VIEWS:
                 win = Rl.VIEW_WINDOWS[v]
-                views[v] = (TabsBlock(c, _trade_tabs, "", id=BLOCK_DOM_ID["trade"])
-                            if win == "trade" else _VIEW_CLASSES[win](c, id=BLOCK_DOM_ID[win]))
+                tabbed = {"trade": _trade_tabs, "combat": _combat_tabs}.get(win)
+                views[v] = (TabsBlock(c, tabbed, "", id=BLOCK_DOM_ID[win])
+                            if tabbed else _VIEW_CLASSES[win](c, id=BLOCK_DOM_ID[win]))
             self._role = RolePane(c, views, id="block-role")
             return self._role
         if w == "objectives":

@@ -47,8 +47,9 @@ def test_session_and_career_with_its_pages():
     tabs = career.tabs(_core({"sol": {"furthest": 22000.5, "closest": 1.6e-5}}))
     assert [(t.id, t.title) for t in tabs] == [("session", "Session"), ("career", "Career")]
     pages = tabs[1].pages
-    assert [p.title for p in pages] == ["Summary", "Combat", "Explore", "Exobio", "Mining",
-                                        "Trade", "Credits", "PPlay"]
+    assert [p.title for p in pages] == ["Summary", "Ship combat", "Ground & SRV", "Mining",
+                                        "Explore & Exobio", "Trade & Credits",
+                                        "Missions & On foot", "PowerPlay"]
     explore = {r[1]: r[2] for r in next(p for p in pages if p.id == "explore").rows
                if isinstance(r, tuple) and r[0] == "kv"}
     assert explore["Furthest from Sol"] == "22,000 ly"
@@ -68,7 +69,8 @@ def test_edam_gets_career_with_its_pages():
     from core.windows import wire
     panels = {p["id"]: p for p in wire.panels(_core())}
     assert "session.session" in panels
-    assert [pg["title"] for pg in panels["career.career"]["pages"]][:2] == ["Summary", "Combat"]
+    assert [pg["title"] for pg in panels["career.career"]["pages"]][:2] == ["Summary",
+                                                                         "Ship combat"]
 
 
 def test_gui_draws_both_tab_rows():
@@ -81,7 +83,7 @@ def test_gui_draws_both_tab_rows():
     block = CareerBlock(_core({"sol": {"furthest": 120.0, "closest": None}}))
     block.refresh_data()
     assert [block._tabs.tabText(i) for i in range(block._tabs.count())] == ["Session", "Career"]
-    assert block._pages.tabText(2) == "Explore"
+    assert block._pages.tabText(4).replace("&&", "&") == "Explore & Exobio"
     assert block.BLOCK_TITLE == "STATISTICS"
 
 
