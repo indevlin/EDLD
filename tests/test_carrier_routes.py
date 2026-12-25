@@ -169,8 +169,10 @@ def test_plotting_to_a_carrier_keeps_the_quickest_route(nav, monkeypatch):
         time.sleep(0.02)
     route, source = nav.active_route()
     assert source == "edld" and route[-1]["StarSystem"] == "Achenar"
-    assert nav.plotted_route()["EDLDPlot"]["kind"] == "neutron"        # 28 jumps, shorter
-    assert "by neutron: 28 jumps" in nav.plot_outcome()
+    # 28 jumps either way with a supercharge: the exact plotter's, as the plainer way.
+    assert nav.plotted_route()["EDLDPlot"]["kind"] == "fsd"
+    assert nav.plotted_route()["EDLDPlot"]["neutrons"] is True
+    assert "by exact+boosts: 28 jumps" in nav.plot_outcome()
 
 
 def test_the_route_tab_says_it_is_calculating(nav):
@@ -262,3 +264,30 @@ def test_tui_carrier_tabs_and_plot_buttons(tmp_path):
     asyncio.run(go())
     assert seen["plots"] == ["Plot to Carrier", "Plot to Carrier's route end"]
     assert seen["squad"] is False and seen["clear"] is True and seen["again"] == 2
+
+
+def _core_with(answers):
+    return types.SimpleNamespace(_plugins={"spansh": FakeSpansh(answers)})
+
+
+def test_a_neutron_hop_that_saves_no_jump_is_not_taken():
+    # 17 ly away on a 15.7 ly drive: two jumps either way. The neutron router
+    # said one, for a route of two legs: a start, a neutron, the destination.
+    neutron = {"system_jumps": [{"system": "Lodhary", "jumps": 0},
+                                {"system": "Pegasi Sector YU-O b6-2", "jumps": 0,
+                                 "neutron_star": True},
+                                {"system": "HIP 110205", "jumps": 1}],
+               "total_jumps": 1, "distance": 18.4}
+    exact = {"system_jumps": [{"system": "Lodhary"}, {"system": "HIP 111473"},
+                              {"system": "HIP 110205"}], "distance": 19.2}
+    got = BR.best(_core_with({("fsd", False): exact, ("fsd", True): dict(exact),
+                              "neutron": neutron}), "Lodhary", "HIP 110205", 15.7)
+    assert got["chosen"] == "exact"
+    assert dict((n, j) for n, j, _w in got["tried"]) == {"exact": 2, "exact+boosts": 2,
+                                                         "neutron": 2}
+
+
+def test_a_neutron_route_that_saves_jumps_wins():
+    got = BR.best(_core_with({("fsd", False): _route(9, 300.0), "neutron": _route(5, 320.0)}),
+                  "Sol", "Achenar", 30.0)
+    assert got["chosen"] == "neutron"

@@ -6,8 +6,13 @@ Tried at once, each on its own thread:
     exact+boosts     the same, using neutron and white-dwarf supercharges
     neutron          the neutron router, efficiency 60
 
-The route with the fewest jumps wins, the shorter on a tie. Without a Loadout
-the exact plotter is not available and the plain FSD search stands in for it.
+The route with the fewest jumps wins. On a tie the plainer way wins, exact
+before exact+boosts before neutron, so a supercharge is taken only when it saves
+a jump; then the shorter. Without a Loadout the exact plotter is not available
+and the plain FSD search stands in for it.
+
+A route's jumps are never fewer than its legs: every system after the start is
+at least one jump on from the one before, whatever the plotter's count says.
 
     best(core, here, to, rng) → {"result", "kind", "plot", "tried"} or {"_error", "tried"}
 """
@@ -18,18 +23,25 @@ import threading
 NEUTRON_EFFICIENCY = 60
 
 
+#: On a tie in jumps, the lower wins: a supercharge only where it saves a jump.
+PLAINNESS = {"exact": 0, "exact+boosts": 1, "neutron": 2}
+
+
 def _jumps(result: dict) -> int:
+    """The jumps a route takes: the plotter's total, or the sum of its rows'
+    jumps, and never fewer than one a leg."""
     rows = result.get("system_jumps") or []
-    n = result.get("total_jumps")
-    if n:
-        return int(n)
-    total = 0
-    for i, r in enumerate(rows):
+    legs = 0
+    for r in rows[1:]:
         try:
-            total += int(r.get("jumps") if r.get("jumps") is not None else (1 if i else 0))
+            legs += max(1, int(r.get("jumps") if r.get("jumps") is not None else 1))
         except (TypeError, ValueError):
-            total += 1 if i else 0
-    return total
+            legs += 1
+    try:
+        n = int(result.get("total_jumps") or 0)
+    except (TypeError, ValueError):
+        n = 0
+    return max(n, legs)
 
 
 def _distance(result: dict) -> float:
@@ -72,7 +84,7 @@ def best(core, here: str, to: str, rng: float) -> dict:
         if isinstance(r, dict) and not r.get("_error") and (r.get("system_jumps") or []):
             n = _jumps(r)
             tried.append((name, n, ""))
-            good.append(((n, _distance(r)), name, kind, r, plot))
+            good.append(((n, PLAINNESS.get(name, 9), _distance(r)), name, kind, r, plot))
         else:
             why = (r or {}).get("_error") if isinstance(r, dict) else "no route"
             tried.append((name, None, str(why or "no route")))
