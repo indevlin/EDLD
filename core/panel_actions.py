@@ -1,6 +1,7 @@
 """core/panel_actions.py — the buttons under a window's tabs, for EDAM.
 
-    navigation.route   Follow: on/off · Copy Next · Clear Route
+    navigation.route   Follow: on/off · Copy Next · Clear Route · plot:<target>
+                       (Plot to Carrier, …: components/navigation.py plot_targets)
     cargo              Set Target · Gal. Avg
     commander.info     Set Home System (row: Home System)
     colonisation.colonisation  clear:<market id> (row: Stop tracking)
@@ -29,9 +30,13 @@ def actions(core, panel_id: str) -> list[dict]:
     plugins = getattr(core, "_plugins", None) or {}
     if panel_id == "navigation.route" and plugins.get("navigation") is not None:
         on = bool(getattr(s, "nav_follow_enabled", False))
-        return [{"id": "follow", "label": f"Follow: {'ON' if on else 'off'}"},
-                {"id": "copy-next", "label": "Copy Next"},
-                {"id": "clear", "label": "Clear Route"}]
+        nav = plugins["navigation"]
+        busy = getattr(nav, "plotting", lambda: None)()
+        plots = [] if busy else [{"id": f"plot:{t['id']}", "label": t["label"]}
+                                 for t in getattr(nav, "plot_targets", lambda: [])()]
+        return plots + [{"id": "follow", "label": f"Follow: {'ON' if on else 'off'}"},
+                        {"id": "copy-next", "label": "Copy Next"},
+                        {"id": "clear", "label": "Clear Route"}]
     if panel_id == "cargo" and plugins.get("spansh") is not None:
         return [{"id": "target", "label": "Set Target", "input": "Station name…"},
                 {"id": "galavg", "label": "Gal. Avg"}]
@@ -117,6 +122,9 @@ def run(core, panel_id: str, action_id: str, *, device: str = "",
                     if on else "Follow off."}
         if action_id == "copy-next":
             ok, msg = nav.copy_next()
+            return {"ok": ok, "message": msg}
+        if action_id.startswith("plot:"):
+            ok, msg = nav.plot_to(action_id[len("plot:"):])
             return {"ok": ok, "message": msg}
         return {"ok": True, "message": nav.clear_route()}
     spansh = plugins.get("spansh")

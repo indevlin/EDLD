@@ -206,10 +206,12 @@ def _nav_core(**state):
 def test_the_plot_forms_are_described_for_a_device():
     core = _nav_core()
     by_id = {t.id: tooltab.describe(t, core) for t in tooltab.tabs(core)}
-    assert list(by_id)[:3] == ["fsd", "neutron", "carrier"]
+    assert list(by_id)[:3] == ["fsd", "neutron", "fleet-carrier"]
     assert by_id["fsd"]["values"]["from"] == "Sol"
     assert [f["key"] for f in by_id["fsd"]["fields"]][:2] == ["from", "to"]
-    assert "No carrier on file" in by_id["carrier"]["intro"]
+    assert "No carrier on file" in by_id["fleet-carrier"]["intro"]
+    sq = next(t for t in tooltab.tabs(core) if t.id == "squadron-carrier")
+    assert not tooltab.offered(sq, core)            # no squadron carrier on file
 
 
 def test_a_plot_from_anywhere_becomes_the_followed_route():
@@ -311,7 +313,7 @@ def test_every_components_forms_can_be_sent_to_a_device():
             if cls.__module__ == mod.__name__ and callable(getattr(cls, "navigation_tool_tabs", None)):
                 for t in cls.__new__(cls).navigation_tool_tabs():
                     found[t.id] = tooltab.describe(t, core)
-    assert {"fsd", "neutron", "carrier", "survey", "nearby", "services", "discoveries"} <= set(found)
+    assert {"fsd", "neutron", "fleet-carrier", "survey", "nearby", "services", "discoveries"} <= set(found)
     carriers = next(f for f in found["services"]["fields"] if f["key"] == "carriers")
     assert carriers["default"] is True
 

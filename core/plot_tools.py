@@ -3,7 +3,10 @@
 FSD      Spansh's exact plotter, with the ship's own drive and fuel, or an
          EDSM search where no Loadout has been read (components/spansh.py).
 Neutron  Neutron-boosted, at the drive's own supercharge.
-Carrier  Fleet-carrier jumps with tritium planning.
+Fleet Carrier, Squadron Carrier
+         Each carrier's own route, kept apart from the route flown
+         (core/carrier_routes.py); the squadron carrier's tab only for a
+         commander who can manage it.
 """
 from __future__ import annotations
 
@@ -52,37 +55,48 @@ def _ship_route(core, v: dict, neutron: bool) -> ToolResult:
                       route=(result, "neutron" if neutron else "fsd"))
 
 
-def _carrier_fill(core) -> dict:
-    c = getattr(core.state, "assets_carrier", None) or {}
+def _carrier_fill(core, which: str) -> dict:
+    from core import carrier_routes as CR
+    c = CR.carrier(core.state, which)
     if not c:
         return {}
     out = {"used": str(int(c.get("cargo_used") or 0)), "fuel": str(int(c.get("fuel") or 0))}
-    if c.get("system") and c.get("system") != "—":
-        out["from"] = str(c["system"])
+    pos = CR.position(core, which)
+    start = pos["jump_to"] or pos["system"]
+    if start:
+        out["from"] = start
     return out
 
 
-def _carrier_intro(core) -> str:
-    c = getattr(core.state, "assets_carrier", None)
+def _carrier_intro(core, which: str) -> str:
+    from core import carrier_routes as CR
+    c = CR.carrier(core.state, which)
     if not c:
         return "[dim]No carrier on file — enter values by hand.[/dim]"
-    return (f"{c.get('name') or 'Carrier'} · {c.get('system') or '—'} · "
+    pos = CR.position(core, which)
+    where = pos["system"] or "—"
+    if pos["jump_to"]:
+        where += f" → {pos['jump_to']} (jump scheduled)"
+    return (f"{CR.name_of(c, which)} · {where} · "
             f"{c.get('fuel') or 0} t tritium · {c.get('cargo_used') or 0}/"
-            f"{c.get('cargo_total') or 25000} t")
+            f"{CR.capacity(c, which)} t")
 
 
-def _carrier_route(core, v: dict) -> ToolResult:
-    from core.ui_helpers import carrier_route_rows, carrier_route_summary
-    c = getattr(core.state, "assets_carrier", None) or {}
-    src = (v.get("from") or str(c.get("system") or "")).strip()
+def _carrier_route(core, v: dict, which: str) -> ToolResult:
+    """Plot a carrier's route and keep it as that carrier's, apart from the
+    route the commander flies."""
+    from core import carrier_routes as CR
+    c = CR.carrier(core.state, which) or {}
+    pos = CR.position(core, which)
+    src = (v.get("from") or pos["jump_to"] or pos["system"]).strip()
     dst = (v.get("to") or "").strip()
     if not src or not dst:
         raise ValueError("Source and destination required.")
     used = number(v, "used", 0, 1e6, int(c.get("cargo_used") or 0), integer=True, name="Cargo")
     fuel = number(v, "fuel", 0, 1000, int(c.get("fuel") or 0), integer=True, name="Tritium")
-    total = int(c.get("cargo_total") or 25000) or 25000
     try:
-        result = core.plugin_call("spansh", "plot_carrier_route", src, dst, used, total, fuel)
+        result = core.plugin_call("spansh", "plot_carrier_route", src, dst, used,
+                                  CR.capacity(c, which), fuel)
     except Exception as exc:
         result = {"_error": f"{type(exc).__name__}: {exc}"}
     if not result:
@@ -91,15 +105,50 @@ def _carrier_route(core, v: dict) -> ToolResult:
         return ToolResult(f"[red]Plot failed: {result['_error']}[/red]")
     if not (result.get("jumps") or []):
         return ToolResult("[yellow]No jumps in response.[/yellow]")
+    nav = (getattr(core, "_plugins", None) or {}).get("navigation")
+    if nav is not None:
+        nav.store_carrier_route(which, result, src, dst)
+    from core.ui_helpers import carrier_route_summary
     s = carrier_route_summary(result)
-    rows: list[tuple] = [("hdr", "Route")]
-    if s["restocks"]:
-        rows.append(("text", f"[yellow]{s['restocks']} restock stop(s)[/yellow] · "
-                             f"{s['tritium_sources']} systems with tritium available"))
-    rows += [("kv", label, value) for label, value in carrier_route_rows(result)]
     return ToolResult(f"[green]{s['jumps']} jumps · {s['distance_ly']:,.0f} ly · "
-                      f"{s['fuel_total']:,} t tritium[/green]", rows,
-                      route=(result, "carrier"))
+                      f"{s['fuel_total']:,} t tritium — kept until cleared or arrived[/green]")
+
+
+def _carrier_tab(which: str, order: int) -> ToolTab:
+    from core import carrier_routes as CR
+    from core.tooltab import ToolAction
+
+    def clear(core) -> ToolResult:
+        nav = (getattr(core, "_plugins", None) or {}).get("navigation")
+        return ToolResult(nav.clear_carrier_route(which) if nav else "Navigation not loaded.")
+
+    def copy_next(core) -> ToolResult:
+        nav = (getattr(core, "_plugins", None) or {}).get("navigation")
+        if nav is None:
+            return ToolResult("Navigation not loaded.")
+        ok, msg = nav.copy_carrier_next(which)
+        return ToolResult(msg if ok else f"[yellow]{msg}[/yellow]")
+
+    def has_route(core) -> bool:
+        nav = (getattr(core, "_plugins", None) or {}).get("navigation")
+        store = getattr(nav, "carrier_routes", None)
+        return bool(store and store.get(which))
+
+    return ToolTab(
+        id=f"{which}-carrier", title=CR.LABEL[which], button="Plot Carrier", order=order,
+        fields=(
+            Field("from", "From (the carrier's system)", system=True),
+            Field("to", "To (e.g. Colonia)", system=True),
+            Field("used", "Cargo used, t"),
+            Field("fuel", "Tritium in tank, t"),
+        ),
+        run=lambda core, v: _carrier_route(core, v, which),
+        autofill=lambda core: _carrier_fill(core, which),
+        intro=lambda core: _carrier_intro(core, which),
+        available=lambda core: CR.available(core.state, which),
+        standing=lambda core: CR.rows(core, which),
+        actions=(ToolAction("copy-next", "Copy Next", copy_next, has_route),
+                 ToolAction("clear", "Clear Route", clear, has_route)))
 
 
 def tabs() -> list[ToolTab]:
@@ -124,13 +173,6 @@ def tabs() -> list[ToolTab]:
             ),
             run=lambda core, v: _ship_route(core, v, neutron=True),
             autofill=_here, intro=_range_intro),
-        ToolTab(
-            id="carrier", title="Carrier", button="Plot Carrier", order=30,
-            fields=(
-                Field("from", "From (carrier's system)", system=True),
-                Field("to", "To (e.g. Colonia)", system=True),
-                Field("used", "Cargo used, t"),
-                Field("fuel", "Tritium in tank, t"),
-            ),
-            run=_carrier_route, autofill=_carrier_fill, intro=_carrier_intro),
+        _carrier_tab("fleet", 30),
+        _carrier_tab("squadron", 31),
     ]

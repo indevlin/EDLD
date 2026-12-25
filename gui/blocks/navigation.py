@@ -40,8 +40,22 @@ class NavigationBlock(GuiBlock):
 
         self._tabs = QTabWidget()
         self._tabs.setDocumentMode(True)
+        route_page = QWidget()
+        rp = QVBoxLayout(route_page)
+        rp.setContentsMargins(0, 0, 0, 0)
+        rp.setSpacing(2)
+        # Plot to a carrier: one button per place a carrier is or is going
+        # (components/navigation.py plot_targets), rebuilt as they change.
+        self._plot_bar = QWidget()
+        self._plot_bar_lay = QHBoxLayout(self._plot_bar)
+        self._plot_bar_lay.setContentsMargins(6, 4, 6, 0)
+        self._plot_bar_lay.setSpacing(6)
+        self._plot_btns: list = []
+        self._plot_sig: tuple = ()
+        rp.addWidget(self._plot_bar)
         self._route_rows = RowScroll()
-        self._tabs.addTab(self._route_rows, "Route")
+        rp.addWidget(self._route_rows, 1)
+        self._tabs.addTab(route_page, "Route")
         # Every other tab is described once in core/tooltab.py — the FSD,
         # Neutron and Carrier plot forms, survey routes, nearby systems, the
         # nearest service, discoveries — and drawn the same way here, in the
@@ -199,11 +213,27 @@ class NavigationBlock(GuiBlock):
         btn = QPushButton(tab.button)
         btn.setProperty("role", "primary")
         btn.clicked.connect(lambda _c=False, tid=tab.id: self._launch_tool(tid))
-        lay.addWidget(btn)
+        if tab.actions:
+            bar = QWidget()
+            bl = QHBoxLayout(bar)
+            bl.setContentsMargins(0, 0, 0, 0)
+            bl.setSpacing(6)
+            bl.addWidget(btn, 1)
+            w["actions"] = {}
+            for a in tab.actions:
+                ab = QPushButton(a.label)
+                ab.setObjectName(f"nav-tool-{tab.id}-a-{a.id}")
+                ab.clicked.connect(lambda _c=False, tid=tab.id, aid=a.id: self._launch_tool(tid, aid))
+                bl.addWidget(ab, 0)
+                w["actions"][a.id] = ab
+            lay.addWidget(bar)
+        else:
+            lay.addWidget(btn)
         w["status"] = self.text("", "dim")
         lay.addWidget(w["status"])
         w["results"] = RowScroll()
         lay.addWidget(w["results"], 1)
+        w["page"] = page
         self._tool_widgets[tab.id] = w
         self._tool_visibility(tab.id)
         return page
@@ -235,11 +265,14 @@ class NavigationBlock(GuiBlock):
         for f in tab.fields:
             w["rows"][f.key].setVisible(TT.visible(tab, f, values))
 
-    def _launch_tool(self, tid: str) -> None:
+    def _launch_tool(self, tid: str, action: str = "") -> None:
         tab = self._tool_tabs[tid]
         w = self._tool_widgets[tid]
         values = self._tool_values(tid)
-        w["results"].set_rows([])
+        if action:
+            values[TT.ACTION_KEY] = action
+        if tab.standing is None:
+            w["results"].set_rows([])
         w["status"].set_text("Working…")
 
         def _worker():
@@ -253,7 +286,11 @@ class NavigationBlock(GuiBlock):
         if w is None or result is None:
             return
         w["status"].set_text(result.status)
-        w["results"].set_rows(self._rows_widgets(result.rows))
+        tab = self._tool_tabs.get(tid)
+        if tab is not None and tab.standing is not None:
+            self._refresh_tools()
+        else:
+            w["results"].set_rows(self._rows_widgets(result.rows))
         if result.route:
             self._refresh_footer()
 
@@ -272,6 +309,16 @@ class NavigationBlock(GuiBlock):
     def _refresh_tools(self) -> None:
         for tid, tab in self._tool_tabs.items():
             w = self._tool_widgets[tid]
+            if tab.available is not None:
+                idx = self._tabs.indexOf(w["page"])
+                if idx >= 0:
+                    self._tabs.setTabVisible(idx, TT.offered(tab, self.core))
+            if tab.standing is not None:
+                w["results"].set_rows(self._rows_widgets(TT.standing_rows(tab, self.core)))
+            if tab.actions:
+                shown = {a.id for a in TT.shown_actions(tab, self.core)}
+                for aid, ab in w.get("actions", {}).items():
+                    ab.setVisible(aid in shown)
             if tab.intro is not None:
                 try:
                     w["intro"].set_text(tab.intro(self.core) or "")
@@ -296,9 +343,44 @@ class NavigationBlock(GuiBlock):
     # ── Refresh (state-driven content) ────────────────────────────────────────
 
     def refresh_data(self) -> None:
+        self._refresh_plot_bar()
         self._route_rows.set_rows(self._route_widgets())
         self._refresh_tools()
         self._refresh_footer()
+
+    # ── Plot to a carrier ─────────────────────────────────────────────────────
+
+    def _refresh_plot_bar(self) -> None:
+        nav = self._nav_plugin()
+        targets = nav.plot_targets() if nav is not None else []
+        busy = nav.plotting() if nav is not None else None
+        sig = tuple((t["id"], t["label"], t["system"]) for t in targets)
+        if sig != self._plot_sig:
+            self._plot_sig = sig
+            while self._plot_bar_lay.count():
+                item = self._plot_bar_lay.takeAt(0)
+                if item.widget() is not None:
+                    item.widget().deleteLater()
+            self._plot_btns = []
+            for t in targets:
+                b = QPushButton(t["label"])
+                b.setToolTip(f"Quickest route to {t['system']}")
+                b.setObjectName(f"nav-plot-{t['id'].replace(':', '-')}")
+                b.clicked.connect(lambda _c=False, tid=t["id"]: self._on_plot_to(tid))
+                self._plot_bar_lay.addWidget(b)
+                self._plot_btns.append(b)
+            self._plot_bar_lay.addStretch(1)
+        for b in self._plot_btns:
+            b.setEnabled(busy is None)
+        self._plot_bar.setVisible(bool(targets))
+
+    def _on_plot_to(self, target_id: str) -> None:
+        nav = self._nav_plugin()
+        if nav is None:
+            return
+        ok, msg = nav.plot_to(target_id)
+        self._set_follow_msg(msg if ok else f"[yellow]{msg}[/yellow]")
+        self.refresh_data()
 
     def _route_widgets(self) -> list:
         return self._rows_widgets(RV.route_rows(RV.route_view(self.core)))

@@ -21,6 +21,11 @@ from core               import route_view as RV
 from core               import tooltab as TT
 
 
+try:
+    _COMPACT = "compact" in Button.__init__.__code__.co_varnames
+except Exception:
+    _COMPACT = False
+
 #: How long a footer click result stays on screen before the standing route
 #: status reclaims the line.
 _FOOTER_MSG_SECONDS = 6.0
@@ -39,6 +44,10 @@ class NavigationBlock(TuiBlock):
         # Tabs the components describe in core/tooltab.py, drawn the same way
         # here and in the desktop window.
         self._tool_tabs: dict[str, TT.ToolTab] = {t.id: t for t in TT.tabs(core)}
+        self._standing: dict[str, list] = {}
+        # Plot buttons on the Route tab: widget id → plot target id.
+        self._plot_ids: dict[str, str] = {}
+        self._plot_sig: tuple = ()
 
     def compose(self) -> ComposeResult:
         yield Label(self.BLOCK_TITLE, classes="block-title")
@@ -57,6 +66,8 @@ class NavigationBlock(TuiBlock):
         with TabbedContent(id="nav-tabs"):
             # ── Route tab ────────────────────────────────────────────────────
             with TabPane("Route", id="nav-tab-route"):
+                # Plot to a carrier (components/navigation.py plot_targets).
+                yield Horizontal(id="nav-plot-bar")
                 yield VerticalScroll(id="nav-route-rows")
 
             # ── Tool tabs (core/tooltab.py) ──────────────────────────────────
@@ -75,8 +86,15 @@ class NavigationBlock(TuiBlock):
                             else:
                                 yield Input(value=str(f.default or ""),
                                             placeholder=f.label, id=wid)
-                        yield Button(tab.button, id=f"nav-tool-{tab.id}-run",
-                                     variant="primary")
+                        if tab.actions:
+                            with Horizontal(id=f"nav-tool-{tab.id}-buttons", classes="nav-tool-buttons"):
+                                yield Button(tab.button, id=f"nav-tool-{tab.id}-run",
+                                             variant="primary")
+                                for a in tab.actions:
+                                    yield Button(a.label, id=f"nav-tool-{tab.id}-a-{a.id}")
+                        else:
+                            yield Button(tab.button, id=f"nav-tool-{tab.id}-run",
+                                         variant="primary")
                         yield Label("", id=f"nav-tool-{tab.id}-status", classes="dim")
                         yield VerticalScroll(id=f"nav-tool-{tab.id}-results")
 
@@ -86,6 +104,11 @@ class NavigationBlock(TuiBlock):
         btn_id = event.button.id or ""
         if btn_id.startswith("nav-tool-") and btn_id.endswith("-run"):
             self._launch_tool(btn_id[len("nav-tool-"):-len("-run")])
+        elif btn_id.startswith("nav-tool-") and "-a-" in btn_id:
+            tid, _, aid = btn_id[len("nav-tool-"):].partition("-a-")
+            self._launch_tool(tid, aid)
+        elif btn_id.startswith("nav-plot-"):
+            self._on_plot_to(self._plot_ids.get(btn_id, ""))
 
     # ── Tool tabs (core/tooltab.py) ───────────────────────────────────────────
 
@@ -126,13 +149,16 @@ class NavigationBlock(TuiBlock):
         if wid.startswith("nav-tool-") and wid.endswith("-f-kind"):
             self._tool_visibility(wid[len("nav-tool-"):-len("-f-kind")])
 
-    def _launch_tool(self, tid: str) -> None:
+    def _launch_tool(self, tid: str, action: str = "") -> None:
         tab = self._tool_tabs.get(tid)
         if tab is None:
             return
         values = self._tool_values(tid)
+        if action:
+            values[TT.ACTION_KEY] = action
         try:
-            self.query_one(f"#nav-tool-{tid}-results", VerticalScroll).remove_children()
+            if tab.standing is None:
+                self.query_one(f"#nav-tool-{tid}-results", VerticalScroll).remove_children()
             self.query_one(f"#nav-tool-{tid}-status", Label).update("Working…")
         except Exception:
             pass
@@ -153,10 +179,14 @@ class NavigationBlock(TuiBlock):
         except Exception:
             return
         status.update(result.status)
-        box.remove_children()
-        widgets = self._rows_widgets(result.rows)
-        if widgets:
-            box.mount(*widgets)
+        tab = self._tool_tabs.get(tid)
+        if tab is not None and tab.standing is not None:
+            self._refresh_tools()
+        else:
+            box.remove_children()
+            widgets = self._rows_widgets(result.rows)
+            if widgets:
+                box.mount(*widgets)
         if result.route:
             self._refresh_footer()
 
@@ -175,6 +205,35 @@ class NavigationBlock(TuiBlock):
 
     def _refresh_tools(self) -> None:
         for tid, tab in self._tool_tabs.items():
+            if tab.available is not None:
+                try:
+                    tabs = self.query_one("#nav-tabs", TabbedContent)
+                    pane = f"nav-tab-tool-{tid}"
+                    if TT.offered(tab, self.core):
+                        tabs.show_tab(pane)
+                    else:
+                        tabs.hide_tab(pane)
+                except Exception:
+                    pass
+            if tab.standing is not None:
+                rows = TT.standing_rows(tab, self.core)
+                if rows != self._standing.get(tid):
+                    self._standing[tid] = rows
+                    try:
+                        box = self.query_one(f"#nav-tool-{tid}-results", VerticalScroll)
+                        box.remove_children()
+                        widgets = self._rows_widgets(rows)
+                        if widgets:
+                            box.mount(*widgets)
+                    except Exception:
+                        pass
+            if tab.actions:
+                shown = {a.id for a in TT.shown_actions(tab, self.core)}
+                for a in tab.actions:
+                    try:
+                        self.query_one(f"#nav-tool-{tid}-a-{a.id}", Button).display = a.id in shown
+                    except Exception:
+                        pass
             if tab.intro is not None:
                 try:
                     self.query_one(f"#nav-tool-{tid}-intro", Label).update(tab.intro(self.core) or "")
@@ -277,9 +336,45 @@ class NavigationBlock(TuiBlock):
     # ── Refresh (state-driven content) ────────────────────────────────────────
 
     def refresh_data(self) -> None:
+        self._refresh_plot_bar()
         self._refresh_route()
         self._refresh_tools()
         self._refresh_footer()
+
+    # ── Plot to a carrier ─────────────────────────────────────────────────────
+
+    def _refresh_plot_bar(self) -> None:
+        nav = self._nav_plugin()
+        try:
+            bar = self.query_one("#nav-plot-bar", Horizontal)
+        except Exception:
+            return
+        targets = nav.plot_targets() if nav is not None else []
+        busy = nav.plotting() if nav is not None else None
+        sig = (tuple((t["id"], t["label"]) for t in targets), busy is None)
+        if sig == self._plot_sig:
+            return
+        self._plot_sig = sig
+        bar.remove_children()
+        self._plot_ids = {}
+        buttons = []
+        self._plot_gen = getattr(self, "_plot_gen", 0) + 1
+        for i, t in enumerate(targets):
+            wid = f"nav-plot-{self._plot_gen}-{i}"
+            self._plot_ids[wid] = t["id"]
+            buttons.append(Button(t["label"], id=wid, disabled=busy is not None, compact=True)
+                           if _COMPACT else Button(t["label"], id=wid, disabled=busy is not None))
+        if buttons:
+            bar.mount(*buttons)
+        bar.display = bool(buttons)
+
+    def _on_plot_to(self, target_id: str) -> None:
+        nav = self._nav_plugin()
+        if nav is None or not target_id:
+            return
+        ok, msg = nav.plot_to(target_id)
+        self._set_follow_msg(msg if ok else f"[yellow]{msg}[/yellow]")
+        self.refresh_data()
 
     def _refresh_route(self) -> None:
         try:

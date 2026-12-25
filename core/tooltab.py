@@ -35,6 +35,16 @@ class ToolResult:
 
 
 @dataclass(frozen=True)
+class ToolAction:
+    """A second button on a tab: run(core) -> ToolResult, shown while
+    shown(core) holds."""
+    id: str
+    label: str
+    run: Callable[[Any], "ToolResult"]
+    shown: Callable[[Any], bool] | None = None
+
+
+@dataclass(frozen=True)
 class ToolTab:
     id: str                             # widget id prefix, e.g. "survey"
     title: str                          # tab label
@@ -49,6 +59,56 @@ class ToolTab:
     intro: Callable[[Any], str] | None = None
     #: Place among the tabs, lowest first: the plot forms, then the finders.
     order: int = 100
+    #: available(core) -> bool: whether the tab is offered now.
+    available: Callable[[Any], bool] | None = None
+    #: standing(core) -> rows: what the tab shows under its form between
+    #: runs, refreshed with the game (a stored carrier route).
+    standing: Callable[[Any], list] | None = None
+    actions: tuple = ()
+
+
+def offered(tab: ToolTab, core) -> bool:
+    if tab.available is None:
+        return True
+    try:
+        return bool(tab.available(core))
+    except Exception:
+        return False
+
+
+def standing_rows(tab: ToolTab, core) -> list:
+    if tab.standing is None:
+        return []
+    try:
+        return list(tab.standing(core) or [])
+    except Exception as exc:
+        return [("text", f"[red]{type(exc).__name__}: {exc}[/red]")]
+
+
+def shown_actions(tab: ToolTab, core) -> list:
+    out = []
+    for a in tab.actions:
+        try:
+            if a.shown is None or a.shown(core):
+                out.append(a)
+        except Exception:
+            pass
+    return out
+
+
+def run_action(tab: ToolTab, core, action_id: str) -> ToolResult:
+    a = next((a for a in shown_actions(tab, core) if a.id == action_id), None)
+    if a is None:
+        return ToolResult("[yellow]Not available.[/yellow]")
+    try:
+        return a.run(core)
+    except Exception as exc:
+        return ToolResult(f"[red]{type(exc).__name__}: {exc}[/red]")
+
+
+#: A device presses a tab's second button by sending its id under this key
+#: with the tab's values.
+ACTION_KEY = "_action"
 
 
 def visible(tab: ToolTab, f: Field, values: dict) -> bool:
@@ -187,6 +247,8 @@ def describe(tab: ToolTab, core) -> dict:
                    for f in tab.fields],
         "values": {k: str(v) for k, v in fills.items() if v not in (None, "")},
         "intro": intro,
+        "rows": wire_rows(standing_rows(tab, core)),
+        "actions": [[a.id, a.label] for a in shown_actions(tab, core)],
     }
 
 
@@ -218,6 +280,9 @@ def store_route(core, result: ToolResult) -> bool:
 def run(tab: ToolTab, core, values: dict) -> ToolResult:
     """Run a tab from any interface or a device: the answer, with any route
     it plotted already stored as the followed route."""
+    action = str((values or {}).get(ACTION_KEY) or "")
+    if action:
+        return run_action(tab, core, action)
     result = run_safely(tab, core, values)
     store_route(core, result)
     return result

@@ -152,6 +152,8 @@ def route_view(core, ahead_max: int = 40) -> dict[str, Any] | None:
         "route": bool(route),
         "ahead": [],
         "more": 0,
+        "plotting": getattr(nav, "plotting", lambda: None)(),
+        "plot_outcome": getattr(nav, "plot_outcome", lambda: "")(),
     }
     if not route:
         return view
@@ -167,6 +169,11 @@ def route_view(core, ahead_max: int = 40) -> dict[str, Any] | None:
     rng = view["range_now"]
     prev = route[idx].get("StarPos") if idx is not None else getattr(s, "pilot_star_pos", None)
     # Off the route, the first leg leaves wherever the commander is.
+    try:
+        unscanned = nav.discovery(route)
+    except Exception:
+        unscanned = {}
+    view["undiscovered_known"] = bool(unscanned)
     from core import route_fuel
     origins = [route[idx]] + route[start:-1] if idx is not None else [None] + route[:-1]
     mult = route_fuel.boosts(s, origins)
@@ -201,6 +208,7 @@ def route_view(core, ahead_max: int = 40) -> dict[str, Any] | None:
                 except Exception:
                     todo_line = ""
             legs.append({
+                "undiscovered": bool(unscanned.get(int(entry.get("SystemAddress") or 0))),
                 "todo": todo_line,
                 "n": n,
                 "system": entry.get("StarSystem") or "—",
@@ -252,6 +260,8 @@ def leg_text(leg: dict) -> str:
         parts.append(f"{fmt_boost(leg['boost'])} boost")
     if leg.get("todo"):
         parts.append(leg["todo"])
+    if leg.get("undiscovered"):
+        parts.append(f"{UNDISCOVERED} undiscovered")
     return " · ".join(parts)
 
 
@@ -288,6 +298,9 @@ def fmt_ly(v) -> str:
 
 # ── Rows for the Navigation window's Route tab ────────────────────────────────
 
+#: The mark for a route system with no scans uploaded to Spansh.
+UNDISCOVERED = "✧"
+
 _KIND_TAG = {"scoopable": "green", "neutron": "magenta", "white_dwarf": "cyan",
              "other": "dim"}
 
@@ -298,6 +311,12 @@ def route_rows(view: dict | None) -> list[tuple]:
     if view is None:
         return [("text", "[dim]Navigation component not loaded.[/dim]")]
     rows: list[tuple] = [("hdr", "Route")]
+    plotting = view.get("plotting")
+    if plotting:
+        rows.append(("text", f"[cyan]⏳ Calculating the quickest route to {plotting['to']} — "
+                             f"trying exact, boosted and neutron routes…[/cyan]"))
+    elif view.get("plot_outcome"):
+        rows.append(("text", view["plot_outcome"]))
     rows.append(("kv", "Status", view["status"]))
     rows.append(("kv", "Follow", "On" if view["follow"] else "Off"))
     rn, rp = view.get("range_now"), view.get("range_plan")
@@ -349,9 +368,14 @@ def route_rows(view: dict | None) -> list[tuple]:
             parts.append(f"[yellow]{fa:.1f} t left[/yellow]")
         if leg.get("todo"):
             parts.append(f"[cyan]{leg['todo']}[/cyan]")
+        if leg.get("undiscovered"):
+            parts.append(f"[magenta]{UNDISCOVERED} undiscovered[/magenta]")
         rows.append(("kv", f"{leg['n']}. {leg['system']}", " · ".join(parts) or "—"))
     if view["more"]:
         rows.append(("text", f"[dim]… {view['more']} more[/dim]"))
+    if any(leg.get("undiscovered") for leg in view["ahead"]):
+        rows.append(("text", f"[dim]{UNDISCOVERED} no scans uploaded to Spansh — likely "
+                             f"undiscovered[/dim]"))
     return rows
 
 

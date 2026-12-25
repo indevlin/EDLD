@@ -149,7 +149,7 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
     )
 
     SUBSCRIBED_EVENTS = [
-        "FSDJump", "CarrierJump", "Location",
+        "FSDJump", "CarrierJump", "Location", "CarrierLocation",
         "StartJump", "NavRoute", "NavRouteClear",
         "FSDTarget", "Loadout", "JetConeBoost",
     ]
@@ -165,6 +165,10 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
         Setting("WarnWrongTarget", "Warn when the system targeted is not the next on the route",
                 bool, True),
         Setting("CheckPermits", "Check plotted routes for permit-locked systems", bool, True),
+        Setting("MarkUndiscovered", "Mark route systems with no scans uploaded (likely undiscovered)",
+                bool, True,
+                help="Looked up on Spansh. A system someone discovered but never uploaded "
+                     "is marked too."),
         Setting("SurveyArrival", "Say what is left to do on arriving at a survey stop", bool, True),
     )
 
@@ -187,12 +191,30 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
         self._edld_route = self.storage.read_json("route") or None
         if self._edld_route and not (self._edld_route.get("Route") or []):
             self._edld_route = None
+        # Carrier routes are kept apart (core/carrier_routes.py); one stored
+        # here by an earlier version is not a route to fly.
+        if self._edld_route and self._edld_route.get("EDLDSource") == "carrier":
+            self._edld_route = None
+            try:
+                self.storage.write_json({}, "route")
+            except Exception:
+                pass
+        from core.carrier_routes import CarrierRoutes
+        self.carrier_routes = CarrierRoutes(self.storage)
+        # A plot to a carrier in progress: {"target", "to"}; the last one's
+        # outcome as a line for the Route tab.
+        self._plotting: dict | None = None
+        self._plot_outcome = ""
         # Jump pace for "time left": arrival clock times of recent jumps.
         self._arrivals: list[float] = []
         self._replotting = False
         self._replotted_from = ""
         self._warned_target = ""
         self._permits: dict[int, bool] = {}
+        # id64 → whether Spansh holds any body scans for it; looked up in the
+        # background for the route in view (discovery()).
+        self._scanned: dict[int, bool] = {}
+        self._scan_lookup = False
 
         self._refresh_status()
 
@@ -320,8 +342,167 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
                 f"{d['after']}" + (" — more than a full tank covers" if d["too_long"] else ""),
                 sigil="!  ROUT", alert=bool(d["too_long"]), sound="attention" if d["too_long"] else None)
 
+    # ── Likely undiscovered systems ──────────────────────────────────────────
+
+    def discovery(self, route: list) -> dict[int, bool]:
+        """id64 → True where Spansh has no body scans for a route system: no
+        one has uploaded its discovery. Systems not looked up yet are absent;
+        a lookup for them starts in the background."""
+        if not self.settings().get("MarkUndiscovered", True):
+            return {}
+        scanned = self.__dict__.setdefault("_scanned", {})
+        ids = [int(e.get("SystemAddress") or 0) for e in route or []]
+        missing = [i for i in ids if i and i not in scanned]
+        if missing and not self.__dict__.get("_scan_lookup") \
+                and not getattr(self.core.state, "in_preload", False):
+            self._scan_lookup = True
+            import threading
+            threading.Thread(target=self._lookup_scans, args=(missing[:500],),
+                             daemon=True, name="nav-discovery").start()
+        return {i: not scanned[i] for i in ids if i in scanned}
+
+    def _lookup_scans(self, ids: list[int]) -> None:
+        try:
+            sp = (getattr(self.core, "_plugins", None) or {}).get("spansh")
+            found = sp.systems_by_id64(ids) if sp is not None else None
+            if found is None:
+                return
+            for i in ids:
+                rec = found.get(i) or {}
+                self._scanned[i] = bool(rec.get("bodies") or rec.get("body_count"))
+                if "needs_permit" in rec or not rec:
+                    self._permits.setdefault(i, bool(rec.get("needs_permit")))
+            self._notify()
+        except Exception as exc:
+            from core import debug as _dbg
+            _dbg.log(f"  [Nav] discovery lookup failed: {type(exc).__name__}: {exc}")
+        finally:
+            self._scan_lookup = False
+
+    # ── Carrier routes (core/carrier_routes.py) ──────────────────────────────
+
+    def store_carrier_route(self, which: str, result: dict, src: str, dst: str) -> bool:
+        from core import carrier_routes as CR
+        rec = self.carrier_routes.store(which, result, CR.carrier(self.core.state, which), src, dst)
+        self._notify()
+        return rec is not None
+
+    def clear_carrier_route(self, which: str) -> str:
+        from core import carrier_routes as CR
+        gone = self.carrier_routes.clear(which)
+        self._notify()
+        return f"{CR.LABEL[which]} route cleared." if gone else "No route stored."
+
+    def copy_carrier_next(self, which: str) -> tuple[bool, str]:
+        from core import carrier_routes as CR
+        rec = self.carrier_routes.get(which)
+        if not rec:
+            return False, "No route stored."
+        at = CR.position(self.core, which)["system"]
+        idx = self.carrier_routes.index_of(rec, at)
+        jumps = rec["jumps"]
+        if idx is None:
+            nxt = jumps[1].get("name") if len(jumps) > 1 else ""
+        else:
+            nxt = jumps[idx + 1].get("name") if idx + 1 < len(jumps) else ""
+        if not nxt:
+            return False, "At the route's end."
+        from core import clipboard
+        ok, detail = clipboard.copy(str(nxt))
+        return (True, f"Copied {nxt}") if ok else (False, f"Could not copy {nxt} — {detail}")
+
+    def _carrier_event(self, event: dict, state) -> None:
+        from core import carrier_routes as CR
+        cid = event.get("CarrierID") if event.get("event") == "CarrierLocation" else event.get("MarketID")
+        which = CR.which_for(state, cid, event.get("CarrierType", ""))
+        if which is None and event.get("event") == "CarrierJump":
+            which = CR.FLEET if CR.carrier(state, CR.FLEET) else None
+        system = str(event.get("StarSystem") or event.get("SystemName") or "")
+        if which and self.carrier_routes.carrier_moved(which, system, str(event.get("timestamp") or "")):
+            if not getattr(state, "in_preload", False):
+                from core.callout import say
+                say(self.core, "RouteWarning", "🛰️",
+                    f"{CR.LABEL[which]} reached the end of its route at {system}",
+                    sigil="-  ROUT")
+            self._notify()
+
+    # ── Plot to a carrier (Route tab) ────────────────────────────────────────
+
+    def plot_targets(self) -> list[dict]:
+        """The Route tab's plot buttons: each carrier the commander can route,
+        where it is, where a scheduled jump takes it, and where its route
+        ends. {"id", "label", "system"}"""
+        from core import carrier_routes as CR
+        out, here = [], CR._norm(self.effective_current_system())
+        for which in CR.WHICH:
+            c = CR.carrier(self.core.state, which)
+            if not c:
+                continue
+            short = "Carrier" if which == CR.FLEET else "Squadron Carrier"
+            pos = CR.position(self.core, which)
+            store = getattr(self, "carrier_routes", None)
+            rec = store.get(which) if store is not None else None
+            end = str(rec["jumps"][-1].get("name") or "") if rec else ""
+            for tid, label, system in (
+                    (f"{which}:at", f"Plot to {short}", pos["system"]),
+                    (f"{which}:jump", f"Plot to {short}'s jump", pos["jump_to"]),
+                    (f"{which}:end", f"Plot to {short}'s route end", end)):
+                key = CR._norm(system)
+                if not key or key == here:
+                    continue
+                if tid.endswith(":end") and key in (CR._norm(pos["system"]), CR._norm(pos["jump_to"])):
+                    continue
+                out.append({"id": tid, "label": label, "system": system})
+        return out
+
+    def plotting(self) -> dict | None:
+        return getattr(self, "_plotting", None)
+
+    def plot_outcome(self) -> str:
+        return getattr(self, "_plot_outcome", "")
+
+    def plot_to(self, target_id: str) -> tuple[bool, str]:
+        """Plot the quickest route to a plot target, on a worker thread; the
+        Route tab says it is calculating until it is done."""
+        target = next((t for t in self.plot_targets() if t["id"] == target_id), None)
+        if target is None:
+            return False, "That target is no longer available."
+        if self.plotting() is not None:
+            return False, f"Already calculating a route to {self._plotting['to']}."
+        here = self.effective_current_system()
+        if not here:
+            return False, "Current system unknown."
+        from core import route_view as RV
+        rng = RV.plan_range(self.core.state)
+        if not rng:
+            return False, "Jump range unknown — no Loadout read yet."
+        self._plotting = {"target": target_id, "to": target["system"], "label": target["label"]}
+        self._plot_outcome = ""
+        self._notify()
+        import threading
+        threading.Thread(target=self._plot_to_worker, args=(dict(self._plotting), here, rng),
+                         daemon=True, name="nav-plot-to").start()
+        return True, f"Calculating the best route to {target['system']}…"
+
+    def _plot_to_worker(self, plotting: dict, here: str, rng: float) -> None:
+        from core import best_route as BR
+        try:
+            out = BR.best(self.core, here, plotting["to"], rng)
+            if out.get("_error"):
+                self._plot_outcome = f"[red]No route to {plotting['to']}: {out['_error']}[/red]"
+                return
+            self.store_route(out["result"], out["kind"], out["plot"])
+            self._plot_outcome = (f"[green]Plotted to {plotting['to']} by {out['chosen']}: "
+                                  f"{BR._jumps(out['result'])} jumps[/green] "
+                                  f"[dim]({BR.tried_text(out['tried'])})[/dim]")
+        except Exception as exc:
+            self._plot_outcome = f"[red]Plot failed: {type(exc).__name__}: {exc}[/red]"
+        finally:
+            self._plotting = None
+            self._notify()
+
     def navigation_tool_tabs(self):
-        """The FSD, Neutron and Carrier plot forms (core/plot_tools.py)."""
+        """The FSD, Neutron and carrier plot forms (core/plot_tools.py)."""
         from core import plot_tools
         return plot_tools.tabs()
 
@@ -615,6 +796,11 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
                 self._replot("changed ship")
             self._last_ship = ship
             return
+
+        if ev in ("CarrierJump", "CarrierLocation"):
+            self._carrier_event(event, state)
+            if ev == "CarrierLocation":
+                return
 
         if ev in _ARRIVAL_EVENTS:
             state.nav_transit_to = ""

@@ -433,6 +433,12 @@ PreferencesScreen Button { height: 3; margin-left: 1; }
 #cargo-title     { width: 1fr; }
 #cargo-price-src { width: auto; text-align: right; }
 
+#nav-plot-bar, .nav-tool-buttons {
+    height: auto;
+}
+#nav-plot-bar Button, .nav-tool-buttons Button {
+    margin-right: 1;
+}
 #cargo-footer, #nav-footer, #radio-footer {
     height: 1;
     background: $title-bg;

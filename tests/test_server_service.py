@@ -625,7 +625,7 @@ def test_a_device_runs_a_navigation_form(server, tmp_path):
     assert {"tool", "action"} <= set(welcome["features"])
     snap = c.recv_type("snapshot")
     tools = {t["id"]: t for t in snap["header"]["tools"]}
-    assert {"fsd", "neutron", "carrier"} <= set(tools)
+    assert {"fsd", "neutron", "fleet-carrier"} <= set(tools)
     assert tools["fsd"]["values"]["from"] == "Sol"
     c.send({"t": "cmd", "id": 11, "cmd": "tool", "tool": "fsd",
             "values": {"to": "Colonia", "range": "40"}})

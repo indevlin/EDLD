@@ -281,7 +281,7 @@ def test_no_credits_on_the_strip():
 
 def test_the_strip_in_an_srv_is_the_srvs():
     s = _strip(vessel_mode="srv")
-    assert s["vessel"].value == "SRV Rhino"
+    assert s["vessel"].value == "Rhino"
     assert s["cargo"].value == "5/72 t"
     assert (s["hull"].value, s["hull"].tone) == ("40%", "warn")
     assert "fuel" not in s, "the ship's tank is not what is running low in an SRV"
@@ -589,7 +589,7 @@ def test_every_edcars_tab_reaches_edam():
                     key=lambda p: p["order"])
     assert not faults, faults
     tools = [t.title for t in tooltab.tabs(core)]
-    assert tools[:3] == ["FSD", "Neutron", "Carrier"]
+    assert tools[:3] == ["FSD", "Neutron", "Fleet Carrier"]
     for sec in H.SECTIONS:
         if sec.when or sec.id == H.ROLE_SECTION:
             # Squad Goals reaches a device only while it applies, as one page; its Create event tab is the

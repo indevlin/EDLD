@@ -218,6 +218,8 @@ class SnapshotBuilder:
             return []
         out = []
         for t in tabs:
+            if not tooltab.offered(t, self.core):
+                continue
             try:
                 out.append(tooltab.describe(t, self.core))
             except Exception as exc:
