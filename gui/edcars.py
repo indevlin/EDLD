@@ -24,7 +24,11 @@ from gui.blocks.status import RadioPanel
 
 # ── Geometry ──────────────────────────────────────────────────────────────────
 
-RAIL_W = 176          # the elbow and the rail
+RAIL_BASE_W = 176     # the elbow and the rail
+RAIL_W = RAIL_BASE_W  # wider only when the pills' words need it (EdcarsRail.fit)
+#: The smallest share of the console's size the pills' caps step down to before
+#: the rail widens instead.
+RAIL_MIN_SCALE = 0.75
 BAND_H = 54           # the header band
 STRIP_H = 30          # the strip of facts under the band
 ELBOW_R = 44          # outer radius of the elbow
@@ -359,6 +363,18 @@ class RailPill(QPushButton):
             p.end()
 
 
+def _pill_need(b) -> int:
+    """The width a pill needs for its words, its padding included."""
+    from PySide6.QtWidgets import QStyle, QStyleOptionButton
+    opt = QStyleOptionButton()
+    b.initStyleOption(opt)
+    text = b.fontMetrics().horizontalAdvance(b.text())
+    # Where the style sheet's padding is, the size from contents adds it to the text.
+    size = b.style().sizeFromContents(QStyle.CT_PushButton, opt,
+                                      QSize(text, b.fontMetrics().height()), b)
+    return size.width() + 2
+
+
 class EdcarsRail(QWidget):
     """The section pills, then Settings — the last pill, as on EDAM's rail —
     then the rail running on down to its foot.
@@ -401,17 +417,50 @@ class EdcarsRail(QWidget):
 
     def redress(self) -> None:
         """The worn console's face on every pill."""
-        for b in list(self.pills.values()) + ([self.settings] if self.settings else []):
+        for b in self._all():
             b.setFont(caps_font(12))
 
-    def fit_pill(self, pill) -> None:
-        """Shrink a pill's caps until its words fit the rail."""
-        from PySide6.QtGui import QFontMetrics
-        pt = 12.0
-        room = RAIL_W - 40
-        while pt > 8 and QFontMetrics(caps_font(pt)).horizontalAdvance(pill.text()) > room:
-            pt -= 0.5
-        pill.setFont(caps_font(pt))
+    def _all(self) -> list:
+        """Every pill, shown or not, so the size holds when one appears."""
+        return list(self.pills.values()) + ([self.settings] if self.settings else [])
+
+    def fit(self) -> int:
+        """Step every pill's caps down together, from the console's own size,
+        until the widest pill's words fit the rail; if they still do not at
+        RAIL_MIN_SCALE, widen the rail to them. Returns the rail's width.
+
+        The console's style sheet sets the pills' size, so the step is a style
+        sheet on each pill, which outranks it."""
+        global RAIL_W
+        pills = self._all()
+        if not pills:
+            return RAIL_W
+        if C.worn().painted_pills:
+            # The console draws each label itself, fitted to its own room.
+            for b in pills:
+                b.setStyleSheet("")
+            need = 0
+        else:
+            for b in pills:
+                b.setStyleSheet("")
+                b.style().unpolish(b)
+                b.style().polish(b)
+            natural = pills[0].font().pointSizeF()
+            scale, need = 1.0, 0
+            while True:
+                rule = (f"QPushButton#edcarsPill {{ font-size: {natural * scale:.2f}pt; }}"
+                        if scale < 1.0 else "")
+                for b in pills:
+                    b.setStyleSheet(rule)
+                need = max(_pill_need(b) for b in pills)
+                if need <= RAIL_BASE_W or scale - 0.025 < RAIL_MIN_SCALE - 1e-9 or natural <= 0:
+                    break
+                scale -= 0.025
+        width = max(RAIL_BASE_W, need)
+        if width != RAIL_W or self.width() != width:
+            RAIL_W = width
+            self.setFixedWidth(width)
+        return width
 
     def select(self, sid: str) -> None:
         pill = self.pills.get(sid)
@@ -758,6 +807,7 @@ class EdcarsShell(QWidget):
 
         self.radio = EdcarsRadio(core)
         outer.addWidget(self.radio, 0)
+        self.fit_rail()
 
         self._build_sections(block_classes, block_ids, on_clear_alerts)
 
@@ -844,7 +894,7 @@ class EdcarsShell(QWidget):
                 text = H.section_label(sec, self.core)
                 if pill.text() != text:
                     pill.setText(text)
-                    self.rail.fit_pill(pill)
+                    self.fit_rail()
         except Exception as exc:
             from core.ui_helpers import report_block_fault
             faults = self.__dict__.setdefault("_faults", set())
@@ -1030,10 +1080,26 @@ class EdcarsShell(QWidget):
         self.setStyleSheet(_qss(self.ink))
         self.refresh_header()
         self.refresh_role()
-        role = self.rail.pills.get(H.ROLE_SECTION)
-        if role is not None:
-            self.rail.fit_pill(role)
+        self.fit_rail()
         self._repaint()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # The faces are final once shown: fit again with them.
+        QTimer.singleShot(0, self.fit_rail)
+
+    def fit_rail(self) -> None:
+        """Fit the rail's pills (EdcarsRail.fit); when the rail's width moves,
+        the band, the elbow and the radio strip move with it."""
+        before = RAIL_W
+        width = self.rail.fit()
+        if width != before:
+            row = self.radio.layout()
+            if row is not None:
+                m = row.contentsMargins()
+                row.setContentsMargins(width + 10, m.top(), m.right(), m.bottom())
+            self.header.redress()
+            self._repaint()
 
     def _refresh_all(self) -> None:
         for block in list(self.blocks.values()):

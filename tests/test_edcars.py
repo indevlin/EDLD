@@ -674,3 +674,45 @@ def test_squad_goals_in_the_rail_only_while_it_applies():
     w._squad_checked = 0
     w._check_squad()
     assert pills["squad_goals"].isHidden() and w._edcars.current_section() == H.DEFAULT_SECTION
+
+
+@pytest.mark.parametrize("console", ["vector", "edcars", "order", "rebel", "circuit", "pulse",
+                                     "hunter", "visor", "drifter", "rogue"])
+def test_the_rail_fits_its_words_in_every_console(console):
+    """Every pill's caps step down together until the longest fits; the rail
+    keeps its width while they can."""
+    w = _window()[0]
+    sh = w._edcars
+    try:
+        sh.set_console(console)
+        from gui import edcars as E
+        sh.rail.pills[H.ROLE_SECTION].setText("ROLE: EXOBIOLOGY")
+        sh.fit_rail()
+        pills = [p for p in sh.rail._all()]
+        if not E.C.worn().painted_pills:
+            assert len({round(p.font().pointSizeF(), 2) for p in pills}) == 1
+            assert max(E._pill_need(p) for p in pills) <= sh.rail.width()
+        assert sh.rail.width() == E.RAIL_W
+    finally:
+        sh.set_console("edcars")
+
+
+def test_the_rail_widens_when_the_smallest_step_still_does_not_fit(monkeypatch):
+    w = _window()[0]
+    sh = w._edcars
+    from gui import edcars as E
+    try:
+        sh.set_console("vector")
+        monkeypatch.setattr(E, "RAIL_MIN_SCALE", 1.0)
+        sh.rail.pills[H.ROLE_SECTION].setText("ROLE: EXOBIOLOGY")
+        sh.fit_rail()
+        need = max(E._pill_need(p) for p in sh.rail._all())
+        assert sh.rail.width() == E.RAIL_W == need > E.RAIL_BASE_W
+        assert sh.radio.layout().contentsMargins().left() == E.RAIL_W + 10
+        sh.rail.pills[H.ROLE_SECTION].setText("ROLE")
+        monkeypatch.setattr(E, "RAIL_MIN_SCALE", 0.75)
+        sh.fit_rail()
+        assert sh.rail.width() == E.RAIL_W == E.RAIL_BASE_W
+        assert sh.radio.layout().contentsMargins().left() == E.RAIL_BASE_W + 10
+    finally:
+        sh.set_console("edcars")
