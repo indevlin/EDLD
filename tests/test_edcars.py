@@ -596,7 +596,8 @@ def test_every_edcars_tab_reaches_edam():
             # leader's, on the desktop. The Role slot is checked view by view below.
             continue
         page = w._edcars.stack.widget(w._edcars._pages[sec.id])
-        desktop = [[t.tabText(i) for i in range(t.count())]
+        # A tab's "&" is written "&&" in Qt, where "&" marks a shortcut.
+        desktop = [[t.tabText(i).replace("&&", "&") for i in range(t.count())]
                    for t in page.findChildren(QTabWidget)]
         desktop = [[x for x in d if x not in DESKTOP_ONLY] for d in desktop]
         device = []

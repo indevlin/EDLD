@@ -277,6 +277,26 @@ QLabel[role="beta"] {{
 QWidget[kvrow="true"] {{ background: transparent; }}
 QWidget[kvrow="true"][stripe="true"] {{ background-color: {c['row-alt']}; }}
 
+/* ── EDCARS DISPLAY: Panels (gui/panels.py) ─────────────────────────────── */
+
+QFrame[panel="true"], QFrame[tile="true"] {{
+    background-color: {c['title-bg']};
+    border: 1px solid {c['border']};
+    border-radius: 5px;
+}}
+QLabel[role="tile-value"] {{
+    color: {c['fg']};
+    background: transparent;
+    font-family: {mono};
+    font-size: {f['title'] + 5}pt;
+    font-weight: 700;
+}}
+QLabel[role="tile-value"][tone="highlight"] {{ color: {c['accent']}; }}
+QLabel[role="tile-value"][tone="health-good"] {{ color: {c['green']}; }}
+QLabel[role="tile-value"][tone="health-warn"] {{ color: {c['amber']}; }}
+QLabel[role="tile-value"][tone="health-crit"] {{ color: {c['red']}; }}
+QLabel[role="tile-caption"] {{ color: {c['dim']}; background: transparent; }}
+
 QFrame[role="rule"] {{
     background-color: {c['border']};
     max-height: 1px;

@@ -9,6 +9,32 @@ Colors match the theme requested via [UI] Theme config key.
 # section's windows in columns beside it (tui/app.py, core/edcars.py).
 
 STRUCTURAL_CSS = """
+/* EDCARS DISPLAY: Panels (tui/panels.py). */
+TilesRow {
+    grid-gutter: 0 1;
+    height: 4;
+    margin: 0 0 1 0;
+}
+Tile {
+    height: 4;
+    border: round $border;
+    background: $title-bg;
+    padding: 0 1;
+}
+PanelBox {
+    height: auto;
+    border: round $border;
+    background: $title-bg;
+    margin: 0 0 1 0;
+}
+PairBox {
+    height: auto;
+    layout: horizontal;
+}
+PairBox > PanelBox {
+    width: 1fr;
+}
+
 /* Screen stacks Header / dashboard / Footer vertically. */
 Screen {
     layout: vertical;

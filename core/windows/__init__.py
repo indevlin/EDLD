@@ -77,8 +77,17 @@ class R:
         return row + (action,) if action else row
 
     @staticmethod
-    def hdr(title) -> tuple:
-        return ("hdr", str(title))
+    def hdr(title, beside: bool = False) -> tuple:
+        """A heading. ``beside``: under Panels (core/display.py), the panel it
+        starts sits beside the one before it, as a declared pair."""
+        return ("hdr", str(title), BESIDE) if beside else ("hdr", str(title))
+
+    @staticmethod
+    def tiles(items) -> tuple:
+        """Headline figures: (value, caption) or (value, caption, classes) each.
+        Under List they are drawn as label and value rows."""
+        return ("tiles", [(str(t[0]), str(t[1]), str(t[2]) if len(t) > 2 else "val")
+                          for t in items])
 
     @staticmethod
     def text(body, classes: str = "") -> tuple:
@@ -112,9 +121,45 @@ class R:
         return ("map", scene, str(caption or scene.get("caption", "")))
 
     @staticmethod
-    def cells(label, values, classes: str = "val", action: str | None = None) -> tuple:
+    def cells(label, values, classes: str = "val", action: str | None = None,
+              bar: float | None = None) -> tuple:
+        """A table row. ``bar``: the row's share, 0 to 1, drawn as a bar under
+        Panels."""
         row = ("cells", str(label), [str(v) for v in values], classes)
+        if bar is not None:
+            return row + (action, max(0.0, min(1.0, float(bar))))
         return row + (action,) if action else row
+
+
+#: A heading's mark for a panel declared to sit beside the one before it.
+BESIDE = "beside"
+
+
+def bar_of(row) -> float | None:
+    """A cells row's bar (R.cells), or None."""
+    return row[5] if row and row[0] == "cells" and len(row) > 5 else None
+
+
+def is_beside(row) -> bool:
+    return bool(row) and row[0] == "hdr" and len(row) > 2 and row[2] == BESIDE
+
+
+def table_rows(title: str, label: str, heads, rows, limit: int | None = None,
+               beside: bool = False) -> list:
+    """A heading over a table: ``label`` names the first column, ``heads``
+    the value columns. Each of ``rows`` is (label, [values]) or (label,
+    [values], measure): a measure gives the row a bar, its share of the
+    largest. ``beside`` as R.hdr."""
+    rows = list(rows)[:limit] if limit else list(rows)
+    if not rows:
+        return []
+    widths = [max([len(h)] + [len(str(r[1][i])) for r in rows]) for i, h in enumerate(heads)]
+    top = max((abs(float(r[2])) for r in rows if len(r) > 2 and r[2] is not None), default=0)
+    out = [R.hdr(title, beside), R.table(label, list(zip(heads, widths)))]
+    for r in rows:
+        bar = (abs(float(r[2])) / top if top else 0.0) if len(r) > 2 and r[2] is not None else None
+        out.append(R.cells(str(r[0]), [str(v) for v in r[1]], bar=bar))
+    return out
 
 
 @dataclass
@@ -236,7 +281,7 @@ def align_values(rows) -> list:
         if kind == "table":
             in_table = True
             groups.append({})
-        elif kind in ("hdr", "toggle", "rule"):
+        elif kind in ("hdr", "toggle", "rule", "tiles"):
             in_table = False
             groups.append({})
         elif kind == "kv" and not in_table and len(row) > 2:
@@ -300,7 +345,7 @@ def wire_rows(rows) -> list[dict]:
         if row[0] == "table":
             a = column_align(row[2])
             align = a if "l" in a else None
-        elif row[0] in ("hdr", "toggle", "rule"):
+        elif row[0] in ("hdr", "toggle", "rule", "tiles"):
             align = None
         if row[0] == "cells" and align:
             for r in _wire_plain([row]):
@@ -330,7 +375,17 @@ def _wire_plain(rows) -> list[dict]:
     out: list[dict] = []
     for kind, row, _w in iter_render(rows):
         if kind in ("hdr", "toggle"):
-            out.append({"label": plain(row[1])[0].strip(), "value": "", "kind": "sub"})
+            r = {"label": plain(row[1])[0].strip(), "value": "", "kind": "sub"}
+            if is_beside(row):
+                r["beside"] = True
+            out.append(r)
+        elif kind == "tiles":
+            tiles = [{"value": plain(v)[0], "label": plain(c)[0],
+                      **({"tone": tone_of(cl, v)} if tone_of(cl, v) else {})}
+                     for v, c, cl in row[1]]
+            # The value line is for a device that does not know tiles.
+            out.append({"label": "", "kind": "tiles", "tiles": tiles,
+                        "value": " · ".join(f"{t['value']} {t['label']}" for t in tiles)})
         elif kind == "kv":
             if not str(row[1]).strip() and not str(row[2]).strip():
                 continue                    # a spacer between groups
@@ -384,5 +439,7 @@ def _wire_plain(rows) -> list[dict]:
                 r["tone"] = tone
             if len(row) > 4 and row[4]:
                 r["action"] = row[4]
+            if bar_of(row) is not None:
+                r["bar"] = round(bar_of(row), 4)
             out.append(r)
     return out

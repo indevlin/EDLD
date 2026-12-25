@@ -131,6 +131,9 @@ class PreferencesScreen(ModalScreen):
         # The theme drawn when the screen opened: Cancel puts it back.
         self._opened_theme = str((self._cfg.ui_cfg or {}).get("Theme", "default") or "default")
         self._shown_theme = self._opened_theme
+        from core.display import display_of
+        self._opened_display = display_of(self._cfg.ui_cfg or {})
+        self._shown_display = self._opened_display
         # What each control held when the screen opened.
         self._baseline: dict[tuple[str, str], object] = {}
         self._settled = False
@@ -426,6 +429,14 @@ class PreferencesScreen(ModalScreen):
                                 value=_edcars.console_of(ui), id="app-edcars-console",
                                 classes="pref-select", allow_blank=False,
                             )
+                        from core import display as _display
+                        with Horizontal(classes="pref-row"):
+                            yield Label(f"{_edcars.EDCARS_NAME} DISPLAY", classes="key")
+                            yield Select(
+                                [(lbl, did) for did, lbl in _display.DISPLAYS],
+                                value=_display.display_of(ui), id="app-edcars-display",
+                                classes="pref-select", allow_blank=False,
+                            )
                         with Horizontal(classes="pref-row"):
                             yield Label(f"{_edcars.EDCARS_NAME} THEME", classes="key")
                             yield Select(theme_opts, value=sel_val, id="app-theme",
@@ -537,6 +548,11 @@ class PreferencesScreen(ModalScreen):
             key = {"app-interface": "Interface", "app-edcars-alerts": ALERTS_KEY,
                    "app-edcars-console": CONSOLE_KEY}[wid]
             self._record("UI", key, str(event.value))
+            return
+        if wid == "app-edcars-display":
+            from core.display import DISPLAY_KEY
+            self._record("UI", DISPLAY_KEY, str(event.value))
+            self._show_display(str(event.value))
             return
         if wid == "app-theme":
             val = str(event.value)
@@ -841,8 +857,22 @@ class PreferencesScreen(ModalScreen):
         except Exception:
             pass
 
+    def _show_display(self, display: str) -> None:
+        """Redraw every window's rows in ``display`` (core/display.py)."""
+        if display == getattr(self, "_shown_display", None):
+            return
+        self._shown_display = display
+        fn = getattr(self.app, "apply_display", None)
+        if callable(fn):
+            try:
+                fn(display)
+            except Exception:
+                pass
+
     def action_cancel(self) -> None:
         self._show_theme(self._opened_theme)
+        if getattr(self, "_opened_display", None):
+            self._show_display(self._opened_display)
         self.dismiss(None)
 
     def _show_error(self, msg: str) -> None:

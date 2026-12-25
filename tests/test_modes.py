@@ -145,7 +145,7 @@ def test_the_file_is_migrated_once_keeping_comments(tmp_path):
     # Mode and Style are not added back; the rest are new. Blank faces are
     # not written.
     assert sorted(k for k in added if k.startswith("UI.")) == [
-        "UI.Console", "UI.FontSize", "UI.RowStripes",
+        "UI.Console", "UI.Display", "UI.FontSize", "UI.RowStripes",
         "UI.ValuePlacement"]
 
 

@@ -205,6 +205,9 @@ class EdldWindow(QMainWindow):
         from gui.edcars import EdcarsShell
         self._style = _edcars.EDCARS_ID
         ui_cfg = getattr(getattr(core, "cfg", None), "ui_cfg", None) or {}
+        from core import display as _display
+        from gui import panels as _panels
+        _panels.set_active(_display.display_of(ui_cfg))
         self._edcars = EdcarsShell(core, theme, _BLOCK_CLASSES, BLOCK_ID,
                                    on_clear_alerts=self.action_clear_alerts,
                                    console=_edcars.console_of(ui_cfg),
@@ -699,6 +702,15 @@ class EdldWindow(QMainWindow):
         if getattr(self, "_edcars", None) is not None:
             self._edcars.set_theme(theme)
         self._restyle_open()
+
+    def apply_display(self, display: str) -> None:
+        """Draw every window's rows in ``display`` (core/display.py), as soon
+        as it is chosen."""
+        from gui import panels
+        from gui.block_base import GuiBlock
+        panels.set_active(display)
+        for block in self.findChildren(GuiBlock):
+            block.redisplay()
 
     def apply_console(self, console: str) -> None:
         """Dress the window and its dialogs as ``console``, as soon as it is chosen."""

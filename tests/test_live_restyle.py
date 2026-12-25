@@ -128,3 +128,21 @@ def test_terminal_cancel_puts_the_theme_back(monkeypatch):
     assert app._theme == "vector" and app.CSS == "/* vector */"
     scr.action_cancel()
     assert app._theme == "default" and app.CSS == "/* default */" and gone == [None]
+
+
+def test_options_display_picker_redraws_and_cancel_puts_it_back(qt, tmp_path):
+    from PySide6.QtWidgets import QComboBox, QLabel
+    from core import display as D
+    from gui import panels as P
+    from test_options_pages import _dialog
+    P.set_active(D.LIST)
+    dlg = _dialog(tmp_path, edcars=True)
+    titles = [w.text() for w in dlg.findChildren(QLabel)]
+    assert titles.index(f"{H.EDCARS_NAME} CONSOLE") + 1 == titles.index(f"{H.EDCARS_NAME} DISPLAY")
+    box = next(b for b in dlg.findChildren(QComboBox)
+               if {b.itemData(i) for i in range(b.count())} == {D.LIST, D.PANELS})
+    box.setCurrentIndex(box.findData(D.PANELS))
+    assert P.active() == D.PANELS
+    assert dlg._pending[("UI", D.DISPLAY_KEY)] == D.PANELS
+    dlg.reject()
+    assert P.active() == D.LIST

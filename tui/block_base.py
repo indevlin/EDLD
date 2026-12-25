@@ -189,12 +189,56 @@ class TuiBlock(Widget):
 
     def render_rows(self, rows) -> list:
         """Widgets for rows from core/windows: the same rows the desktop
-        window and EDAM draw."""
-        from textual.widgets import Label
-        from core.windows import align_values, cells_text, iter_render, table_text, unfold
+        window and EDAM draw, in EDCARS DISPLAY's List or Panels
+        (core/display.py, tui/panels.py)."""
+        from core import display as D
+        from tui import panels as P
+        if P.active() != D.PANELS:
+            return self._list_rows(D.list_rows(rows))
+        from core.windows import unfold
         out: list = []
-        rows = unfold(rows, self.__dict__.get("_open_folds", set()))
-        for kind, row, widths in iter_render(align_values(rows)):
+        for blk in D.blocks(unfold(rows, self.__dict__.get("_open_folds", set()))):
+            if blk[0] == "tiles":
+                out.append(P.TilesRow(blk[1]))
+            elif blk[0] == "rows":
+                out += self._list_rows(blk[1], bars=True)
+            else:
+                boxes = [P.PanelBox(*self._list_rows(r, bars=True)) for r in blk[1:]]
+                out.append(P.PairBox(*boxes) if len(boxes) > 1 else boxes[0])
+        return out
+
+    def redisplay(self) -> None:
+        """Draw again after EDCARS DISPLAY changes: rows kept to skip a
+        redraw when unchanged are forgotten first."""
+        for name in ("_shown", "_grounds_rows", "_rows"):
+            v = self.__dict__.get(name)
+            if isinstance(v, dict):
+                v.clear()
+            elif v is not None:
+                self.__dict__[name] = None
+        try:
+            self.refresh_data()
+        except Exception:
+            pass
+
+    def _list_rows(self, rows, bars: bool = False) -> list:
+        """Widgets for rows one under another; ``bars``: a table row's bar
+        (R.cells) after its cells."""
+        from textual.widgets import Label
+        from core.windows import align_values, bar_of, cells_text, iter_render, table_text, unfold
+        out: list = []
+        rows = [r for r in unfold(rows, self.__dict__.get("_open_folds", set())) if r]
+        barred: set = set()
+        if bars:
+            head = None
+            for i, r in enumerate(rows):
+                if r[0] == "table":
+                    head = i
+                elif r[0] in ("hdr", "toggle", "rule"):
+                    head = None
+                elif head is not None and bar_of(r) is not None:
+                    barred.add(head)
+        for i, (kind, row, widths) in enumerate(iter_render(align_values(rows))):
             if kind == "hdr":
                 out.append(SecHdr(row[1]))
             elif kind == "kv":
@@ -226,10 +270,17 @@ class TuiBlock(Widget):
                 out.append(hdr)
             elif kind == "table":
                 # A heading, not a dim line: in the accent, as EDAM draws it.
-                out.append(TableHdr(row[1], table_text(row[2])))
+                head = table_text(row[2])
+                if i in barred:
+                    from tui.panels import BAR_CELLS
+                    head += " " * (BAR_CELLS + 2)
+                out.append(TableHdr(row[1], head))
             elif kind == "cells":
-                w = KVRow(row[1], cells_text(widths, row[2]),
-                          val_classes=row[3] if len(row) > 3 else "val")
+                text = cells_text(widths, row[2])
+                if bars and bar_of(row) is not None:
+                    from tui.panels import bar_text
+                    text += f"  {bar_text(bar_of(row))}"
+                w = KVRow(row[1], text, val_classes=row[3] if len(row) > 3 else "val")
                 if len(row) > 4 and row[4]:
                     w.row_action = row[4]  # type: ignore[attr-defined]
                 out.append(w)

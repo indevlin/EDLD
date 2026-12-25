@@ -54,37 +54,39 @@ def _recent(times, now=None) -> int:
     return sum(1 for t in times if t >= since)
 
 
-def _table(title: str, label: str, heads, rows, limit: int | None = None) -> list:
-    rows = list(rows)[:limit] if limit else list(rows)
-    if not rows:
-        return []
-    widths = [max([len(h)] + [len(str(r[1][i])) for r in rows]) for i, h in enumerate(heads)]
-    return ([R.hdr(title), R.table(label, list(zip(heads, widths)))]
-            + [R.cells(str(k), [str(v) for v in vals]) for k, vals in rows])
+def _table(title: str, label: str, heads, rows, limit: int | None = None,
+           beside: bool = False) -> list:
+    from core.windows import table_rows
+    return table_rows(title, label, heads, rows, limit, beside)
 
 
 def _by_count(d: dict) -> list:
     return sorted(d.items(), key=lambda kv: (-kv[1], str(kv[0])))
 
 
-def _kills_rows(b: dict, hours: float, now=None) -> list:
-    rows = []
+def _tiles(b: dict, hours: float, lost: str, lost_label: str) -> tuple:
     kills = b["kills"] + b["bonds"]
-    rows.append(R.kv("Kills", f"{kills:,}  {_rate(kills, hours)}", "val highlight"))
-    if b["bounty"]:
-        per = f"  {_cr(b['bounty'] / hours)} /hr" if hours > 0 else ""
-        rows.append(R.kv("Bounties earned", f"{_cr(b['bounty'])}{per}"))
-    if b["bonds"]:
-        rows.append(R.kv("Combat bonds", f"{b['bonds']:,}  {_cr(b['bond_cr'])}"))
+    per = f" · {_cr(b['bounty'] / hours)} /hr" if hours > 0 and b["bounty"] else ""
     times = sorted(b["times"])
-    if len(times) > 1:
-        rows.append(R.kv("Average between kills", _gap(times)))
-    recent = _recent(times, now)
+    return R.tiles([
+        (f"{kills:,} · {_rate(kills, hours)}", "Kills"),
+        (f"{_cr(b['bounty'])}{per}", "Bounties earned"),
+        (_gap(times), "Average between kills"),
+        (lost, lost_label),
+    ])
+
+
+def _detail_rows(b: dict, now=None) -> list:
+    rows = []
+    times = sorted(b["times"])
     if times:
+        recent = _recent(times, now)
         rows.append(R.kv(f"Last {RECENT_MIN} minutes",
                          f"{recent:,}  {recent * 60 / RECENT_MIN:,.1f} /hr"))
     if b["largest"]:
         rows.append(R.kv("Largest bounty", f"{_cr(b['largest'][0])}  {b['largest'][1]}"))
+    if b["bonds"]:
+        rows.append(R.kv("Combat bonds", f"{b['bonds']:,}  {_cr(b['bond_cr'])}"))
     return rows
 
 
@@ -94,31 +96,30 @@ def session(core, now=None) -> Tab:
         return Tab("session", "Session", [R.text("Combat not loaded", "dim")])
     p = _plugin(core)
     hours = _hours(core)
-    rows: list = [R.hdr("Ship combat this session")] + _kills_rows(b, hours, now)
-    if getattr(p, "redeemed", 0):
-        rows.append(R.kv("Bounty vouchers redeemed", _cr(p.redeemed)))
-    rows.append(R.kv("Ships lost", f"{b['deaths']:,}" + (f"  rebuy {_cr(b['rebuy'])}"
-                                                          if b["rebuy"] else ""),
-                     "val health-crit" if b["deaths"] else "val"))
-    if getattr(p, "fighter_losses", 0):
-        rows.append(R.kv("Fighters lost", f"{p.fighter_losses:,}"))
+    lost = f"{b['deaths']:,} · {getattr(p, 'fighter_losses', 0):,}"
+    rows: list = [_tiles(b, hours, lost, "Ships · fighters lost")]
     i = b["interdicted"]
-    if i.get("submitted") or i.get("fought"):
-        rows.append(R.kv("Interdicted", f"submitted {i.get('submitted', 0)}, "
-                         f"fought {i.get('fought', 0)}, escaped {i.get('escaped', 0)}"))
-    if i.get("made") or i.get("made_failed"):
-        rows.append(R.kv("Interdictions made", f"{i.get('made', 0)}, "
-                         f"{i.get('made_failed', 0)} failed"))
     if not (b["kills"] or b["bonds"] or b["deaths"] or i):
         rows.append(R.text("No ship combat yet this session", "dim"))
+    rows.append(R.hdr("This session"))
+    rows += _detail_rows(b, now)
+    rows.append(R.kv("Bounty vouchers redeemed", _cr(getattr(p, "redeemed", 0))))
+    if b["rebuy"]:
+        rows.append(R.kv("Rebuy", _cr(b["rebuy"])))
+    if i:
+        rows.append(R.hdr("Interdictions"))
+        rows.append(R.kv("Submitted", f"{i.get('submitted', 0):,}"))
+        rows.append(R.kv("Fought", f"{i.get('fought', 0):,}"))
+        rows.append(R.kv("Escaped", f"{i.get('escaped', 0):,}"))
+        rows.append(R.kv("Made", f"{i.get('made', 0):,}, {i.get('made_failed', 0)} failed"))
     rows += _table("Kills by ship type", "Ship", ("Kills", "Bounties"),
-                   [(k, [f"{v:,}", _cr(b["type_cr"].get(k, 0))]) for k, v in _by_count(b["types"])],
-                   15)
+                   [(k, [f"{v:,}", _cr(b["type_cr"].get(k, 0))], v)
+                    for k, v in _by_count(b["types"])], 15)
     rows += _table("Victim factions", "Faction", ("Kills",),
-                   [(k, [f"{v:,}"]) for k, v in _by_count(b["factions"])], 10)
+                   [(k, [f"{v:,}"], v) for k, v in _by_count(b["factions"])], 10, beside=True)
     if len(b["systems"]) > 1:
         rows += _table("Kills by system", "System", ("Kills",),
-                       [(k, [f"{v:,}"]) for k, v in _by_count(b["systems"])], 10)
+                       [(k, [f"{v:,}"], v) for k, v in _by_count(b["systems"])], 10)
     rows += _table("Crimes", "Crime", ("Count",),
                    [(_crime(k), [f"{v:,}"]) for k, v in _by_count(b["crimes"])])
     return Tab("session", "Session", rows)
@@ -144,16 +145,17 @@ def surface_rows(core, mode: str, now=None) -> list:
     b = _bucket(core, mode)
     if b is None or not (b["kills"] or b["bonds"] or b["deaths"] or b["crimes"]):
         return []
-    rows: list = [R.hdr("This session " + ("on foot" if mode == "foot" else "in the SRV"))]
-    rows += _kills_rows(b, _hours(core), now)
-    rows.append(R.kv("Deaths" if mode == "foot" else "SRVs lost", f"{b['deaths']:,}",
-                     "val health-crit" if b["deaths"] else "val"))
-    rows += _table("Kills by type", "Type" if mode == "foot" else "Target", ("Kills",),
-                   [(k, [f"{v:,}"]) for k, v in _by_count(b["types"])])
-    if mode == "foot":
+    foot = mode == "foot"
+    rows: list = [_tiles(b, _hours(core), f"{b['deaths']:,}", "Deaths" if foot else "SRVs lost")]
+    rows.append(R.hdr("This session " + ("on foot" if foot else "in the SRV")))
+    rows += _detail_rows(b, now)
+    rows += _table("Kills by type", "Type" if foot else "Target", ("Kills",),
+                   [(k, [f"{v:,}"], v) for k, v in _by_count(b["types"])])
+    if foot:
         rows += _table("Kills by suit grade", "Suit grade", ("Kills",),
-                       [((f"Grade {k}" if k else "No suit grade given"), [f"{v:,}"])
-                        for k, v in sorted(b["grades"].items(), key=lambda kv: (kv[0] == 0, kv[0]))])
+                       [((f"Grade {k}" if k else "No suit grade given"), [f"{v:,}"], v)
+                        for k, v in sorted(b["grades"].items(), key=lambda kv: (kv[0] == 0, kv[0]))],
+                       beside=True)
     rows += _table("Crimes", "Crime", ("Count",),
                    [(_crime(k), [f"{v:,}"]) for k, v in _by_count(b["crimes"])])
     return rows

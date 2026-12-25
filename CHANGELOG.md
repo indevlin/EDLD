@@ -40,6 +40,12 @@ Last updated: 20261224
 - Merits were credited to the commonest activity among the last twelve events, where scanning a ship counted as combat and mining was never seen: merits earned by mining read as combat. Each grant now goes to the event written just before it. Merits after a sale go to mining for the share of the sale you refined yourself, and to trade for the rest; merits after refining are mining.
 - PowerPlay covers the whole career: every power pledged to, the current one first and the rest by merits, each with its merits, highest rank, dates, merits by activity and top systems.
 
+### Added: EDCARS DISPLAY, List or Panels
+- **Options → Interface → EDCARS DISPLAY**, under the console, sets how each window's contents are drawn inside its frame, with any console and theme: **List**, the rows one under another as before, or **Panels**: a line of headline figures as tiles, each heading's rows in a panel of its own, and bars beside table rows showing each row's share. The windows redraw as soon as it is chosen, without a restart; Cancel puts the last one back.
+- Two panels sit side by side only where the window declares them a pair because they belong together; any other panel takes the full width, never placed beside another to fill the space. A pair too narrow for two panels is drawn one above the other.
+- The Career pages and the ship Combat role declare their tiles, pairs and bars, as the mockups drew them. Every other window gets a panel per heading.
+- In the terminal, the same: boxes, tiles, and bars of block characters. Sent to EDAM in the header's `display`, with tiles, pairs and bars in the rows (docs/SERVER.md).
+
 ### Added: a Combat role for ships
 - Ships have a **Combat** role beside Mining, Exploration and Trade, guessed for an armed ship with no mining tools or surface scanner. Its window has **Session** (kills and rate, kills in the last 15 minutes, bounties earned and redeemed, combat bonds, average time between kills, largest bounty, ships and fighters lost, interdictions, kills by ship type, victim faction and system, crimes) and **Recent kills**. On EDAM, the same.
 - Combat on foot and in an SRV keep their own figures: the Surface panel's Combat mode adds this session's kills on foot by type and suit grade, or in the SRV by target.

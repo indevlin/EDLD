@@ -197,6 +197,11 @@ Console      = "edcars"        # EDCARS, the console it is drawn as: "edcars",
                                # consoles) or "rogue" (a freighter's
                                # cockpit).  Each of the last three has a theme
                                # of the same name.  Used from the next start
+Display      = "list"          # EDCARS DISPLAY, how a window's contents are
+                               # drawn in its frame: "list" (the rows one under
+                               # another) or "panels" (headline tiles, a panel
+                               # per heading, declared pairs side by side,
+                               # bars beside table rows)
 # The desktop window only (Options → Appearance); the terminal window
 # draws in the terminal's own font, and the overlay has its own [Overlay] type.
 FontFamily   = ""              # the text's face; "" for the system's

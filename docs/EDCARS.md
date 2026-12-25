@@ -439,6 +439,35 @@ EDCARS's portrait one, in the console's paint and faces.
 
 ---
 
+## Display
+
+**Options → Interface → *EDCARS DISPLAY*** (`[UI] Display`), right under the
+console, sets how each window's contents are drawn inside its frame, whatever
+the console and theme:
+
+| Display | |
+|---------|---|
+| **List** | The rows one under another, as they always were |
+| **Panels** | A line of headline figures as tiles, each heading's rows in a panel of its own, and bars beside a table's rows showing each row's share |
+
+The window is redrawn as soon as it is chosen; Apply keeps it and Cancel puts
+the last one back.
+
+Under Panels, two panels sit side by side only when the window declares them
+a pair because they belong together: kills by system beside kills by ship
+type, deaths on foot beside where they happened, lifetime earnings beside
+lifetime spending. Any other panel takes the full width; a panel is never
+placed beside another just to fill the space. A pair too narrow for two
+panels is drawn one above the other, so in a narrow frame Panels is a column
+of panels. A window that is one list by nature, the route or the cargo
+manifest, is one panel.
+
+In the terminal, panels are boxes and bars are block characters. EDAM follows
+EDLD's display, or keeps its own (Settings → Display); its panels pair in
+landscape and stack in portrait.
+
+---
+
 ## Themes
 
 EDCARS draws from the theme like everything else: the band, rail and frames are

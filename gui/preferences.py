@@ -260,6 +260,9 @@ class PreferencesDialog(QDialog):
         from core import edcars as _edcars
         self._opened = (theme, _edcars.console_of(self._cfg.ui_cfg or {}))
         self._wearing = self._opened
+        from core import display as _display
+        self._opened_display = _display.display_of(self._cfg.ui_cfg or {})
+        self._showing = self._opened_display
 
         self.setWindowTitle("Options")
         self.setMinimumSize(780, 640)
@@ -708,10 +711,16 @@ class PreferencesDialog(QDialog):
             _edcars.console_of(ui), "UI", _edcars.CONSOLE_KEY, _edcars.console_choices())
         console.currentIndexChanged.connect(
             lambda _i, b=console: self._wear(self._wearing[0], str(b.currentData())))
+        from core import display as _display
+        display = self._choice_pairs(
+            _display.display_of(ui), "UI", _display.DISPLAY_KEY, _display.DISPLAYS)
+        display.currentIndexChanged.connect(
+            lambda _i, b=display: self._show_display(str(b.currentData())))
         alerts = self._choice_pairs(
             _edcars.alert_mode_of(ui), "UI", _edcars.ALERTS_KEY, _edcars.ALERT_MODES)
         for row, (title, box) in enumerate((
                 (f"{_edcars.EDCARS_NAME} CONSOLE", console),
+                (f"{_edcars.EDCARS_NAME} DISPLAY", display),
                 (f"{_edcars.EDCARS_NAME} THEME", self._theme_combo()),
                 ("ALERTS BEHAVIOR", alerts))):
             grid.addWidget(_section(title), row, 0)
@@ -1016,9 +1025,23 @@ class PreferencesDialog(QDialog):
         self._theme = theme
         self._restyle(theme)
 
+    def _show_display(self, display: str) -> None:
+        """Redraw the window's rows in ``display`` (core/display.py)."""
+        if display == self._showing:
+            return
+        self._showing = display
+        applier = getattr(parent_window(self), "apply_display", None)
+        if callable(applier):
+            applier(display)
+        else:
+            from gui import panels as P
+            P.set_active(display)
+
     def reject(self) -> None:
         if self._wearing != self._opened:
             self._wear(*self._opened)
+        if self._showing != self._opened_display:
+            self._show_display(self._opened_display)
         super().reject()
 
 

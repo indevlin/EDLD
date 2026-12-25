@@ -225,8 +225,8 @@ def test_powerplay_page_puts_the_current_power_first():
     pages = {p.id: p for p in career.tabs(_core_with({"detail": detail}))[1].pages}
     heads = [r[1] for r in pages["powerplay"].rows if r[0] == "hdr"]
     assert heads.index("Archon Delaine · current") < heads.index("Nakato Kaine")
-    mining = [r for r in pages["mining"].rows if r[0] == "kv" and r[1] == "Refined"]
-    assert mining and mining[0][2] == "1 t"
+    tiles = {c: v for v, c, _cl in pages["mining"].rows[0][1]}
+    assert tiles["Refined"] == "1 t"
 
 
 def test_ship_combat_role_draws_the_session():
@@ -246,9 +246,10 @@ def test_ship_combat_role_draws_the_session():
     p._duration_seconds = lambda: 3600.0
     core = types.SimpleNamespace(_plugins={"combat": p})
     rows = combat.session(core, now=T0 + timedelta(minutes=5)).rows
+    tiles = {c: v for v, c, _cl in rows[0][1]}
+    assert tiles["Kills"] == "3 · 3.0 /hr"
+    assert tiles["Average between kills"] == "2 m 00 s"
     kv = {r[1]: r[2] for r in rows if r[0] == "kv"}
-    assert kv["Kills"] == "3  3.0 /hr"
-    assert kv["Average between kills"] == "2 m 00 s"
     assert kv["Last 15 minutes"].startswith("3 ")
     cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
     assert cells["Eagle"][0] == "2" and cells["Brotherhood"] == ["3"]

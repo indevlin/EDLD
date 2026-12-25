@@ -67,16 +67,10 @@ def _fmt_pledged(iso_ts) -> str:
 
 # ── Tables ────────────────────────────────────────────────────────────────
 
-def _table(title: str, label: str, heads, rows, limit: int | None = None) -> list:
-    """A section heading over a table: ``label`` names the first column,
-    ``heads`` the value columns; ``rows`` are (label, [values])."""
-    rows = list(rows)[:limit] if limit else list(rows)
-    if not rows:
-        return []
-    widths = [max([len(h)] + [len(str(r[1][i])) for r in rows]) for i, h in enumerate(heads)]
-    out = [R.hdr(title), R.table(label, list(zip(heads, widths)))]
-    out += [R.cells(str(lbl), [str(v) for v in vals]) for lbl, vals in rows]
-    return out
+def _table(title: str, label: str, heads, rows, limit: int | None = None,
+           beside: bool = False) -> list:
+    from core.windows import table_rows
+    return table_rows(title, label, heads, rows, limit, beside)
 
 
 def _n(v) -> str:
@@ -260,7 +254,7 @@ def _credits(core, finance, carrier_scan, state) -> list:
 
     total_out = sum(f_out.values())
     if f_out:
-        rows.append(R.hdr("Lifetime spending"))
+        rows.append(R.hdr("Lifetime spending", beside=bool(f_in)))
         for k, v in f_out.items():
             pct = (f"  {v / total_out * 100:.1f}%" if total_out else "")
             rows.append(R.kv(k, f"{_fmt_credits(v)}{pct}"))
@@ -446,34 +440,34 @@ def _carrier(core, carrier, fc_stat, state, squad=None, now=None) -> list:
 # ── Summary ───────────────────────────────────────────────────────────────
 
 def _summary(core, stats, detail) -> list:
-    """Overview, earnings by activity, ranks, travel and records."""
+    """Headline figures; earnings beside ranks; travel beside records."""
     bank, expl = stats.get("Bank_Account", {}), stats.get("Exploration", {})
     exo, trd = stats.get("Exobiology", {}), stats.get("Trading", {})
     fc = stats.get("FLEETCARRIER", {})
-    rows: list = [R.hdr("Overview")]
-    if bank.get("Current_Wealth"):
-        rows.append(R.kv("Net worth (Frontier)", _fmt_credits(bank["Current_Wealth"])))
-    if expl.get("Time_Played"):
-        rows.append(R.kv("Time played", f"{int(expl['Time_Played']) // 3600:,} h"))
     earn = [(label, stats.get(sec, {}).get(key) or 0) for label, sec, key in _EARNINGS]
-    earn = [(k, v) for k, v in earn if v]
+    earn = sorted([(k, v) for k, v in earn if v], key=lambda kv: -kv[1])
     total = sum(v for _k, v in earn)
-    if total:
-        rows.append(R.kv("Earned, all activities (Frontier)", _fmt_credits(total)))
     ship = sum(v[0] for v in detail.get("ship_combat", {}).get("by_system", {}).values())
-    if ship:
-        rows.append(R.kv("Bounty kills in ships", _fmt(ship)))
     refined = sum(detail.get("mining", {}).get("refined", {}).values())
+    tiles = []
+    if bank.get("Current_Wealth"):
+        tiles.append((_fmt_credits(bank["Current_Wealth"]), "Net worth (Frontier)"))
+    if expl.get("Time_Played"):
+        tiles.append((f"{int(expl['Time_Played']) // 3600:,} h", "Time played"))
+    if total:
+        tiles.append((_fmt_credits(total), "Earned, all activities (Frontier)"))
+    if ship:
+        tiles.append((_fmt(ship), "Bounty kills in ships"))
     if refined:
-        rows.append(R.kv("Refined", f"{refined:,} t"))
+        tiles.append((f"{refined:,} t", "Refined"))
+    rows: list = [R.tiles(tiles)] if tiles else []
     rows += _table("Earnings by activity (Frontier)", "Activity", ("Credits", "Share"),
-                   [(k, [_fmt_credits(v), _pct(v, total)])
-                    for k, v in sorted(earn, key=lambda kv: -kv[1])])
+                   [(k, [_fmt_credits(v), _pct(v, total)], v) for k, v in earn])
     from core import ranks
     state = getattr(core, "state", None)
     rk = ranks.rows(state) if state is not None else []
     if rk:
-        rows.append(R.hdr("Ranks"))
+        rows.append(R.hdr("Ranks", beside=True))
         rows += [R.kv(label, text) for label, text in rk]
     rows.append(R.hdr("Travel"))
     if expl.get("Systems_Visited"):
@@ -523,52 +517,52 @@ def _combat(core, stats, detail, finance) -> list:
     kills = sum(v[0] for v in by_sys.values())
     issued = sum(v[1] for v in by_sys.values())
     bonds = sc.get("bonds_by_system", {})
-    rows: list = [R.hdr("Ship combat")]
-    if kills:
-        rows.append(R.kv("Bounty kills", _fmt(kills)))
-        rows.append(R.kv("Bounties issued", _fmt_credits(issued)))
     redeemed = (finance.get("vouchers") or {}).get("bounty_redeemed")
-    if redeemed:
-        rows.append(R.kv("Bounty vouchers redeemed", _fmt_credits(redeemed)))
-    if bonds:
-        rows.append(R.kv("Combat bond kills", f"{_fmt(sum(v[0] for v in bonds.values()))}  "
-                         f"{_fmt_credits(sum(v[1] for v in bonds.values()))}"))
-    rows.append(R.kv("Ships lost", _n(n.get("ships_lost"))))
-    if n.get("fighters_lost"):
-        rows.append(R.kv("Fighters lost", _fmt(n["fighters_lost"])))
-    sub, fought = n.get("interdicted_submitted", 0), n.get("interdicted_fought", 0)
-    if sub or fought:
-        rows.append(R.kv("Interdicted", f"{_fmt(sub + fought)}: submitted {sub}, fought {fought}"))
-    if n.get("interdictions_escaped"):
-        rows.append(R.kv("Interdictions escaped", _fmt(n["interdictions_escaped"])))
-    made, failed = n.get("interdicted_others", 0), n.get("interdictions_failed", 0)
-    if made or failed:
-        rows.append(R.kv("Interdictions made", f"{_fmt(made)}, {failed} failed"))
+    rows: list = [R.tiles([
+        (_n(kills), "Bounty kills"),
+        (_fmt_credits(issued), "Bounties issued"),
+        (_fmt_credits(redeemed), "Bounty vouchers redeemed"),
+        (f"{_n(sum(v[0] for v in bonds.values()))} · "
+         f"{_fmt_credits(sum(v[1] for v in bonds.values()))}", "Combat bond kills"),
+        (f"{_n(n.get('ships_lost'))} · {_n(n.get('fighters_lost'))}", "Ships · fighters lost"),
+    ])]
     if not kills and not bonds:
         rows.append(R.text("No ship kills logged", "dim"))
     rows += _table("Bounty kills by system", "System", ("Kills", "Bounties"),
-                   [(k, [_fmt(v[0]), _fmt_credits(v[1])]) for k, v in by_sys.items()], 10)
+                   [(k, [_fmt(v[0]), _fmt_credits(v[1])], v[0]) for k, v in by_sys.items()], 10)
     rows += _table("Bounty kills by ship type", "Ship", ("Kills", "Bounties", "Average"),
-                   [(k, [_fmt(v[0]), _fmt_credits(v[1]), _fmt_credits(v[1] / v[0] if v[0] else 0)])
-                    for k, v in sc.get("by_type", {}).items()], 15)
+                   [(k, [_fmt(v[0]), _fmt_credits(v[1]),
+                         _fmt_credits(v[1] / v[0] if v[0] else 0)], v[0])
+                    for k, v in sc.get("by_type", {}).items()], 15, beside=True)
     rows += _table("Victim factions", "Faction", ("Kills",),
-                   [(k, [_fmt(v)]) for k, v in sc.get("by_faction", {}).items()], 10)
+                   [(k, [_fmt(v)], v) for k, v in sc.get("by_faction", {}).items()], 10)
+    sub, fought = n.get("interdicted_submitted", 0), n.get("interdicted_fought", 0)
+    made, failed = n.get("interdicted_others", 0), n.get("interdictions_failed", 0)
+    if sub or fought or made or failed or n.get("interdictions_escaped"):
+        rows.append(R.hdr("Interdictions"))
+        rows.append(R.kv("Interdicted", _n(sub + fought)))
+        rows.append(R.kv("  Submitted", _n(sub)))
+        rows.append(R.kv("  Fought", _n(fought)))
+        rows.append(R.kv("Escaped", _n(n.get("interdictions_escaped"))))
+        rows.append(R.kv("Interdictions made", f"{_n(made)}, {failed} failed"))
     rows += _table("Combat bonds by system", "System", ("Bonds", "Value"),
-                   [(k, [_fmt(v[0]), _fmt_credits(v[1])]) for k, v in bonds.items()], 10)
+                   [(k, [_fmt(v[0]), _fmt_credits(v[1])], v[1]) for k, v in bonds.items()], 10)
     rows += _table("Combat bonds by awarding faction", "Faction", ("Bonds", "Value"),
-                   [(k, [_fmt(v[0]), _fmt_credits(v[1])])
-                    for k, v in sc.get("bonds_by_faction", {}).items()], 10)
+                   [(k, [_fmt(v[0]), _fmt_credits(v[1])], v[1])
+                    for k, v in sc.get("bonds_by_faction", {}).items()], 10, beside=True)
     rows += _table("Ship crimes", "Crime", ("Count",),
                    [(_crime(k), [_fmt(v)]) for k, v in sc.get("crimes", {}).items()])
-    fr = [("Bounties claimed", _fmt(cmb.get("Bounties_Claimed"))),
-          ("Bounty hunting profit", _fmt_credits(cmb.get("Bounty_Hunting_Profit"))),
-          ("Combat bonds", f"{_fmt(cmb.get('Combat_Bonds'))}  {_fmt_credits(cmb.get('Combat_Bond_Profits'))}"),
-          ("Assassinations", f"{_fmt(cmb.get('Assassinations'))}  {_fmt_credits(cmb.get('Assassination_Profits'))}"),
-          ("Conflict zones fought", _fmt(cmb.get("ConflictZone_Total"))),
-          ("Conflict zones won", _fmt(cmb.get("ConflictZone_Total_Wins")))]
     if cmb:
         rows.append(R.hdr("Frontier's figures"))
-        rows += [R.kv(k, v) for k, v in fr]
+        rows += [R.kv(k, v) for k, v in (
+            ("Bounties claimed", _fmt(cmb.get("Bounties_Claimed"))),
+            ("Bounty hunting profit", _fmt_credits(cmb.get("Bounty_Hunting_Profit"))),
+            ("Combat bonds", f"{_fmt(cmb.get('Combat_Bonds'))}  "
+                             f"{_fmt_credits(cmb.get('Combat_Bond_Profits'))}"),
+            ("Assassinations", f"{_fmt(cmb.get('Assassinations'))}  "
+                               f"{_fmt_credits(cmb.get('Assassination_Profits'))}"),
+            ("Conflict zones fought", _n(cmb.get("ConflictZone_Total"))),
+            ("Conflict zones won", _n(cmb.get("ConflictZone_Total_Wins"))))]
     return rows
 
 
@@ -585,42 +579,44 @@ def _ground(core, stats, detail) -> list:
     g = detail.get("ground", {})
     n = detail.get("counts", {})
     fk, fb = n.get("foot_kills") or [0, 0], n.get("foot_bonds") or [0, 0]
-    rows: list = [R.hdr("On foot")]
-    rows.append(R.kv("Bounty kills on foot", f"{_n(fk[0])}  {_fmt_credits(fk[1])}"))
-    if fb[0]:
-        rows.append(R.kv("Ground combat bonds", f"{_fmt(fb[0])}  {_fmt_credits(fb[1])}"))
-    rows.append(R.kv("Deaths on foot", _n(sum(g.get("deaths", {}).values()))))
-    dep = g.get("deployments", {})
-    if dep:
-        rows.append(R.kv("Disembarked", f"{_fmt(dep.get('planet', 0))} on a surface, "
-                         f"{_fmt(dep.get('station', 0))} in a station"))
-    if cmb.get("OnFoot_Skimmers_Killed") or cmb.get("OnFoot_Scavs_Killed"):
-        rows.append(R.kv("Skimmers · Scavengers (Frontier)",
-                         f"{_fmt(cmb.get('OnFoot_Skimmers_Killed', 0))} · {_fmt(cmb.get('OnFoot_Scavs_Killed', 0))}"))
-    if cmb.get("Settlement_Defended") or cmb.get("Settlement_Conquered"):
-        rows.append(R.kv("Settlements defended · conquered (Frontier)",
-                         f"{_fmt(cmb.get('Settlement_Defended', 0))} · {_fmt(cmb.get('Settlement_Conquered', 0))}"))
-    rows += _table("Bounty kills on foot by type", "Type", ("Kills",),
-                   [(k, [_fmt(v)]) for k, v in g.get("by_npc", {}).items()])
-    rows += _table("Bounty kills on foot by suit grade", "Suit grade", ("Kills",),
-                   [(f"Grade {k}" if int(k) else "No suit grade given", [_fmt(v)])
-                    for k, v in g.get("by_grade", {}).items()])
-    rows += _table("Bounty kills on foot by system", "System", ("Kills",),
-                   [(k, [_fmt(v)]) for k, v in g.get("by_system", {}).items()], 10)
-    rows += _table("Deaths on foot", "Killed by", ("Deaths",),
-                   [(k, [_fmt(v)]) for k, v in g.get("deaths", {}).items()])
-    rows += _table("Where deaths on foot happened", "System", ("Deaths",),
-                   [(k, [_fmt(v)]) for k, v in g.get("death_places", {}).items()], 10)
-    rows += _table("On-foot crimes", "Crime", ("Count",),
-                   [(_crime(k), [_fmt(v)]) for k, v in g.get("crimes", {}).items()])
-    rows.append(R.hdr("SRV"))
     srv = g.get("srv_kills", {})
-    rows.append(R.kv("Bounty kills from an SRV", _n(sum(v[0] for v in srv.values()))))
-    rows.append(R.kv("SRVs lost", _n(n.get("srv_lost"))))
+    rows: list = [R.tiles([
+        (f"{_n(fk[0])} · {_fmt_credits(fk[1])}", "Bounty kills on foot"),
+        (f"{_n(fb[0])} · {_fmt_credits(fb[1])}", "Ground combat bonds"),
+        (_n(sum(g.get("deaths", {}).values())), "Deaths on foot"),
+        (_n(sum(v[0] for v in srv.values())), "Bounty kills from an SRV"),
+        (_n(n.get("srv_lost")), "SRVs lost"),
+    ])]
+    rows += _table("Bounty kills on foot by type", "Type", ("Kills",),
+                   [(k, [_fmt(v)], v) for k, v in g.get("by_npc", {}).items()])
+    rows += _table("Bounty kills on foot by suit grade", "Suit grade", ("Kills",),
+                   [(f"Grade {k}" if int(k) else "No suit grade given", [_fmt(v)], v)
+                    for k, v in g.get("by_grade", {}).items()], beside=True)
+    rows += _table("Deaths on foot", "Killed by", ("Deaths",),
+                   [(k, [_fmt(v)], v) for k, v in g.get("deaths", {}).items()])
+    rows += _table("Where deaths on foot happened", "System", ("Deaths",),
+                   [(k, [_fmt(v)], v) for k, v in g.get("death_places", {}).items()], 10,
+                   beside=True)
+    rows += _table("Bounty kills on foot by system", "System", ("Kills",),
+                   [(k, [_fmt(v)], v) for k, v in g.get("by_system", {}).items()], 10)
+    rows += _table("On-foot crimes", "Crime", ("Count",),
+                   [(_crime(k), [_fmt(v)], v) for k, v in g.get("crimes", {}).items()])
+    dep = g.get("deployments", {})
+    rows.append(R.hdr("On foot"))
+    if dep:
+        rows.append(R.kv("Disembarked on a surface", _n(dep.get("planet"))))
+        rows.append(R.kv("Disembarked in a station", _n(dep.get("station"))))
+    if cmb.get("OnFoot_Skimmers_Killed") or cmb.get("OnFoot_Scavs_Killed"):
+        rows.append(R.kv("Skimmers killed (Frontier)", _n(cmb.get("OnFoot_Skimmers_Killed"))))
+        rows.append(R.kv("Scavengers killed (Frontier)", _n(cmb.get("OnFoot_Scavs_Killed"))))
+    if cmb.get("Settlement_Defended") or cmb.get("Settlement_Conquered"):
+        rows.append(R.kv("Settlements defended (Frontier)", _n(cmb.get("Settlement_Defended"))))
+        rows.append(R.kv("Settlements conquered (Frontier)", _n(cmb.get("Settlement_Conquered"))))
     rows += _table("SRV launches", "Vehicle", ("Launches",),
-                   [(k, [_fmt(v)]) for k, v in g.get("srv_launches", {}).items()])
+                   [(k, [_fmt(v)], v) for k, v in g.get("srv_launches", {}).items()])
     rows += _table("Bounty kills from an SRV", "Target", ("Kills", "Bounties"),
-                   [(k, [_fmt(v[0]), _fmt_credits(v[1])]) for k, v in srv.items()])
+                   [(k, [_fmt(v[0]), _fmt_credits(v[1])], v[0]) for k, v in srv.items()],
+                   beside=True)
     return rows
 
 
@@ -632,38 +628,35 @@ def _mining(core, stats, detail) -> list:
     refined, sold = m.get("refined", {}), m.get("sold", {})
     n = detail.get("counts", {})
     total = sum(refined.values())
-    rows: list = [R.hdr("Mining")]
     if not total and not mine:
-        return rows + [R.text("No mining activity logged", "dim")]
-    rows.append(R.kv("Refined", f"{total:,} t"))
+        return [R.text("No mining activity logged", "dim")]
     st, sc = sum(v[0] for v in sold.values()), sum(v[1] for v in sold.values())
-    rows.append(R.kv("Mined goods sold", f"{st:,} t  {_fmt_credits(sc)}"))
-    if mine.get("Mining_Profits"):
-        rows.append(R.kv("Mining profits (Frontier)", _fmt_credits(mine["Mining_Profits"])))
-    if n.get("prospected"):
-        rows.append(R.kv("Asteroids prospected", _fmt(n["prospected"])))
     best = m.get("best_sale")
-    if best:
-        rows.append(R.kv("Best single sale", f"{_fmt_credits(best[0])}  {best[2]:,} t {best[1]}"))
+    rows: list = [R.tiles([
+        (f"{total:,} t", "Refined"),
+        (f"{st:,} t · {_fmt_credits(sc)}", "Mined goods sold"),
+        (_fmt_credits(mine.get("Mining_Profits")), "Mining profits (Frontier)"),
+        (_n(n.get("prospected")), "Asteroids prospected"),
+        (f"{_fmt_credits(best[0])} · {best[2]:,} t {best[1]}" if best else "—",
+         "Best single sale"),
+    ])]
     mats = []
     for k, t in refined.items():
         s_t, s_cr = sold.get(k) or [0, 0]
         mats.append((k, [f"{t:,}", f"{s_t:,}" if s_t else "—", _fmt_credits(s_cr) if s_cr else "—",
-                         _fmt_credits(s_cr / s_t) if s_t else "—"]))
+                         _fmt_credits(s_cr / s_t) if s_t else "—"], t))
     rows += _table("Refined, by material", "Material", ("Refined t", "Sold t", "Sold for", "Per t"),
                    mats, 20)
-    out = m.get("outcomes", {})
     rows += _table("What became of the tons refined", "Outcome", ("Tons", "Share"),
-                   [(k, [f"{v:,}", _pct(v, total)]) for k, v in out.items()])
+                   [(k, [f"{v:,}", _pct(v, total)], v) for k, v in m.get("outcomes", {}).items()])
     rows += _table("Top 10 systems by volume", "System", ("Refined t",),
-                   [(k, [f"{v:,}"]) for k, v in m.get("by_system", {}).items()], 10)
+                   [(k, [f"{v:,}"], v) for k, v in m.get("by_system", {}).items()], 10)
     rows += _table("Ship or Rhino", "Vessel", ("Refined t",),
-                   [(k, [f"{v:,}"]) for k, v in m.get("by_vessel", {}).items()])
-    lodes = m.get("motherlodes", {})
+                   [(k, [f"{v:,}"], v) for k, v in m.get("by_vessel", {}).items()], beside=True)
     rows += _table("Motherlodes found", "Material", ("Found",),
-                   [(k, [_fmt(v)]) for k, v in lodes.items()])
+                   [(k, [_fmt(v)], v) for k, v in m.get("motherlodes", {}).items()])
     rows += _table("Limpets launched", "Limpet", ("Launched",),
-                   [(k, [_fmt(v)]) for k, v in m.get("limpets", {}).items()])
+                   [(k, [_fmt(v)], v) for k, v in m.get("limpets", {}).items()], beside=True)
     return rows
 
 
@@ -672,32 +665,45 @@ def _mining(core, stats, detail) -> list:
 def _explore_page(core, stats, detail, carto, career, exobio) -> list:
     expl, exo = stats.get("Exploration", {}), stats.get("Exobiology", {})
     e, b = detail.get("explore", {}), detail.get("exobio", {})
-    rows = [R.hdr("Exploration")] + _explore(core, expl, carto, career)
+    fss = career.get("fss_scanned") or expl.get("Planets_Scanned_To_Level_2")
+    dss = career.get("dss_mapped") or expl.get("Planets_Scanned_To_Level_3")
+    rows: list = [R.tiles([
+        (_fmt(expl.get("Systems_Visited")), "Systems visited"),
+        (f"{_fmt(fss)} · {_fmt(dss)}", "Bodies scanned · mapped"),
+        (_fmt(career.get("first_discoveries")), "First discoveries"),
+        (_fmt_credits(expl.get("Exploration_Profits") or carto.get("sold_total")),
+         "Exploration profits"),
+        (_fmt_credits(exo.get("Organic_Data_Profits") or exobio.get("sold_total")),
+         "Exobiology profits"),
+    ])]
+    rows.append(R.hdr("Exploration"))
+    rows += _explore(core, expl, carto, career)
     if carto.get("bonus_total"):
         rows.append(R.kv("Cartography bonuses", _fmt_credits(carto["bonus_total"])))
     rows += _table("Jumps and distance by ship", "Ship", ("Jumps", "Distance"),
-                   [(k, [_fmt(v[0]), _fmt_distance(v[1])]) for k, v in e.get("jumps", {}).items()], 12)
+                   [(k, [_fmt(v[0]), _fmt_distance(v[1])], v[1]) for k, v in e.get("jumps", {}).items()],
+                   12)
     rows += _table("Stars jumped to", "Class", ("Arrivals",),
-                   [(STAR_CLASS.get(k, k), [_fmt(v)]) for k, v in e.get("stars", {}).items()], 15)
+                   [(STAR_CLASS.get(k, k), [_fmt(v)], v) for k, v in e.get("stars", {}).items()], 15,
+                   beside=True)
     rows += _table("Bodies scanned, by class", "Class", ("Scanned", "First discovered"),
-                   [(k, [_n(v[0]), _n(v[1])]) for k, v in e.get("bodies", {}).items()])
+                   [(k, [_n(v[0]), _n(v[1])], v[0]) for k, v in e.get("bodies", {}).items()])
     rows += _table("Codex entries", "Category", ("Entries",),
-                   [(k, [_fmt(v)]) for k, v in e.get("codex", {}).items()])
+                   [(k, [_fmt(v)], v) for k, v in e.get("codex", {}).items()])
     rows.append(R.hdr("Exobiology"))
     rows += [
         R.kv("Samples analysed", _fmt(exo.get("Organic_Data") or exobio.get("sample_count"))),
         R.kv("Species encountered", _fmt(exo.get("Organic_Species_Encountered"))),
         R.kv("Genera encountered", _fmt(exo.get("Organic_Genus_Encountered"))),
-        R.kv("Total sold", _fmt_credits(exo.get("Organic_Data_Profits") or exobio.get("sold_total"))),
         R.kv("First logged", f"{_fmt(exo.get('First_Logged'))}  "
                              f"{_fmt_credits(exo.get('First_Logged_Profits'))}"),
     ]
-    rows += _table("Species by value sold", "Species", ("Sold for",),
-                   [(k, [_fmt_credits(v)]) for k, v in b.get("value", {}).items()], 15)
-    rows += _table("Genus analysed", "Genus", ("Analysed",),
-                   [(k, [_fmt(v)]) for k, v in b.get("genus", {}).items()])
     rows += _table("Systems sampled", "System", ("Analysed",),
-                   [(k, [_fmt(v)]) for k, v in b.get("systems", {}).items()], 10)
+                   [(k, [_fmt(v)], v) for k, v in b.get("systems", {}).items()], 10, beside=True)
+    rows += _table("Species by value sold", "Species", ("Sold for",),
+                   [(k, [_fmt_credits(v)], v) for k, v in b.get("value", {}).items()], 15)
+    rows += _table("Genus analysed", "Genus", ("Analysed",),
+                   [(k, [_fmt(v)], v) for k, v in b.get("genus", {}).items()], beside=True)
     return rows
 
 
@@ -705,13 +711,23 @@ def _explore_page(core, stats, detail, carto, career, exobio) -> list:
 
 def _trade_page(core, stats, detail, finance, carrier, state) -> list:
     t = detail.get("trade", {})
-    rows = [R.hdr("Trade")] + _trade(core, stats.get("Trading", {}), stats.get("Smuggling", {}),
-                                    finance)
+    trd, fc = stats.get("Trading", {}), stats.get("FLEETCARRIER", {})
+    ms = finance.get("market_sell", {})
+    rows: list = [R.tiles([
+        (_fmt_credits(max(trd.get("Market_Profits", 0), ms.get("profit", 0))), "Market profit"),
+        (_fmt(trd.get("Markets_Traded_With")), "Markets traded with"),
+        (f"{max(trd.get('Resources_Traded', 0), ms.get('count', 0)):,} t", "Tons sold"),
+        (_fmt_credits(trd.get("Highest_Single_Transaction")), "Largest transaction"),
+        (_fmt_credits(fc.get("FLEETCARRIER_TRADEPROFIT_TOTAL")), "Carrier trade profit"),
+    ])]
+    rows.append(R.hdr("Trade"))
+    rows += _trade(core, trd, stats.get("Smuggling", {}), finance)
     rows += _table("Trade profit by commodity", "Commodity", ("Sold t", "Revenue", "Profit"),
-                   [(k, [f"{v[0]:,}", _fmt_credits(v[1]), _fmt_credits(v[2])])
+                   [(k, [f"{v[0]:,}", _fmt_credits(v[1]), _fmt_credits(v[2])], v[2])
                     for k, v in t.get("by_commodity", {}).items() if v[2] > 0], 15)
     rows += _table("Trade profit by market", "Market", ("Profit",),
-                   [(k, [_fmt_credits(v)]) for k, v in t.get("by_station", {}).items() if v > 0], 10)
+                   [(k, [_fmt_credits(v)], v) for k, v in t.get("by_station", {}).items() if v > 0],
+                   10, beside=True)
     return rows + _credits(core, finance, carrier, state)
 
 
@@ -720,36 +736,33 @@ def _trade_page(core, stats, detail, finance, carrier, state) -> list:
 def _missions(core, stats, detail, income) -> list:
     m, f, eng = detail.get("missions", {}), detail.get("on_foot", {}), detail.get("engineering", {})
     by_type = m.get("by_type", {})
-    done = sum(v[0] for v in by_type.values())
-    rows: list = [R.hdr("Missions")]
-    rows.append(R.kv("Completed", _n(done)))
-    rows.append(R.kv("Failed", _n(sum(v[1] for v in by_type.values()))))
-    rows.append(R.kv("Abandoned", _n(sum(v[2] for v in by_type.values()))))
-    if income.get("missions"):
-        rows.append(R.kv("Rewards", _fmt_credits(income["missions"])))
-    rows += _table("Missions by type", "Type", ("Done", "Failed", "Abandoned"),
-                   [(k, [_n(v[0]), _n(v[1]), _n(v[2])]) for k, v in by_type.items()])
-    rows += _table("Mission factions", "Faction", ("Completed",),
-                   [(k, [_fmt(v)]) for k, v in m.get("factions", {}).items()], 10)
-    rows += _table("Search and rescue", "Item", ("Handed in",),
-                   [(k, [_fmt(v)]) for k, v in m.get("sar", {}).items()])
-    rows.append(R.hdr("On foot"))
     expl = stats.get("Exploration", {})
-    if expl.get("Settlements_Visited"):
-        rows.append(R.kv("Settlements visited (Frontier)", _fmt(expl["Settlements_Visited"])))
-    rows += _table("Settlements approached", "Settlement", ("Times",),
-                   [(k, [_fmt(v)]) for k, v in f.get("settlements", {}).items()], 10)
-    rows += _table("Items collected on foot", "Item", ("Count",),
-                   [(k, [_fmt(v)]) for k, v in f.get("materials", {}).items()], 10)
-    rows += _table("Suits equipped", "Suit", ("Times",),
-                   [(k, [_fmt(v)]) for k, v in f.get("suits", {}).items()])
-    rows.append(R.hdr("Engineering"))
     crafts = eng.get("crafts", {})
-    rows.append(R.kv("Engineering rolls", _fmt(sum(crafts.values()))))
+    rows: list = [R.tiles([
+        (_n(sum(v[0] for v in by_type.values())), "Missions completed"),
+        (_n(sum(v[1] for v in by_type.values())), "Failed"),
+        (_n(sum(v[2] for v in by_type.values())), "Abandoned"),
+        (_fmt_credits(income.get("missions")), "Mission rewards"),
+        (_n(sum(crafts.values())), "Engineering rolls"),
+    ])]
+    rows += _table("Missions by type", "Type", ("Done", "Failed", "Abandoned"),
+                   [(k, [_n(v[0]), _n(v[1]), _n(v[2])], v[0]) for k, v in by_type.items()])
+    rows += _table("Mission factions", "Faction", ("Completed",),
+                   [(k, [_fmt(v)], v) for k, v in m.get("factions", {}).items()], 10)
+    rows += _table("Search and rescue", "Item", ("Handed in",),
+                   [(k, [_fmt(v)], v) for k, v in m.get("sar", {}).items()])
+    settle = list(f.get("settlements", {}).items())
+    if settle or expl.get("Settlements_Visited"):
+        rows += _table("Settlements approached", "Settlement", ("Times",),
+                       [(k, [_fmt(v)], v) for k, v in settle], 10)
+    rows += _table("Items collected on foot", "Item", ("Count",),
+                   [(k, [_fmt(v)], v) for k, v in f.get("materials", {}).items()], 10, beside=True)
+    rows += _table("Suits equipped", "Suit", ("Times",),
+                   [(k, [_fmt(v)], v) for k, v in f.get("suits", {}).items()])
     rows += _table("Blueprints rolled", "Blueprint", ("Rolls",),
-                   [(k.replace("_", " "), [_fmt(v)]) for k, v in crafts.items()], 10)
+                   [(k.replace("_", " "), [_fmt(v)], v) for k, v in crafts.items()], 10)
     rows += _table("Synthesis", "Recipe", ("Times",),
-                   [(k, [_fmt(v)]) for k, v in eng.get("synthesis", {}).items()], 10)
+                   [(k, [_fmt(v)], v) for k, v in eng.get("synthesis", {}).items()], 10, beside=True)
     return rows
 
 
@@ -757,28 +770,30 @@ def _missions(core, stats, detail, income) -> list:
 
 def _pplay(core, pp, detail) -> list:
     """Every merit of the career, by power, the current power first; each
-    power's merits by what earned them, and where."""
+    power's merits by what earned them beside where."""
     from core import weekly
     state = core.state
     powers = detail.get("powerplay", {}) or {}
     current = getattr(state, "pp_power", None) or pp.get("power") or ""
-    rows: list = [R.hdr("PowerPlay")]
-    if powers:
-        rows.append(R.kv("Merits, all powers", _fmt(sum(p["merits"] for p in powers.values()))))
-        rows.append(R.kv("Powers pledged to", _fmt(len(powers))))
-    if current:
-        rows.append(R.kv("Pledged to", current))
-        since = _fmt_pledged(pp.get("pledged_since"))
-        if since:
-            rows.append(R.kv("  Since", since))
-        rank = getattr(state, "pp_rank", None)
-        if rank is not None:
-            rows.append(R.kv("Rank", str(rank)))
-        cm = getattr(state, "pp_cycle", None)
-        rows.append(R.kv("Merits this cycle", _fmt(cm.cycle() if cm is not None else 0)))
-        rows.append(R.kv("Cycle resets", weekly.until_reset()))
     if not powers and not current:
         return [R.text("Not pledged to a power", "dim")]
+    cm = getattr(state, "pp_cycle", None)
+    rows: list = [R.tiles([
+        (_n(sum(p["merits"] for p in powers.values())), "Merits, all powers"),
+        (_n(len(powers)), "Powers pledged to"),
+        (current or "—", "Pledged now"),
+        (_n(cm.cycle() if cm is not None else 0) if current else "—", "Merits this cycle"),
+        (weekly.until_reset() if current else "—", "Cycle resets"),
+    ])]
+    if current:
+        since = _fmt_pledged(pp.get("pledged_since"))
+        rank = getattr(state, "pp_rank", None)
+        if since or rank is not None:
+            rows.append(R.hdr("Pledge"))
+            if since:
+                rows.append(R.kv("Pledged since", since))
+            if rank is not None:
+                rows.append(R.kv("Rank", str(rank)))
     order = sorted(powers, key=lambda p: (p != current, -powers[p]["merits"]))
     for power in order:
         p = powers[power]
@@ -789,10 +804,10 @@ def _pplay(core, pp, detail) -> list:
             rows.append(R.kv("Highest rank", str(p["rank"])))
         if p.get("first"):
             rows.append(R.kv("Merits earned", f"{p['first'][:10]} – {p['last'][:10]}"))
-        rows += _table("Merits by activity", "Activity", ("Merits", "Share"),
-                       [(k, [_fmt(v), _pct(v, total)]) for k, v in p["activity"].items()])
-        rows += _table("Merits by system", "System", ("Merits",),
-                       [(k, [_fmt(v)]) for k, v in p["systems"].items()], 5)
+        rows += _table(f"{power}: merits by activity", "Activity", ("Merits", "Share"),
+                       [(k, [_fmt(v), _pct(v, total)], v) for k, v in p["activity"].items()])
+        rows += _table(f"{power}: merits by system", "System", ("Merits",),
+                       [(k, [_fmt(v)], v) for k, v in p["systems"].items()], 5, beside=True)
     return rows
 
 

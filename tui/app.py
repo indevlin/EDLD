@@ -155,6 +155,18 @@ class EdldTui(App):
         self.CSS      = build_css(theme)
         self._current = H.DEFAULT_SECTION
         self._role: RolePane | None = None
+        from core import display as _display
+        from tui import panels as _panels
+        _panels.set_active(_display.display_of(
+            getattr(getattr(core, "cfg", None), "ui_cfg", None) or {}))
+
+    def apply_display(self, display: str) -> None:
+        """Draw every window's rows in ``display`` (core/display.py)."""
+        from tui import panels
+        from tui.block_base import TuiBlock
+        panels.set_active(display)
+        for block in self.query(TuiBlock):
+            block.redisplay()
 
     # ── Layout ────────────────────────────────────────────────────────────────
 

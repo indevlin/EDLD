@@ -510,6 +510,9 @@ CFG_DEFAULTS_UI = {
     # "order", "rebel", "rogue", "drifter", "vector", "circuit", "pulse",
     # "hunter" or "visor".
     "Console": "edcars",
+    # EDCARS: how a window's rows are drawn inside its frame
+    # (core/display.py): "list" or "panels".
+    "Display": "list",
     # The desktop windows (not the terminal dashboard, nor the overlay, which
     # has its own): the text's face ("" for the system's), the fixed-width
     # face for figures ("" for the bundled stack) and the size in points.

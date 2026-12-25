@@ -206,6 +206,7 @@ class SnapshotBuilder:
             "theme": self.theme(),
             "style": self.style(),
             "console": self.console(),
+            "display": self.display(),
             "edcars": self.edcars(s),
         }
 
@@ -264,6 +265,14 @@ class SnapshotBuilder:
         return {"id": cid, "name": edcars.CONSOLE_BY_ID[cid].name,
                 "consoles": [{"id": c.id, "name": c.name, "vibe": c.vibe}
                              for c in edcars.picker_order()]}
+
+    def display(self) -> dict:
+        """EDCARS DISPLAY (core/display.py): List or Panels, and both names."""
+        from core import display
+        cfg = getattr(getattr(self.core, "cfg", None), "ui_cfg", None) or {}
+        did = display.display_of(cfg)
+        return {"id": did, "name": display.DISPLAY_NAMES[did],
+                "displays": [{"id": i, "name": n} for i, n in display.DISPLAYS]}
 
     def edcars(self, s) -> dict:
         """What a device needs to draw EDCARS the way the desktop window does.

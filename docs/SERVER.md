@@ -455,8 +455,14 @@ choose EDCARS by itself:
 EDCARS goes on drawing EDCARS. `consoles` names all four, in Options' order,
 so a device offers the same choice without spelling a name itself.
 
+`display` is EDCARS DISPLAY (Options → Interface; see
+[EDCARS.md](EDCARS.md#display)): `list` or `panels`, with both names in
+`displays`. A device set to follow EDLD draws the rows the same way.
+
 ```json
 "style":{"id":"edcars","name":"EDCARS"},
+"display":{"id":"panels","name":"Panels",
+           "displays":[{"id":"list","name":"List"},{"id":"panels","name":"Panels"}]},
 "console":{"id":"order","name":"ORDER",
            "consoles":[{"id":"edcars","name":"EDCARS"},{"id":"order","name":"ORDER"},
                        {"id":"rebel","name":"REBEL"},{"id":"rogue","name":"ROGUE"}]},
@@ -609,6 +615,9 @@ Row `kind`:
 | `note` | a line under the row above, in `label`, set in as far as `indent` — text of that row's label — reaches; a client that draws `indent` unseen in the label's face lines the two up |
 | `head`, `cells` `align` | optional: `l` or `r` for each cell, when a table has a column of text aligned left; absent, every cell is aligned right |
 | `map` | a map, in `scene`, its caption in `label`: metres east and north of the centre, north up — see below |
+| `tiles` | headline figures, in `tiles`: `[{"value","label","tone"}]`; `value` joins them, for a client that draws no tiles. Under List a client draws each as `kv` |
+| `sub` `beside` | optional, `true`: under Panels, the panel this heading starts sits beside the panel before it, a pair the window declares; a heading marked so after a pair, or after anything but a panel, stands alone |
+| `cells` `bar` | optional, 0 to 1: the row's share of the largest in its table, drawn as a bar under Panels |
 
 A row's optional `tone` colors its value, line or cells: `crit`, `warn`,
 `good`, `accent` or `dim`, as the desktop colors them. `rate` is an optional
