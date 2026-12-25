@@ -213,6 +213,10 @@ class ExploSyncPlugin(BasePlugin):
                 rows.append(("To map", " · ".join(f"{b['short'] or b['name']} {abbr(b)}"
                                                 for b in todo[:4])
                                     + (f" +{len(todo) - 4}" if len(todo) > 4 else "")))
+            rings = [r for b in v["bodies"] for r in b.get("rings") or []]
+            if rings:
+                icy = sum(1 for r in rings if r["type"] == "Icy")
+                rows.append(("Rings", f"{len(rings)} · {icy} icy"))
             # What the system's data is worth as scanned, and once every
             # planet is mapped.
             if tot["value_now"]:

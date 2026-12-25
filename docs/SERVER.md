@@ -138,11 +138,12 @@ alert. Unpairing one leaves the rest paired and connected.
 
 **Several profiles, one device.** A pairing belongs to the profile it was made
 with. Each profile keeps its identity and paired devices in a directory named
-after it, `<data dir>/server/<profile>/` — the global settings use
-`server/default/` — so a profile never shares the global settings' pairing,
+after it without spaces, `<data dir>/server/<profile>/` — the global settings
+use `server/default/` — so a profile never shares the global settings' pairing,
 even one that changes no `[Server]` setting. What a profile does take from
 the global settings are the `[Server]` settings themselves: port, address,
-name and the rest.
+name and the rest. Renaming a profile in File → Profiles moves its directory
+with it, so its devices stay paired; deleting a profile removes it.
 
 So a commander with several profiles pairs EDAM once with each: switch EDLD
 to the profile, show its pairing code, and in EDAM choose Settings → **Pair
@@ -283,7 +284,8 @@ the log at all during an attempt means the connection never arrived.
 - Nothing is sent anywhere else, and game data goes only to devices you
   paired. Indevlin runs no service in between.
 
-Files, per profile, in `<data dir>/server/<profile>/`:
+Files, per profile, in `<data dir>/server/<profile>/` (the profile's name
+without spaces):
 
 | File | What |
 |---|---|

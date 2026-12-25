@@ -33,6 +33,7 @@ class ProfilesDialog(QDialog):
         self._buttons = {}
         for key, label, fn in (("new", "+ New", self._new), ("copy", "Copy", self._copy),
                                ("global", "From global settings", self._from_global),
+                               ("rename", "Rename", self._rename),
                                ("delete", "− Delete", self._delete)):
             b = QPushButton(label)
             b.setObjectName(f"profiles-{key}")
@@ -86,15 +87,20 @@ class ProfilesDialog(QDialog):
         self._go.setEnabled(bool(chosen) and chosen != active)
         self._buttons["delete"].setEnabled(chosen not in ("", P.DEFAULT, active))
         self._buttons["copy"].setEnabled(bool(chosen))
+        self._buttons["rename"].setEnabled(chosen not in ("", P.DEFAULT))
 
     def _say(self, ok: bool, msg: str) -> None:
         self._msg.setText(msg if ok else f"<span style='color:#e05c5c'>{msg}</span>")
 
     # ── actions ──────────────────────────────────────────────────────────────
 
-    def _ask_name(self, title: str) -> str:
-        name, ok = QInputDialog.getText(self, title, "Profile name:")
-        return name.strip() if ok else ""
+    def _ask_name(self, title: str, text: str = "") -> str:
+        name, ok = QInputDialog.getText(self, title, "Profile name:", text=text)
+        return P.tidy(name) if ok else ""
+
+    def _data_dir(self):
+        from core.state import EDLD_DATA_DIR
+        return EDLD_DATA_DIR
 
     def _make(self, title: str, source) -> None:
         name = self._ask_name(title)
@@ -103,7 +109,33 @@ class ProfilesDialog(QDialog):
         ok, msg = P.create(self._cfg.config_path, name, source)
         self._say(ok, msg + (" Switch to it to change its settings in Options." if ok else ""))
         if ok:
-            self._fill(select=name)
+            self._fill(select=P.find(self._config(), name) or name)
+
+    def _rename(self) -> None:
+        old = self._chosen()
+        if old in ("", P.DEFAULT):
+            return
+        running = old == self._active()
+        new = self._ask_name(f"Rename {old}", old)
+        if not new or new == old:
+            return
+        if running and QMessageBox.question(
+                self, "Rename profile",
+                f"{old} is running. Rename it {new} and restart EDLD?",
+                QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) != QMessageBox.Yes:
+            return
+        ok, msg = P.rename(self._cfg.config_path, old, new, self._data_dir(),
+                           self._cfg.config_profile)
+        self._say(ok, msg)
+        if not ok:
+            return
+        if running:
+            P.switch(self._cfg.config_path, new)
+            self.accept()
+            if self._on_switch is not None:
+                self._on_switch()
+            return
+        self._fill(select=P.find(self._config(), new))
 
     def _new(self) -> None:
         self._make("New profile", None)
@@ -118,11 +150,13 @@ class ProfilesDialog(QDialog):
     def _delete(self) -> None:
         name = self._chosen()
         if QMessageBox.question(self, "Delete profile",
-                                f"Delete profile {name}? Its settings go; commander data stays.",
+                                f"Delete profile {name}? Its settings and its paired devices "
+                                "go; commander data stays.",
                                 QMessageBox.Yes | QMessageBox.Cancel,
                                 QMessageBox.Cancel) != QMessageBox.Yes:
             return
-        ok, msg = P.delete(self._cfg.config_path, name, self._cfg.config_profile)
+        ok, msg = P.delete(self._cfg.config_path, name, self._cfg.config_profile,
+                           self._data_dir())
         self._say(ok, msg)
         if ok:
             self._fill()

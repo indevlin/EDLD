@@ -6,6 +6,21 @@ Last updated: 20261225
 
 ## Unreleased
 
+### Added: rings in the Exploration window
+- Each planet's rings are listed under it, with their class — Icy, Metal, MR or Rocky — from the planet's own scan, so a ring's class is known from the FSS before flying to it. A ring already mapped shows its class where it showed "?", and a ring not yet mapped is listed too.
+- A mapped ring's hotspots, from Ring Hotspots, are on one line beneath it, most first: "Tritium ×2 · Bromellite ×1".
+- The summary line counts the system's rings and how many are icy, and so does the overlay's `system_exploration` panel.
+- Gas giants with water- or ammonia-based life, helium gas giants and water giants have their own abbreviations — GGw, GGa, GGHe, GGHeR, WG — instead of the first five letters of their name ("Gas g").
+
+### Added: rename a profile
+- File → Profiles (and Profiles in the terminal's palette) renames the profile picked: its table in config.toml, in place, and its paired devices' directory, so EDAM stays paired. Renaming the running profile restarts EDLD and finishes the rename as it starts.
+- Deleting a profile also removes its paired devices' directory.
+
+### Fixed: profile names with spaces
+- A profile named with a space, such as "Merrick Calbruin", was written to config.toml as an unquoted table, which made the file unreadable. Names that need it are now quoted, here and wherever EDLD writes settings.
+- Spaces and case no longer tell two profile names apart: "Merrick Calbruin", "MerrickCalbruin" and "merrick calbruin" are one profile, only one can be created, and -p, [Profiles] Last and the commander's name find it however it is written. Its paired devices are kept under its name without spaces.
+- An empty global section, such as a bare `[Colonisation]`, was listed in File → Profiles as a profile. Every section EDLD reads settings from is now known as global.
+
 ### Fixed: exobiology samples count to 3, not 4
 - The Surface panel, the status line and the overlay's EXOBIOLOGY panel counted the game's Analyse, reported a few seconds after the third sample, as a fourth: "4 of 3". Samples are now counted from Log and Sample alone; Analyse marks them complete. Spacing is no longer shown once the third is taken. A species whose sampling began before EDLD was running shows "? of 3" until it completes.
 

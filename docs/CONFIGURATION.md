@@ -386,7 +386,11 @@ Discord.UserID = 123456789012345678
 UI.Theme = "default-green"
 ```
 
-**File → Profiles…** (terminal: **Profiles** in the `Ctrl+P` palette) lists them, with the one running marked, and makes new ones: empty, a copy of the one picked (change just its journal folder or API keys afterwards), or a copy of the global settings. It deletes any but the one running, and switches: EDLD remembers the choice in `[Profiles] Last` and restarts in it. A switch always restarts, because the journal folder, the paired devices' server and every component's settings are read once, at start. Options, while a profile runs, saves into that profile.
+**File → Profiles…** (terminal: **Profiles** in the `Ctrl+P` palette) lists them, with the one running marked, and makes new ones: empty, a copy of the one picked (change just its journal folder or API keys afterwards), or a copy of the global settings. It renames the one picked, deletes any but the one running, and switches: EDLD remembers the choice in `[Profiles] Last` and restarts in it. A switch always restarts, because the journal folder, the paired devices' server and every component's settings are read once, at start. Options, while a profile runs, saves into that profile.
+
+A profile's name is 1–32 letters, digits, spaces, `-` or `_`. Spaces and case do not tell two names apart: `Merrick Calbruin`, `MerrickCalbruin` and `merrick calbruin` are the same profile, so only one of them can exist, and `-p` and the commander's name find it whichever is written. A name with spaces is written to `config.toml` quoted, as `["Merrick Calbruin"]`.
+
+Each profile keeps its paired devices in `<data dir>/server/<name without spaces>/` ([SERVER.md](SERVER.md#profiles-and-several-devices)). Renaming a profile renames its table in place and moves that directory; deleting one removes both. Renaming the profile that is running restarts EDLD: the rename is held in `[Profiles] RenameFrom` and `RenameTo` and made as EDLD starts again. Commander data is kept per commander, not per profile, and is never moved or removed.
 
 EDLD starts in the profile given with `-p MyProfile`; else the last one switched to (`[Profiles] Last`, `"Default"` for the global settings alone); else the profile named after your commander; else the global settings.
 

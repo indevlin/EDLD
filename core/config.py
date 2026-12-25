@@ -52,6 +52,17 @@ def _scalar(v) -> str:
     return f'"{escaped}"'
 
 
+_BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def toml_key(k) -> str:
+    """A key or table name as TOML spells it: bare when it can be, else quoted."""
+    k = str(k)
+    if _BARE_KEY.match(k):
+        return k
+    return '"' + k.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def config_to_toml(d: dict) -> str:
     """Serialize a config dict to canonical TOML.
 
@@ -70,33 +81,33 @@ def config_to_toml(d: dict) -> str:
     # ── Top-level bare scalars (rare) ─────────────────────────────────────────
     for k, v in d.items():
         if not isinstance(v, dict):
-            lines.append(f"{k} = {_scalar(v)}")
+            lines.append(f"{toml_key(k)} = {_scalar(v)}")
 
     # ── Standard flat sections ────────────────────────────────────────────────
     for section, val in d.items():
         if not isinstance(val, dict) or section not in STANDARD_SECTIONS:
             continue
-        lines += ["", f"[{section}]"]
+        lines += ["", f"[{toml_key(section)}]"]
         for k, v in val.items():
             if not isinstance(v, dict):
-                lines.append(f"{k} = {_scalar(v)}")
+                lines.append(f"{toml_key(k)} = {_scalar(v)}")
 
     # ── Profile sections — single header, dotted sub-keys ─────────────────────
     for section, val in d.items():
         if not isinstance(val, dict) or section in STANDARD_SECTIONS:
             continue
-        lines += ["", f"[{section}]"]
+        lines += ["", f"[{toml_key(section)}]"]
         # Any root-level scalar keys within the profile, written before dotted sub-keys
         for k, v in val.items():
             if not isinstance(v, dict):
-                lines.append(f"{k} = {_scalar(v)}")
+                lines.append(f"{toml_key(k)} = {_scalar(v)}")
         # Sub-section keys written as dotted pairs (never as [Profile.Sub] headers)
         for sub, sub_val in val.items():
             if not isinstance(sub_val, dict):
                 continue
             for k, v in sub_val.items():
                 if not isinstance(v, dict):
-                    lines.append(f"{sub}.{k} = {_scalar(v)}")
+                    lines.append(f"{toml_key(sub)}.{toml_key(k)} = {_scalar(v)}")
 
     return "\n".join(lines) + "\n"
 
@@ -955,7 +966,8 @@ def edit_config_keys(config_path: Path,
         return start + 1, (nxt[0] if nxt else len(lines))
 
     def _key_re(parts: tuple[str, ...]) -> re.Pattern:
-        dotted = r"\s*\.\s*".join(re.escape(p) for p in parts)
+        dotted = r"\s*\.\s*".join(rf"""(?:{re.escape(p)}|"{re.escape(p)}"|'{re.escape(p)}')"""
+                                    for p in parts)
         return re.compile(rf"^\s*{dotted}\s*=")
 
     for path, keys in edits.items():
@@ -971,7 +983,7 @@ def edit_config_keys(config_path: Path,
                     continue                       # nothing to remove
                 if lines and lines[-1].strip():
                     lines.append("")
-                lines.append(f"[{'.'.join(path)}]")
+                lines.append(f"[{'.'.join(toml_key(p) for p in path)}]")
                 header = len(lines) - 1
             first, end = _body(header)
             pattern = _key_re(prefix + (key,))
@@ -980,7 +992,7 @@ def edit_config_keys(config_path: Path,
                 if hit is not None:
                     del lines[hit]
                 continue
-            line = f"{'.'.join(prefix + (key,))} = {_toml_scalar(value)}"
+            line = f"{'.'.join(toml_key(p) for p in prefix + (key,))} = {_toml_scalar(value)}"
             if hit is not None:
                 # Keep the key exactly as written, alignment included; only
                 # the value changes.

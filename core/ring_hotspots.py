@@ -309,6 +309,15 @@ class HotspotDB:
             "SELECT * FROM hotspots ORDER BY lower(system_name), lower(body_name), ring, "
             "lower(commodity_display)").fetchall()]
 
+    def system_hotspots(self, system_name: str) -> dict[tuple[str, str], list[dict]]:
+        """(body, ring letter) → that ring's hotspots, most first."""
+        out: dict[tuple[str, str], list[dict]] = {}
+        for r in self._connect().execute(
+                "SELECT * FROM hotspots WHERE lower(system_name)=lower(?) AND is_test=0 "
+                "ORDER BY count DESC, lower(commodity_display)", (system_name,)).fetchall():
+            out.setdefault((r["body_name"].lower(), r["ring"].upper()), []).append(dict(r))
+        return out
+
     def delete(self, hid: str) -> bool:
         conn = self._connect()
         with self._lock:

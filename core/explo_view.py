@@ -6,6 +6,7 @@ from typing import Optional
 
 from core.bodies_db import BodyDB, get_db
 from core import explo_value as V
+from core import ring_hotspots as RH
 from core.explo_ingest import EVENTS as _EXPLO_EVENTS
 
 REPAINT_EVENTS = frozenset(
@@ -121,6 +122,8 @@ def build_system_view(
         bodies.append({
             "name": p.get("name", ""), "short": _short_name(p.get("name", ""), sys_name),
             "kind": "planet", "is_star": False, "type": p.get("type", ""),
+            "rings": [{"name": r["name"], "short": _short_name(r["name"], sys_name),
+                       "type": RH.ring_type(r["type"])} for r in p.get("rings") or []],
             "value_now": value_now, "value_max": value_max,
             "mapping_gain": max(0, value_max - value_now),
             "discovered": discovered, "was_discovered": was_d,

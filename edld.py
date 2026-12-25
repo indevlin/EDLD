@@ -400,10 +400,14 @@ _added_keys = backfill_config_defaults(config_path)
 if _added_keys:
     print(f"[EDLD] Added {len(_added_keys)} new setting(s) to {config_path}: "
           + ", ".join(_added_keys))
+from core import profiles as _profiles
+from core.state import EDLD_DATA_DIR as _PROFILE_DATA_DIR
+_renamed = _profiles.apply_pending(config_path, _PROFILE_DATA_DIR)
+if _renamed:
+    print(f"[EDLD] {_renamed}")
 config_dict = load_config_file(config_path)
 # The profile to start in (core/profiles.py): -p, else the last switched to;
 # the commander's own is looked for once their name is known.
-from core import profiles as _profiles
 _start_profile, _start_why = _profiles.choose(config_dict, args.config_profile)
 notify_test = bool(args.test)  if args.test  is not None else False
 from core.config import saved_log_level as _saved_log_level
@@ -555,7 +559,7 @@ from core.config import CFG_DEFAULTS_SERVER
 from core.state  import EDLD_DATA_DIR as _DATA_DIR
 
 server_cfg = mgr.load_setting("Server", CFG_DEFAULTS_SERVER, warn_missing=False)
-server_dir = _DATA_DIR / "server" / (_config_profile or "default")
+server_dir = _profiles.server_dir(_DATA_DIR, _config_profile)
 server_on  = bool(args.server or server_cfg.get("Enabled"))
 
 if args.pair or args.paired or args.unpair:

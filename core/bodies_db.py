@@ -625,6 +625,14 @@ class BodiesCore:
                 (system_id,),
             )
         ]
+        rings: dict[int, list[dict]] = {}
+        for r in self._c.execute(
+                "SELECT r.parent_id, r.name, r.type FROM rings r "
+                "JOIN planets p ON r.parent_kind = 'planet' AND p.id = r.parent_id "
+                "WHERE p.system_id = ? ORDER BY r.name", (system_id,)):
+            rings.setdefault(r["parent_id"], []).append({"name": r["name"], "type": r["type"]})
+        for p in planets:
+            p["rings"] = rings.get(p["id"], [])
         return {"stars": stars, "planets": planets, "non_bodies": non_bodies}
     # ── codex ─────────────────────────────────────────────────────────────
 

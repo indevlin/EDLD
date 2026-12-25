@@ -46,7 +46,8 @@ class ServerPlugin(BasePlugin):
             return Path(d)
         from core.state import EDLD_DATA_DIR
         profile = getattr(getattr(self.core, "cfg", None), "config_profile", None)
-        return EDLD_DATA_DIR / "server" / (profile or "default")
+        from core.profiles import server_dir
+        return server_dir(EDLD_DATA_DIR, profile)
 
     def _name(self) -> str:
         n = getattr(self.core, "server_name", None)

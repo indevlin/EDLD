@@ -13,7 +13,26 @@ _TYPE_ABBR = {
     "sudarsky class i gas giant": "GGc1", "sudarsky class ii gas giant": "GGc2",
     "sudarsky class iii gas giant": "GGc3", "sudarsky class iv gas giant": "GGc4",
     "sudarsky class v gas giant": "GGc5",
+    "gas giant with water based life": "GGw", "gas giant with ammonia based life": "GGa",
+    "helium gas giant": "GGHe", "helium rich gas giant": "GGHeR", "water giant": "WG",
 }
+
+#: Ring class → the type column's abbreviation.
+_RING_ABBR = {"Icy": "Icy", "Metallic": "Metal", "Metal Rich": "MR", "Rocky": "Rocky"}
+
+
+def ring_rows(ring: dict, body: dict | None, spots: list) -> list:
+    """A ring under its planet: its class, and its hotspots beneath it. ``body``
+    is the ring's own scan, when there is one."""
+    code = _RING_ABBR.get(ring["type"], "?")
+    mark = markers(body) if body else ""
+    val = cr(body["value_now"]) if body else ""
+    rows = [R.kv(f"{ring['short']:<8} {code:<6} {mark}".rstrip(), val,
+                 "val dim" if body and body["mapped"] else "val")]
+    if spots:
+        rows.append(R.text("    " + "  ·  ".join(f"{h['commodity_display']} ×{h['count']}"
+                                                for h in spots), "dim"))
+    return rows
 
 
 def abbr(b: dict) -> str:
@@ -148,8 +167,25 @@ def view(core) -> dict:
     if tot.get("first_footfall"):
         bits.append(f"{tot['first_footfall']} footfall")
     bits.append(f"{cr(tot['value_now'])} / {cr(tot['value_max'])}")
+    ring_bodies = {str(r["name"]): None for b in v["bodies"] for r in b.get("rings") or []}
+    for b in v["bodies"]:
+        if str(b["name"]) in ring_bodies:
+            ring_bodies[str(b["name"])] = b
+    rings = [r for b in v["bodies"] for r in b.get("rings") or []]
+    if rings:
+        icy = sum(1 for r in rings if r["type"] == "Icy")
+        bits.insert(-1, f"{len(rings)} rings · {icy} icy")
+    spots = {}
+    if rings:
+        from core import ring_hotspots as RH
+        try:
+            spots = RH.get_db().system_hotspots(sysd["name"] or "")
+        except Exception:
+            spots = {}
     rows = []
     for b in v["bodies"]:
+        if str(b["name"]) in ring_bodies:
+            continue
         key = f"{(b['short'] or b['name']):<8} {abbr(b):<6} {markers(b)}"
         if not b["is_star"] and not b["mapped"] and b["mapping_gain"] > 0:
             val = f"{cr(b['value_now'])} → {cr(b['value_max'])}"
@@ -157,6 +193,10 @@ def view(core) -> dict:
             val = cr(b["value_now"])
         rows.append(R.kv(key, val, "val highlight" if b["high_value"]
                          else ("val dim" if b["mapped"] else "val")))
+        for r in b.get("rings") or []:
+            letter = r["name"].rsplit(" ", 2)[-2] if r["name"].endswith(" Ring") else ""
+            rows += ring_rows(r, ring_bodies.get(str(r["name"])),
+                              spots.get((str(b["name"]).lower(), letter.upper()), []))
         biob = by_body.get(str(b.get("name"))) or by_body.get(str(b.get("short")))
         if biob:
             rows += bio_rows(biob)
