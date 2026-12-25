@@ -981,7 +981,7 @@ Serves this EDLD's dashboards to paired EDAM devices over TLS. Off unless
 | Key | Default | Description |
 |-----|---------|-------------|
 | `Enabled` | `false` | Serve on every start, as if `-s` were passed |
-| `Port` | `28510` | TCP port. Each profile that serves at the same time needs its own |
+| `Port` | `28510` | TCP port. Each profile that serves at the same time needs its own. Each profile has its own identity and paired devices whatever its settings; EDAM pairs once with each and follows whichever is running ([SERVER.md](SERVER.md#profiles-and-several-devices)) |
 | `BindAddress` | `""` | Blank listens on every interface, IPv6 and IPv4 |
 | `ExternalHost` | `""` | Name or address a device uses away from home, e.g. `yourname.duckdns.org`; put into the pairing code |
 | `AllowEndSession` | `false` | Let a paired device end the game session (Solo only) |

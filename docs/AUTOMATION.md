@@ -253,8 +253,8 @@ Where it is:
 - **EDCARS** gives it a section of its own, third on the rail (`Ctrl+3`),
   with the buttons as large as the section allows — on the desktop and in
   the terminal.
-- **EDAM** has a Helm section in EDCARS, and a Helm page in its own
-  Dashboard style's drawer — with **Allow paired devices to press keys** on as well. A device
+- **EDAM** has a Helm section in EDCARS — with **Allow paired devices to
+  press keys** on as well. A device
   is sent only the controls bound to a key or a mouse button, and can press
   only those; it cannot type, hold or press anything else. With none, its
   Helm section says why. See [SERVER.md](SERVER.md) for the protocol.

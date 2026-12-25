@@ -13,8 +13,8 @@ window's forms — FSD, Neutron, Carrier, Survey, Nearby, Services and
 Discoveries — are drawn by the app and run by EDLD, and the buttons along a
 window's foot work from the phone: Follow, Copy Next and Clear Route, Set
 Target and Gal. Avg, Set Home. In portrait, one section fills the screen and
-swipes to the next. EDAM's Dashboard style is a drawer of pages instead —
-Overview, Session, Career, Alerts, Commander, Crew, Ship and the rest.
+swipes to the next, with the sections as pills along the foot. EDCARS is
+EDAM's only layout, as it is EDLD's.
 
 It is made for glancing at: open the app, see where things stand, put the
 phone away. EDLD's Options stay on the computer; EDAM has only its own
@@ -84,8 +84,8 @@ paired devices with an Unpair button, and has a **Show pairing code** button
 that puts the same QR code `edld --pair` prints on the screen.
 
 Each profile is its own server, with its own identity and its own paired
-devices, so two profiles running at once need two ports:
-`EDP2.Server.Port = 28511` in the profile section.
+devices (see *Profiles and several devices* below), so two profiles running
+at once need two ports: `EDP2.Server.Port = 28511` in the profile section.
 
 <div align="center">
 <img src="../images/options/gui-server.png" alt="Options → Server, desktop window" width="640"/>
@@ -108,7 +108,8 @@ edld --pair              # or: edld -p PROFILE --pair
 
 It prints a QR code, a one-time code, the server's fingerprint, the addresses
 it found, and a link. In EDAM, choose **Add computer** and scan the code, or
-paste the link. The app shows the addresses it will try and lets you add or
+paste the link; to pair an EDAM that is already paired with another profile
+or computer, use Settings → **Pair with another profile or computer**. The app shows the addresses it will try and lets you add or
 change them before saving, because only you know how your network is set up.
 
 If `ExternalHost` is not set, `--pair` asks for the address to use away from
@@ -126,6 +127,33 @@ edld --unpair hNzebMq-   # remove one, by the ID --paired shows
 
 A running EDLD disconnects an unpaired device within a few seconds; nothing
 needs restarting.
+
+### Profiles and several devices
+
+**Several devices, one profile.** Each EDAM install has a key of its own and
+pairs once, with a code of its own (a code works once). A profile keeps every
+device it has paired in its `devices.json`, listed by `edld --paired`; all of
+them can be connected at the same time and each is sent every snapshot and
+alert. Unpairing one leaves the rest paired and connected.
+
+**Several profiles, one device.** A pairing belongs to the profile it was made
+with. Each profile keeps its identity and paired devices in a directory named
+after it, `<data dir>/server/<profile>/` — the global settings use
+`server/default/` — so a profile never shares the global settings' pairing,
+even one that changes no `[Server]` setting. What a profile does take from
+the global settings are the `[Server]` settings themselves: port, address,
+name and the rest.
+
+So a commander with several profiles pairs EDAM once with each: switch EDLD
+to the profile, show its pairing code, and in EDAM choose Settings → **Pair
+with another profile or computer**. EDAM keeps every pairing and trusts every
+key it was given. When it connects it tries the addresses of all of them and
+takes whichever profile answers, identified by its key, showing that
+profile's last snapshot until the new one arrives. Switching EDLD profiles
+afterwards needs no pairing again, as long as each profile listens at an
+address EDAM has for it: profiles that share the global port and address
+always do. **Forget this pairing** in EDAM removes only the pairing shown; the
+device's own key is reset only with the last one.
 
 ## Reaching EDLD
 
@@ -443,17 +471,18 @@ file, so a device never needs to know the theme to draw it. EDLD's built-in
 themes are also compiled into the app; `scripts/export_edam_themes.py`
 regenerates that list from `core/palette.py`.
 
-`style` is the style EDLD's desktop window uses, for a device set to follow
-it, and `edcars` is what a device needs to draw [EDCARS](EDCARS.md) the way the
-desktop window does — sent whatever EDLD's own style, because a device can
-choose EDCARS by itself:
+`style` is always `edcars` now that EDCARS is the only layout; it stays for
+EDAM releases from before the Dashboard style was removed, which chose a
+layout by it. `edcars` is what a device needs to draw [EDCARS](EDCARS.md) the
+way the desktop window does:
 
 `console` is the console EDCARS is dressed as (Options → Interface →
-*Console*; see [EDCARS.md](EDCARS.md#consoles)): `edcars`, `order`,
-`rebel` or `rogue`. It is a field of its own rather than part of
-`style`, which stays `edcars` for all four, so a device that knows only
-EDCARS goes on drawing EDCARS. `consoles` names all four, in Options' order,
-so a device offers the same choice without spelling a name itself.
+*EDCARS CONSOLE*; see [EDCARS.md](EDCARS.md#consoles)): `edcars`, `drifter`,
+`order`, `rebel`, `rogue`, `visor`, `hunter`, `circuit`, `pulse` or `vector`.
+It is a field of its own rather than part of `style`, which stays `edcars`
+for all of them, so a device that knows only EDCARS goes on drawing EDCARS.
+`consoles` names them all, with each one's `vibe`, in Options' order, so a
+device offers the same choice without spelling a name itself.
 
 `display` is EDCARS DISPLAY (Options → Interface; see
 [EDCARS.md](EDCARS.md#display)): `list` or `panels`, with both names in
@@ -464,8 +493,11 @@ so a device offers the same choice without spelling a name itself.
 "display":{"id":"panels","name":"Panels",
            "displays":[{"id":"list","name":"List"},{"id":"panels","name":"Panels"}]},
 "console":{"id":"order","name":"ORDER",
-           "consoles":[{"id":"edcars","name":"EDCARS"},{"id":"order","name":"ORDER"},
-                       {"id":"rebel","name":"REBEL"},{"id":"rogue","name":"ROGUE"}]},
+           "consoles":[{"id":"edcars","name":"EDCARS","vibe":"LCARS"},
+                       {"id":"drifter","name":"DRIFTER","vibe":"Serenity"},
+                       {"id":"order","name":"ORDER","vibe":"Galactic Empire"},
+                       …,
+                       {"id":"vector","name":"VECTOR","vibe":"Tron"}]},
 "edcars":{"name":"EDCARS",
         "title":"CMDR MERRICK CALBRUIN // MINING AND LOGISTICS LTD [MALL]",
         "titles":["CMDR MERRICK CALBRUIN // MINING AND LOGISTICS LTD [MALL]",
@@ -759,4 +791,5 @@ settings.
 
 `{"t":"error","code":...,"message":...}`: `not-paired`, `already-paired`,
 `revoked`, `version`, `protocol`, `unknown`. After `not-paired` or `revoked`,
-the device should forget the pairing and offer to pair again.
+the device should forget that pairing, and only that one, and offer to pair
+again.
