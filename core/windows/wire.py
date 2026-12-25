@@ -23,7 +23,8 @@
     mining       mining.hotspots, mining.sites (filter),    Role: Mining
                  mining.grounds
     trade        trade.hold, .market, .session, .hauling    Role: Trade
-    session      session.session                            Session
+    session      session.session                            Statistics
+    career       career.career (pages: Summary, Combat, …)  Statistics
 """
 from __future__ import annotations
 

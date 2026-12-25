@@ -214,7 +214,7 @@ class EdldTui(App):
         if w == "engineering":
             return EngineeringBlock(c, id=BLOCK_DOM_ID["engineering"])
         if w == "career":
-            return TabsBlock(c, _session_tabs, "SESSION", id=BLOCK_DOM_ID["career"])
+            return TabsBlock(c, _session_tabs, "STATISTICS", id=BLOCK_DOM_ID["career"])
         return None
 
     def on_mount(self) -> None:
@@ -527,12 +527,19 @@ class EdldTui(App):
             from textual.app import SystemCommand
         except ImportError:
             return
+        yield SystemCommand("Profiles",
+                            "Switch, add, copy or delete commander profiles",
+                            self.action_profiles)
         yield SystemCommand("Force Update",
                             "Install the latest release in place, even if it is this version",
                             self.action_force_update)
         yield SystemCommand("Reset Player Data",
                             "Read every journal again; the configuration stays",
                             self.action_reset_player_data)
+
+    def action_profiles(self) -> None:
+        from tui.profiles_modal import ProfilesModal
+        self.push_screen(ProfilesModal(self._core, on_switch=self.exit))
 
     def action_force_update(self) -> None:
         from core.state import GITHUB_REPO, VERSION

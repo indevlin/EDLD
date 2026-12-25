@@ -401,9 +401,13 @@ if _added_keys:
     print(f"[EDLD] Added {len(_added_keys)} new setting(s) to {config_path}: "
           + ", ".join(_added_keys))
 config_dict = load_config_file(config_path)
+# The profile to start in (core/profiles.py): -p, else the last switched to;
+# the commander's own is looked for once their name is known.
+from core import profiles as _profiles
+_start_profile, _start_why = _profiles.choose(config_dict, args.config_profile)
 notify_test = bool(args.test)  if args.test  is not None else False
 from core.config import saved_log_level as _saved_log_level
-_saved_log  = _saved_log_level(config_dict, args.config_profile)
+_saved_log  = _saved_log_level(config_dict, _start_profile)
 trace_mode  = bool(args.trace) if args.trace is not None else (DEBUG_MODE or _saved_log == "trace")
 log_level   = "trace" if trace_mode else (
     "debug" if (args.debug or _saved_log == "debug") else None)
@@ -412,7 +416,7 @@ log_level   = "trace" if trace_mode else (
 # Debug log facility is initialized LATER (after the commander/profile
 # auto-detection runs), so the per-run log header includes the right
 # profile overrides.
-mgr = ConfigManager(config_dict, config_path, config_profile=args.config_profile)
+mgr = ConfigManager(config_dict, config_path, config_profile=_start_profile)
 
 # Reads the live ConfigManager, so it sees the same file, profile and
 # resolution order the running app does. A doctor that built its own view of
@@ -528,12 +532,13 @@ else:
 
 print(f"{Terminal.YELL}Commander name:{Terminal.END} {state.pilot_name or '(unknown)'}")
 
-_config_profile = args.config_profile
-_config_info    = ""
-if not _config_profile and state.pilot_name and state.pilot_name in config_dict:
-    _config_profile = state.pilot_name
-    _config_info    = " (auto)"
-    mgr = ConfigManager(config_dict, config_path, config_profile=_config_profile)
+_config_profile = _start_profile
+_config_info    = _start_why
+if not args.config_profile and not _profiles.last(config_dict):
+    _auto, _why = _profiles.choose(config_dict, None, state.pilot_name or "")
+    if _auto:
+        _config_profile, _config_info = _auto, _why
+        mgr = ConfigManager(config_dict, config_path, config_profile=_config_profile)
 
 print(
     f"{Terminal.YELL}Config profile:{Terminal.END} "

@@ -62,10 +62,17 @@ _SCANNED = (
     # core/squadron.py: which squadron a squadron carrier's figures belong to.
     "SquadronStartup", "JoinedSquadron", "SquadronCreated", "SquadronPromotion",
     "SquadronDemotion", "LeftSquadron", "KickedFromSquadron", "DisbandedSquadron",
+    # Furthest from and closest to Sol (edcmdr_core.sol).
+    "Docked", "SupercruiseExit", "ApproachSettlement",
 )
 
 
 from core.squadron import NAMING as _SQ_NAMING, ENDING as _SQ_ENDING
+
+try:
+    from edcmdr_core.sol import EVENTS as _SOL_EVENTS, Reach as _Reach
+except ImportError:                      # an EDCMDR-core without edcmdr_core.sol
+    _SOL_EVENTS, _Reach = frozenset(), None
 
 
 def _carrier_kind(ev: dict) -> str:
@@ -128,7 +135,7 @@ _ACC = (
     "market_sell_count", "market_sell_revenue", "market_sell_profit",
     "latest_credits", "latest_credits_ts", "latest_statistics",
     "latest_statistics_ts", "current_system", "rc_fid", "rc_balance",
-    "rc_flow", "squadron_id", "squadron_carrier_sqid",
+    "rc_flow", "squadron_id", "squadron_carrier_sqid", "sol_reach",
 )
 
 #: Bump when what the scan accumulates changes meaning, to discard saved
@@ -403,6 +410,9 @@ class JournalHistoryPlugin(BasePlugin):
         squadron_id = None
         squadron_carrier_sqid = None
 
+        # Furthest from and closest to Sol.
+        sol_reach = _Reach() if _Reach is not None else None
+
         # Carry on from the last run's checkpoint: the journals it covered
         # are not read again.
         if resume is not None:
@@ -425,6 +435,7 @@ class JournalHistoryPlugin(BasePlugin):
                 market_sell_profit, latest_credits, latest_credits_ts,
                 latest_statistics, latest_statistics_ts, current_system,
                 rc_fid, rc_balance, rc_flow, squadron_id, squadron_carrier_sqid,
+                sol_reach,
             ) = (resume[k] for k in _ACC)
 
         # Only the events this scan reads (HISTORY_EVENTS), from the journal
@@ -437,6 +448,8 @@ class JournalHistoryPlugin(BasePlugin):
             if snap is None and _jname == live:
                 snap = _snapshot(locals())
             name = ev.get("event", "")
+            if name in _SOL_EVENTS and sol_reach is not None:
+                sol_reach.note(ev)
 
             if name == "LoadGame":
                 fid = str(ev.get("FID", "") or "")
@@ -835,6 +848,8 @@ class JournalHistoryPlugin(BasePlugin):
 
         # ── Publish results ───────────────────────────────────────────────────
         self.results = {
+            "sol": {"furthest": getattr(sol_reach, "furthest", None),
+                    "closest": getattr(sol_reach, "closest", None)},
             "career": {
                 "bodies_scanned":    bodies_scanned,
                 "stars_scanned":     stars_scanned,

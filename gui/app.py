@@ -271,6 +271,9 @@ class EdldWindow(QMainWindow):
         prefs.triggered.connect(self.action_options)
         file_menu.addAction(prefs)
         file_menu.addSeparator()
+        profiles = QAction("P&rofiles…", self)
+        profiles.triggered.connect(self.action_profiles)
+        file_menu.addAction(profiles)
         reset_data = QAction("Reset &Player Data…", self)
         reset_data.triggered.connect(self.action_reset_player_data)
         file_menu.addAction(reset_data)
@@ -460,6 +463,11 @@ class EdldWindow(QMainWindow):
         from gui.update_dialog import UpdateDialog
         UpdateDialog(self, self._github_repo, version, upd, theme=self._theme,
                      on_installed=self.close).open()
+
+    def action_profiles(self) -> None:
+        """Commander profiles: new, copy, delete, switch (core/profiles.py)."""
+        from gui.profiles_dialog import ProfilesDialog
+        ProfilesDialog(self._core, self, on_switch=self.close).exec()
 
     def action_force_update(self) -> None:
         """Install the latest release in place, even if it is this version."""

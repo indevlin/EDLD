@@ -1,8 +1,11 @@
-"""core/windows/career.py — the Session window, and the lifetime figures.
+"""core/windows/career.py — the Statistics window: Session, and Career with
+the lifetime figures as its pages.
 
-EDCARS shows Session only (its own section). The lifetime tabs below are
-kept but not drawn: the journal history scan still records them, and the
-carrier's figures are drawn in Fleet as Carrier Log (carrier_log).
+    Session   this session's running totals
+    Career    Summary · Combat · Explore · Exobio · Mining · Trade · Credits ·
+              PPlay, from the journal history scan
+
+The carriers' lifetime figures are drawn in Fleet as Carrier Log (carrier_log).
 """
 from __future__ import annotations
 
@@ -10,7 +13,19 @@ from core.summary_model import career_sections, session_sections
 from core.windows import R, Tab, cr as _fmt_credits, num as _fmt
 
 #: (title, id) of the tabs drawn.
-TABS = [("Session", "session")]
+TABS = [("Session", "session"), ("Career", "career")]
+
+#: (title, id) of Career's pages.
+CAREER_PAGES = [
+    ("Summary", "summary"),
+    ("Combat",  "combat"),
+    ("Explore", "explore"),
+    ("Exobio",  "exobio"),
+    ("Mining",  "mining"),
+    ("Trade",   "trade"),
+    ("Credits", "credits"),
+    ("PPlay",   "powerplay"),
+]
 
 #: (title, id) of every tab the lifetime scan fills, drawn or not.
 ALL_TABS = [
@@ -153,6 +168,22 @@ def _combat(core, cmb, bank, combat, finance) -> list:
 
 # ── Explore ───────────────────────────────────────────────────────────────
 
+def sol_rows(core) -> list:
+    """Furthest from and closest to Sol, from the history scan."""
+    hist = (getattr(core, "_plugins", None) or {}).get("journal_history")
+    sol = ((getattr(hist, "results", None) or {}).get("sol") or {}) if hist else {}
+    if sol.get("furthest") is None and sol.get("closest") is None:
+        return []
+    try:
+        from edcmdr_core.sol import fmt_near
+    except ImportError:
+        fmt_near = _fmt_distance
+    return [R.kv("Furthest from Sol", _fmt_distance(sol.get("furthest"))
+                 if sol.get("furthest") is not None else "—"),
+            R.kv("Closest to Sol", fmt_near(sol.get("closest"))
+                 if sol.get("closest") is not None else "—")]
+
+
 def _explore(core, expl, carto, career) -> list:
     # Journal-derived FSS/DSS counts are authoritative — the
     # Statistics Planets_Scanned_To_Level_2/3 fields are unreliable.
@@ -173,6 +204,9 @@ def _explore(core, expl, carto, career) -> list:
                              or carto.get("sold_total"))),
         R.kv("Highest payout", _fmt_credits(expl.get("Highest_Payout"))),
     ]
+    if expl.get("Greatest_Distance_From_Start"):
+        rows.append(R.kv("Furthest from start", _fmt_distance(expl.get("Greatest_Distance_From_Start"))))
+    rows += sol_rows(core)
     for key, label in (
         ("elw",           "Earth-likes"),
         ("water_world",   "Water worlds"),
@@ -570,8 +604,11 @@ def all_tabs(core) -> list[Tab]:
 
 
 def tabs(core) -> list[Tab]:
-    """The tabs drawn: Session."""
-    return [Tab("session", "Session", _session(core))]
+    """The tabs drawn: Session, and Career with its pages."""
+    by_id = {t.id: t for t in all_tabs(core)}
+    pages = [Tab(key, title, by_id[key].rows) for title, key in CAREER_PAGES if key in by_id]
+    return [Tab("session", "Session", by_id["session"].rows),
+            Tab("career", "Career", [], pages=pages)]
 
 
 def carrier_log(core) -> Tab | None:

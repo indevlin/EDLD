@@ -10,7 +10,7 @@ BLOCK_DISPLAY = {
     "exploration":  "Exploration / Exobiology",
     "navigation":   "Navigation",
     "ship_info":    "Ship",
-    "career":       "Session",
+    "career":       "Statistics",
     "objectives":   "Objectives",
     "mining":       "Mining",
     "surface":      "Surface",

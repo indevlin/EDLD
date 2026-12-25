@@ -182,7 +182,7 @@ python edld.py [-p PROFILE] [-t] [-d | --debug]
 
 | Flag | Description |
 |------|-------------|
-| `-p`, `--config_profile` | Load a named config profile |
+| `-p`, `--config_profile` | Load a named config profile, whatever was switched to last |
 | `-t`, `--test` | Re-route Discord output to terminal instead of sending to webhook |
 | `--debug` | Write the diagnostic log: errors, warnings and debug lines |
 | `-d`, `--trace` | Write the diagnostic log with trace detail as well, and echo routine lines to the terminal |
@@ -385,7 +385,9 @@ Discord.UserID = 123456789012345678
 UI.Theme = "default-green"
 ```
 
-Load explicitly with `-p MyProfile`, or name the profile after your commander name for automatic selection at startup.
+**File → Profiles…** (terminal: **Profiles** in the `Ctrl+P` palette) lists them, with the one running marked, and makes new ones: empty, a copy of the one picked (change just its journal folder or API keys afterwards), or a copy of the global settings. It deletes any but the one running, and switches: EDLD remembers the choice in `[Profiles] Last` and restarts in it. A switch always restarts, because the journal folder, the paired devices' server and every component's settings are read once, at start. Options, while a profile runs, saves into that profile.
+
+EDLD starts in the profile given with `-p MyProfile`; else the last one switched to (`[Profiles] Last`, `"Default"` for the global settings alone); else the profile named after your commander; else the global settings.
 
 Multiple profiles coexist in the same config file — useful for multi-account setups:
 
@@ -841,8 +843,15 @@ Three sections are covered in full beside the feature they configure:
 | `WarnWrongTarget` | `true` | Say when the system targeted is not the next on EDLD's route (one further along is taken as deliberate) |
 | `CheckPermits` | `true` | Look every plotted route's systems up on Spansh for permit locks |
 | `SurveyArrival` | `true` | On arriving at a survey stop, say what is left to do there |
+| `MarkUndiscovered` | `true` | Mark route systems Spansh holds no scans for with ✧ — likely undiscovered. A system discovered but never uploaded is marked too |
 
 On the **Routes** tab in Options.
+
+### Carrier routes and plotting to a carrier
+
+The Navigation window has a **Fleet Carrier** tab, and a **Squadron Carrier** tab once the game has shown EDLD the squadron carrier's management screen (it does so only for a commander allowed to manage it). Each plots that carrier's route and keeps it, in `<cmdr>/data/navigation.carriers.json`, apart from the route you fly: the tab shows it with the carrier's place on it and its next jump, with **Copy Next** and **Clear Route**. A route stays until cleared, replaced by another plot, or the carrier arrives at its end.
+
+The **Route** tab has a button for each place a carrier is or is going: **Plot to Carrier**, **…'s jump** while a jump is scheduled, **…'s route end** when it has a stored route, and the same for the squadron carrier. Each plots the quickest route there from where you are: Spansh's exact route, the same using neutron and white-dwarf boosts, and the neutron router are tried at once and the one with the fewest jumps is kept, the shorter on a tie. The Route tab says it is calculating meanwhile, then which won and what the others came to.
 
 <div align="center">
 <img src="../images/options/gui-routes.png" alt="Options → Routes, desktop window" width="640"/>

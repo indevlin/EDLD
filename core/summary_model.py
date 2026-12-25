@@ -300,6 +300,15 @@ def career_sections(core) -> list[dict]:
     if expl_s.get("Greatest_Distance_From_Start"):
         rows.append(_row("Furthest from start",
                          _dist(expl_s.get("Greatest_Distance_From_Start"))))
+    sol = r.get("sol") or {}
+    if sol.get("furthest") is not None:
+        rows.append(_row("Furthest from Sol", _dist(sol["furthest"])))
+    if sol.get("closest") is not None:
+        try:
+            from edcmdr_core.sol import fmt_near
+            rows.append(_row("Closest to Sol", fmt_near(sol["closest"])))
+        except ImportError:
+            rows.append(_row("Closest to Sol", _dist(sol["closest"])))
     sections["Overview"] = rows
 
     # ── Combat ────────────────────────────────────────────────────────────
