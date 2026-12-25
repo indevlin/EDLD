@@ -251,3 +251,57 @@ def test_from_source_the_script_is_started_again(monkeypatch, tmp_path):
         assert S._restart[1:] == [str(script.resolve()), "--debug"]
     finally:
         S._restart.clear()
+
+
+def test_a_forced_update_reinstalls_a_rebuild_of_the_same_version(install_dir, monkeypatch):
+    # A second release on the same day keeps the version and replaces the files.
+    key, info, opener = _release("20261225", b"rebuilt program")
+    monkeypatch.setattr(S, "TRUSTED_KEYS", (key,))
+    monkeypatch.setattr(S, "release_info", lambda repo: info)
+    real = S.prepare
+    monkeypatch.setattr(S, "prepare", lambda i, progress=None: real(i, progress, opener=opener))
+    assert S.update_now("r", "20261225") == "EDLD v20261225 is the latest."
+    assert install_dir.read_bytes() == b"old program"
+    assert S.update_now("r", "20261225", force=True) == "Reinstalled v20261225."
+    assert install_dir.read_bytes() == b"rebuilt program"
+
+
+def test_a_forced_update_installs_the_latest_even_when_it_is_older(install_dir, monkeypatch):
+    key, info, opener = _release("20261224", b"latest program")
+    monkeypatch.setattr(S, "TRUSTED_KEYS", (key,))
+    monkeypatch.setattr(S, "release_info", lambda repo: info)
+    real = S.prepare
+    monkeypatch.setattr(S, "prepare", lambda i, progress=None: real(i, progress, opener=opener))
+    assert S.update_now("r", "20261225", force=True) == "Updated to v20261224."
+    assert install_dir.read_bytes() == b"latest program"
+
+
+def test_the_force_update_dialog_reinstalls_this_version(monkeypatch):
+    import os
+    import time
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from gui.update_dialog import UpdateDialog
+    QApplication.instance() or QApplication([])
+    calls = []
+    monkeypatch.setattr(S, "blocked", lambda: "")
+    monkeypatch.setattr(S, "release_info", lambda repo: {"version": "20261225", "notes": "",
+                                                         "assets": {}})
+    monkeypatch.setattr(S, "prepare", lambda info, progress=None: calls.append("prepare") or "st")
+    monkeypatch.setattr(S, "install", lambda staged: calls.append("install") or Path("EDLD"))
+    monkeypatch.setattr(S, "restart_on_exit", lambda program: calls.append(("restart", program)))
+    closed = []
+    dlg = UpdateDialog(None, "r", "20261225", None, force=True,
+                       on_installed=lambda: closed.append(1))
+
+    def wait(cond):
+        end = time.monotonic() + 5
+        while not cond() and time.monotonic() < end:
+            QApplication.processEvents()
+            time.sleep(0.01)
+        assert cond()
+    wait(dlg._go.isEnabled)
+    dlg._start()
+    wait(lambda: closed)
+    assert calls == ["prepare", "install", ("restart", Path("EDLD"))]
