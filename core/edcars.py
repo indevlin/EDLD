@@ -279,9 +279,9 @@ SECTIONS: tuple[Section, ...] = (
         columns=(40, 60),
     ),
     Section(
-        "session", "Session",
-        parts=(Part("career", title="Session", groups=("session",), tabs=False),),
-        groups=("session",),
+        "session", "Statistics",
+        parts=(Part("career", title="Statistics", groups=("session", "career")),),
+        groups=("session", "career"),
     ),
 )
 
@@ -445,22 +445,9 @@ def location_text(state) -> str:
 
 
 def vessel_text(state) -> str:
-    mode = str(getattr(state, "vessel_mode", "ship") or "ship").lower()
-    if mode == "on_foot":
-        suit = str(getattr(state, "suit_name", "") or "")
-        return suit or "On foot"
-    if mode == "srv":
-        srv = str(getattr(state, "srv_type", "") or "")
-        return srv or "SRV"
-    if getattr(state, "cmdr_in_slf", False):
-        return "Fighter"
-    name = str(getattr(state, "ship_name", "") or "")
-    ident = str(getattr(state, "ship_ident", "") or "")
-    kind = str(getattr(state, "pilot_ship", "") or "")
-    named = f"{name} ({ident})" if name and ident else (name or ident)
-    if named and kind:
-        return f"{named} · {kind}"
-    return named or kind
+    """What the commander is in (core/vessel.py, shared with the Command panel)."""
+    from core.vessel import strip_text
+    return strip_text(state)
 
 
 def cargo_text(state) -> str:
@@ -471,7 +458,8 @@ def cargo_text(state) -> str:
     if mode == "srv":
         from data.ships import srv_cargo_capacity
         used = int(getattr(state, "srv_cargo_count", 0) or 0)
-        cap = srv_cargo_capacity(str(getattr(state, "srv_type", "") or ""))
+        cap = srv_cargo_capacity(str(getattr(state, "srv_type_id", "")
+                                     or getattr(state, "srv_type", "") or ""))
         return f"{used:,}/{cap:,} t" if cap else f"{used:,} t"
     items = getattr(state, "cargo_items", None) or {}
     used = sum(int((v or {}).get("count", 0) or 0) for v in items.values())

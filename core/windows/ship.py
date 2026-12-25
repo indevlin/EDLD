@@ -136,7 +136,10 @@ def cargo(core) -> Tab:
     if srv_deployed(s):
         srv_items = getattr(s, "srv_cargo_items", None) or {}
         srv_used = int(getattr(s, "srv_cargo_count", 0) or 0)
-        rows += [R.kv("", ""), R.hdr("SRV"), _table(), R.rule()]
+        from data.ships import resolve_vehicle_name
+        vehicle = resolve_vehicle_name(getattr(s, "srv_type_id", "") or "",
+                                       getattr(s, "srv_type", "") or "") or "SRV"
+        rows += [R.kv("", ""), R.hdr(vehicle), _table(), R.rule()]
         srv_total = _hold(rows, srv_items, ctx, illegal)
         tonnage = srv_tonnage(srv_used, srv_cargo_capacity(getattr(s, "srv_type", "")))
         if srv_items:

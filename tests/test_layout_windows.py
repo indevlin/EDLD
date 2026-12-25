@@ -1570,7 +1570,8 @@ def test_resuming_in_an_srv_sets_the_vessel_mode():
         pass
 
     assert state.vessel_mode == "srv"
-    assert state.srv_type == "SRV Rhino"
+    assert state.srv_type == "Rhino"
+    assert state.srv_type_id == "mev_rhino"
 
 
 def test_resuming_in_the_ship_still_sets_ship_mode():

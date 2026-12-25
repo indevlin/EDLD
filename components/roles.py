@@ -21,6 +21,7 @@ class RolesPlugin(BasePlugin):
     PLUGIN_VERSION = "1.0.0"
     PLUGIN_DESCRIPTION = "Each ship's role, and what the Role slot on the rail shows."
     SUBSCRIBED_EVENTS = ["Loadout", "ShipyardSwap", "LoadGame", "LaunchSRV", "DockSRV",
+                         "LaunchVessel", "DockVessel",
                          "Disembark", "Embark"]
 
     def on_load(self, core) -> None:

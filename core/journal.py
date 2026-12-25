@@ -706,17 +706,18 @@ def bootstrap_hull(state: MonitorState, journal_dir: Path, trace_mode: bool = Fa
     current = None
     in_srv = False
     for fname, je in idx.events(RESET_EVENTS | DAMAGE_EVENTS |
-                                {"DockSRV", "LaunchSRV", "LoadGame", "Repair"},
+                                {"DockSRV", "LaunchSRV", "DockVessel", "LaunchVessel",
+                                 "LoadGame", "Repair"},
                                 newest_first=True):
         if fname != current:
             current = fname
             in_srv = (fname == newest and getattr(state, "vessel_mode", "ship") == "srv")
         ev = je.get("event")
 
-        if ev == "DockSRV":
+        if ev in ("DockSRV", "DockVessel"):
             in_srv = True
             continue
-        if ev in ("LaunchSRV", "LoadGame"):
+        if ev in ("LaunchSRV", "LaunchVessel", "LoadGame"):
             in_srv = False
             continue
 

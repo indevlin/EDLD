@@ -7,7 +7,7 @@ import re
 
 from core.plugin_loader import BasePlugin
 from core.state import RANK_NAMES
-from data.ships import SRV_TYPE_NAMES, is_suit, resolve_vehicle_name, suit_display
+from data.ships import SRV_TYPE_NAMES, is_suit, resolve_vehicle_name, srv_type_id, suit_display
 from core.emit import Terminal
 
 
@@ -70,6 +70,8 @@ class CommanderPlugin(BasePlugin):
         "ShieldState",            # shield up/down — ship or suit
         "LaunchSRV",              # player entered SRV
         "DockSRV",                # player returned to ship from SRV
+        "LaunchVessel",           # ... the Nomad: "VesselType" for "SRVType"
+        "DockVessel",
         "Disembark",              # player went on foot
         "Embark",                 # player entered SRV or ship from on foot
         "SuitLoadout",            # suit and loadout name when on foot
@@ -200,6 +202,28 @@ class CommanderPlugin(BasePlugin):
             pass
         return True
 
+    # ── surface vehicles ─────────────────────────────────────────────────
+    # Launch and dock events name the vehicle and its ID; Embark carries only
+    # the ID, so the ID names it there.
+
+    @property
+    def _vehicle_ids(self) -> dict:
+        ids = self.__dict__.get("_vehicle_id_map")
+        if ids is None:
+            ids = self.__dict__["_vehicle_id_map"] = {}
+        return ids
+
+    def _note_vehicle_id(self, vid, raw, localised) -> None:
+        if vid is not None and (raw or localised):
+            self._vehicle_ids[vid] = (str(raw or "").lower(), localised or "")
+
+    @staticmethod
+    def _board_vehicle(state, raw, localised) -> None:
+        state.vessel_mode = "srv"
+        state.srv_type_id = srv_type_id(raw) or str(raw or "").lower()
+        state.srv_type    = resolve_vehicle_name(raw, localised) or "SRV"
+        state.srv_hull    = 100
+
     def on_event(self, event: dict, state) -> None:
         core    = self.core
         gq      = core.gui_queue
@@ -268,10 +292,7 @@ class CommanderPlugin(BasePlugin):
                 # "PROCURATOR (AN-PRO) · $ExplorationSuit_Class1_Name;".
                 on_foot = is_suit(raw_ship)
                 if raw_ship.lower() in SRV_TYPE_NAMES:
-                    state.vessel_mode = "srv"
-                    state.srv_type    = (event.get("Ship_Localised")
-                                         or resolve_vehicle_name(raw_ship))
-                    state.srv_hull    = 100
+                    self._board_vehicle(state, raw_ship, event.get("Ship_Localised"))
                 elif not on_foot:
                     state.pilot_ship = (event.get("Ship_Localised")
                                         or event.get("Ship"))
@@ -293,10 +314,12 @@ class CommanderPlugin(BasePlugin):
                 if on_foot:
                     state.vessel_mode  = "on_foot"
                     state.srv_type     = ""
+                    state.srv_type_id  = ""
                     state.suit_name    = suit_display(raw_ship, event.get("Ship_Localised"))
                 elif state.vessel_mode != "srv":
                     state.vessel_mode  = "ship"
                     state.srv_type     = ""
+                    state.srv_type_id  = ""
                     state.srv_hull     = 100
                 if not on_foot:
                     state.suit_name = ""
@@ -423,17 +446,21 @@ class CommanderPlugin(BasePlugin):
                 state.ship_hull = 100
                 if gq: gq.put(("vessel_update", None))
 
-            case "LaunchSRV":
-                state.vessel_mode = "srv"
-                state.srv_type    = (event.get("SRVType_Localised")
-                                     or resolve_vehicle_name(event.get("SRVType", ""))
-                                     or "SRV")
-                state.srv_hull    = 100
+            case "LaunchSRV" | "LaunchVessel":
+                raw = event.get("SRVType") or event.get("VesselType") or ""
+                loc = event.get("SRVType_Localised") or event.get("VesselType_Localised")
+                self._note_vehicle_id(event.get("ID"), raw, loc)
+                if event.get("PlayerControlled", True):
+                    self._board_vehicle(state, raw, loc)
                 if gq: gq.put(("vessel_update", None))
 
-            case "DockSRV":
+            case "DockSRV" | "DockVessel":
+                self._note_vehicle_id(event.get("ID"),
+                                      event.get("SRVType") or event.get("VesselType") or "",
+                                      event.get("SRVType_Localised") or event.get("VesselType_Localised"))
                 state.vessel_mode = "ship"
                 state.srv_type    = ""
+                state.srv_type_id = ""
                 state.srv_hull    = 100
                 if gq: gq.put(("vessel_update", None))
 
@@ -445,7 +472,12 @@ class CommanderPlugin(BasePlugin):
 
             case "Embark":
                 if event.get("SRV"):
-                    state.vessel_mode = "srv"
+                    raw, loc = self._vehicle_ids.get(event.get("ID"),
+                                                     (state.srv_type_id, state.srv_type))
+                    if raw or loc:
+                        self._board_vehicle(state, raw, loc)
+                    else:
+                        state.vessel_mode = "srv"
                 elif not event.get("Taxi"):
                     state.vessel_mode  = "ship"
                     state.suit_name    = ""

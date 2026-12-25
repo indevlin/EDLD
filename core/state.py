@@ -391,7 +391,8 @@ class MonitorState:
 
         # ── Vehicle / on-foot state ────────────────────────────────────────
         self.vessel_mode:     str  = "ship"
-        self.srv_type:        str  = ""
+        self.srv_type:        str  = ""   # display name: "Nomad"
+        self.srv_type_id:     str  = ""   # journal id: "lander01"
         self.srv_hull:        int  = 100
         self.suit_name:       str  = ""
         self.suit_loadout:    str  = ""

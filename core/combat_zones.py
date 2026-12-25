@@ -182,7 +182,7 @@ class Tracker:
             self.on_foot = False
             if not event.get("SRV"):
                 self.out = False
-        elif name == "LaunchSRV":
+        elif name in ("LaunchSRV", "LaunchVessel"):
             self._leave_ship()
         elif name == "Bounty":
             if self.out:

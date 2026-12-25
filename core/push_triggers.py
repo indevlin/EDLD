@@ -7,7 +7,7 @@ PUSH_EVENTS = frozenset({
     "StartJump",                   # Hyperspace only, see is_push
     "FSDJump", "CarrierJump", "Location",
     "ShipyardSwap", "ShipyardNew",
-    "LaunchSRV", "DockSRV", "SRVDestroyed",
+    "LaunchSRV", "DockSRV", "LaunchVessel", "DockVessel", "SRVDestroyed",
     "LaunchFighter", "DockFighter", "FighterDestroyed",
     "Died",
     "Loadout",

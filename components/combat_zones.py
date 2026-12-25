@@ -21,7 +21,7 @@ class CombatZonesPlugin(BasePlugin):
                          "SupercruiseDestinationDrop", "ApproachSettlement", "Disembark",
                          "Embark", "DropshipDeploy", "FactionKillBond", "Died",
                          "ShieldState", "Backpack", "BackpackChange", "UseConsumable",
-                         "SuitLoadout", "Promotion", "LaunchSRV", "Bounty", "CommitCrime"]
+                         "SuitLoadout", "Promotion", "LaunchSRV", "LaunchVessel", "Bounty", "CommitCrime"]
 
     def on_load(self, core) -> None:
         self.core = core

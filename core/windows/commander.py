@@ -15,16 +15,10 @@ def headers(core) -> tuple[str, str]:
     the squadron."""
     s = core.state
     name = getattr(s, "pilot_name", "") or ""
-    mode = getattr(s, "vessel_mode", "ship")
     if name:
-        if mode == "on_foot":
-            suit = (getattr(s, "suit_name", "") or "").upper() or "ON FOOT"
-            detail = (getattr(s, "suit_loadout", "") or "").upper()
-            hdr1 = f"CMDR {name} - {detail} ({suit})" if detail else f"CMDR {name} - {suit}"
-        elif mode == "srv":
-            hdr1 = f"CMDR {name} - {(getattr(s, 'srv_type', '') or '').upper() or 'SRV'}"
-        else:
-            hdr1 = f"CMDR {name}" + (" [IN FIGHTER]" if getattr(s, "cmdr_in_slf", False) else "")
+        from core.vessel import title_text
+        aboard = title_text(s)
+        hdr1 = f"CMDR {name} - {aboard}" if aboard else f"CMDR {name}"
     else:
         hdr1 = "COMMANDER"
     sq_rank = getattr(s, "pilot_squadron_rank", "") or ""

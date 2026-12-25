@@ -402,10 +402,10 @@ def normalise_ship_name(raw: str | None) -> str | None:
 #: journal, and they are not guessable: "testbuggy" is the Scarab, named that
 #: since 2015.  Title-casing the raw id put "Testbuggy" on screen.
 SRV_TYPE_NAMES = {
-    "testbuggy":               "SRV Scarab",
-    "combat_multicrew_srv_01": "SRV Scorpion",
-    "lander01":                "SRV Nomad",
-    "mev_rhino":               "SRV Rhino",
+    "testbuggy":               "Scarab",
+    "combat_multicrew_srv_01": "Scorpion",
+    "lander01":                "Nomad",
+    "mev_rhino":               "Rhino",
 }
 
 
@@ -440,6 +440,7 @@ SRV_CARGO_CAPACITY = {
 #: Reverse of SRV_TYPE_NAMES, so a capacity can be found from a display name
 #: when only that was recorded.
 _SRV_NAME_TO_ID = {v.lower(): k for k, v in SRV_TYPE_NAMES.items()}
+_SRV_NAME_TO_ID.update({f"srv {v.lower()}": k for k, v in SRV_TYPE_NAMES.items()})
 
 
 def srv_cargo_capacity(vehicle: str) -> int:
@@ -452,16 +453,27 @@ def srv_cargo_capacity(vehicle: str) -> int:
     return SRV_CARGO_CAPACITY.get(_SRV_NAME_TO_ID.get(key, ""), 0)
 
 
-def resolve_vehicle_name(raw: str) -> str:
-    """Display name for a surface vehicle, from its journal type id.
+def resolve_vehicle_name(raw: str, localised: str = "") -> str:
+    """Display name for a surface vehicle: "Scarab", "Nomad", "Rhino".
 
-    Prefer the journal's own ``*_Localised`` field where one is present; this
-    is for the paths that only see the raw id.
+    A known type id names it; an unknown one takes the journal's localised
+    name without the game's "SRV " in front, then the id title-cased.
     """
     key = (raw or "").lower().strip()
     if key in SRV_TYPE_NAMES:
         return SRV_TYPE_NAMES[key]
+    loc = str(localised or "").strip()
+    if loc and not loc.startswith("$"):
+        return loc[4:].strip() if loc.lower().startswith("srv ") and len(loc) > 4 else loc
     return key.replace("_", " ").title() if key else ""
+
+
+def srv_type_id(vehicle: str) -> str:
+    """The journal type id for a surface vehicle's id or display name, or ""."""
+    key = (vehicle or "").lower().strip()
+    if key in SRV_TYPE_NAMES:
+        return key
+    return _SRV_NAME_TO_ID.get(key, "")
 
 
 def is_srv_type(vehicle_type: str) -> bool:

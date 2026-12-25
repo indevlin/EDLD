@@ -96,6 +96,9 @@ def _target_row(r: dict, target) -> tuple[str, str]:
     return label, f"on {target.body_name}" if target.body_name else "no position"
 
 
+#: The Nomad's launch and dock events, as the SRVs'.
+_VEHICLE_EVENT = {"LaunchVessel": "LaunchSRV", "DockVessel": "DockSRV"}
+
 class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
     PLUGIN_NAME        = "surface_mining"
     ACTIVITY_TAB_TITLE = "Survey"
@@ -116,7 +119,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         "Liftoff",
         "SupercruiseExit",
         "LaunchSRV",         # into an SRV: the Surface panel's situation
+        "LaunchVessel",      # ... the Nomad
         "DockSRV",           # back aboard the ship
+        "DockVessel",
         "Disembark",         # out on foot: from the SRV, the parking pin
         "Embark",            # back in the SRV or a ship: the pin goes
         "Died",
@@ -299,9 +304,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             if name == "ApproachBody" and (self._system_address, self._body_id) != was:
                 self._ship_map_off = False
                 self.fetch_body()
-        elif name in ("LaunchSRV", "DockSRV", "Disembark", "Embark", "Died",
-                      "Resurrect", "LoadGame"):
-            self._on_situation_event(name, event, state)
+        elif name in ("LaunchSRV", "DockSRV", "LaunchVessel", "DockVessel", "Disembark",
+                      "Embark", "Died", "Resurrect", "LoadGame"):
+            self._on_situation_event(_VEHICLE_EVENT.get(name, name), event, state)
         elif name == "ScanOrganic":
             self._on_sample(event, state)
         elif name in ("Bounty", "FactionKillBond", "UnderAttack", "ShieldState", "CommitCrime"):
@@ -331,10 +336,9 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         st = getattr(getattr(self, "_core", None), "state", None)
         vm = getattr(st, "vessel_mode", "") or ""
         if vm == "srv":
-            from data.ships import SRV_TYPE_NAMES
-            shown = getattr(st, "srv_type", "") or ""
-            ids = {v: k for k, v in SRV_TYPE_NAMES.items()}
-            return modes.srv_situation(ids.get(shown, ""))
+            from data.ships import srv_type_id
+            raw = getattr(st, "srv_type_id", "") or srv_type_id(getattr(st, "srv_type", "") or "")
+            return modes.srv_situation(raw)
         if vm == "on_foot":
             return "foot"
         return "ship"
@@ -549,7 +553,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         if name == "LaunchSRV":
             self._clear_pin()
             self._set_ship_pin(state)
-            self._srv_situation = modes.srv_situation(event.get("SRVType", ""))
+            self._srv_situation = modes.srv_situation(event.get("SRVType")
+                                                      or event.get("VesselType") or "")
             self._enter(self._srv_situation, state)
         elif name == "DockSRV":
             self._clear_pin()
