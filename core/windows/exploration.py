@@ -20,16 +20,18 @@ _TYPE_ABBR = {
 
 
 def ring_rows(ring: dict, body: dict | None, spots: list) -> list:
-    """A ring under its planet: its class, and its hotspots beneath it. ``body``
-    is the ring's own scan, when there is one."""
-    code = ring["type"] or "?"
+    """A ring indented under its planet, as its biology is: its name without
+    the planet's, its class, and its hotspots beneath it. ``body`` is the
+    ring's own scan, when there is one."""
+    parts = str(ring["short"] or ring["name"]).split()
+    name = " ".join(parts[-2:]) if len(parts) >= 2 and parts[-1] == "Ring" else ring["short"]
     mark = markers(body) if body else ""
     val = cr(body["value_now"]) if body else ""
-    rows = [R.kv(f"{ring['short']:<8} {code:<6} {mark}".rstrip(), val,
+    rows = [R.kv(f"    {name}  {ring['type'] or '?'}  {mark}".rstrip(), val,
                  "val dim" if body and body["mapped"] else "val")]
     if spots:
-        rows.append(R.text("    " + "  ·  ".join(f"{h['commodity_display']} ×{h['count']}"
-                                                for h in spots), "dim"))
+        rows.append(R.text("        " + "  ·  ".join(f"{h['commodity_display']} ×{h['count']}"
+                                                    for h in spots), "dim"))
     return rows
 
 

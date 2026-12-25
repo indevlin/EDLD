@@ -55,9 +55,10 @@ def test_rings_are_listed_under_their_planet_with_their_class(tmp_path, monkeypa
               _gas_giant(20, 5, "Sudarsky class III gas giant", [("A", "eRingClass_Metalic")]))
     keys = [r[1] for r in v["rows"] if r[0] == "kv"]
     i = next(n for n, k in enumerate(keys) if k.startswith("4 ") and "GGa" in k)
-    assert keys[i + 1].split()[:4] == ["4", "A", "Ring", "Metal-Rich"]
-    assert keys[i + 2].split()[:4] == ["4", "B", "Ring", "Icy"]
-    assert any(k.split()[:4] == ["5", "A", "Ring", "Metallic"] for k in keys)
+    assert keys[i + 1].startswith("    A Ring") and keys[i + 1].split()[:3] == ["A", "Ring", "Metal-Rich"]
+    assert keys[i + 2].startswith("    B Ring") and keys[i + 2].split()[:3] == ["B", "Ring", "Icy"]
+    j = next(n for n, k in enumerate(keys) if k.startswith("5 "))
+    assert keys[j + 1].split()[:3] == ["A", "Ring", "Metallic"]
     assert "3 rings · 1 icy" in v["summary"]
 
 
@@ -68,7 +69,7 @@ def test_a_scanned_ring_is_one_row_with_its_class_not_a_question_mark(tmp_path, 
                "BodyName": f"{SYS} 4 B Ring", "ProbesUsed": 1, "EfficiencyTarget": 0})
     keys = [r[1] for r in v["rows"] if r[0] == "kv"]
     rings = [k for k in keys if "Ring" in k]
-    assert len(rings) == 1 and rings[0].split()[3] == "Icy" and "?" not in rings[0]
+    assert len(rings) == 1 and rings[0].split()[2] == "Icy" and "?" not in rings[0]
     assert "✓" in rings[0]
     assert any("GGw" in k for k in keys)
 
@@ -80,6 +81,7 @@ def test_a_rings_hotspots_are_one_line_beneath_it(tmp_path, monkeypatch):
     rows = v["rows"]
     i = next(n for n, r in enumerate(rows) if r[0] == "kv" and "B Ring" in r[1])
     assert rows[i + 1][0] == "text" and rows[i + 1][1].strip() == "Tritium ×2  ·  Bromellite ×1"
+    assert rows[i + 1][1].startswith("        ") and rows[i][1].startswith("    B Ring")
 
 
 def test_no_rings_no_ring_rows(tmp_path, monkeypatch):
