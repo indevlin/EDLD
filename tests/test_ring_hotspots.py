@@ -60,7 +60,7 @@ def plugin(tmp_path, monkeypatch):
 def test_names_and_classes():
     assert RH.split_ring("Col 285 Sector KZ-C c14-15 3 A Ring") == ("Col 285 Sector KZ-C c14-15 3", "A")
     assert RH.split_ring("Borann A 2") == ("", "")
-    assert RH.ring_type("eRingClass_MetalRich") == "Metal Rich"
+    assert RH.ring_type("eRingClass_MetalRich") == "Metal-Rich"
     assert RH.ring_type("eRingClass_Metalic") == "Metallic"
     assert RH.reserve_level("MajorResources") == "Major"
     assert RH.commodity_display("LowTemperatureDiamond") == "Low Temperature Diamonds"
@@ -328,3 +328,25 @@ def test_tui_mining_block_tabs_filter_and_edit(plugin):
 
     asyncio.run(run())
     assert seen == {"rows": 2, "filtered": 1, "screen": True, "add": True}
+
+
+def test_ring_classes_have_one_name_each():
+    assert RH.RING_TYPE_LEVELS == ("Metallic", "Metal-Rich", "Icy", "Rocky")
+    for raw, want in (("eRingClass_Metalic", "Metallic"), ("eRingClass_Metallic", "Metallic"),
+                      ("eRingClass_MetalRich", "Metal-Rich"), ("Metal Rich", "Metal-Rich"),
+                      ("metal-rich", "Metal-Rich"), ("Metal-Rich", "Metal-Rich"),
+                      ("eRingClass_Icy", "Icy"), ("ROCKY", "Rocky"), ("Lava", ""), ("", "")):
+        assert RH.ring_type(raw) == want, raw
+
+
+def test_stored_metal_rich_is_renamed(tmp_path):
+    import sqlite3
+    db = RH.HotspotDB(tmp_path / "h.db")
+    db.observe(system_name="S", body_name="S 1", ring="A", commodity="Platinum", count=1)
+    db.close()
+    conn = sqlite3.connect(tmp_path / "h.db")
+    conn.execute("UPDATE hotspots SET ring_type='Metal Rich'")
+    conn.commit()
+    conn.close()
+    again = RH.HotspotDB(tmp_path / "h.db")
+    assert {h["ring_type"] for h in again.all_hotspots()} == {"Metal-Rich"}

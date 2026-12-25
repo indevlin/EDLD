@@ -55,9 +55,9 @@ def test_rings_are_listed_under_their_planet_with_their_class(tmp_path, monkeypa
               _gas_giant(20, 5, "Sudarsky class III gas giant", [("A", "eRingClass_Metalic")]))
     keys = [r[1] for r in v["rows"] if r[0] == "kv"]
     i = next(n for n, k in enumerate(keys) if k.startswith("4 ") and "GGa" in k)
-    assert keys[i + 1].split()[:4] == ["4", "A", "Ring", "MR"]
+    assert keys[i + 1].split()[:4] == ["4", "A", "Ring", "Metal-Rich"]
     assert keys[i + 2].split()[:4] == ["4", "B", "Ring", "Icy"]
-    assert any(k.split()[:4] == ["5", "A", "Ring", "Metal"] for k in keys)
+    assert any(k.split()[:4] == ["5", "A", "Ring", "Metallic"] for k in keys)
     assert "3 rings · 1 icy" in v["summary"]
 
 

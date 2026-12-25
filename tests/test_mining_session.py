@@ -129,7 +129,7 @@ def test_reserve_level_captured_from_scan(plugin):
     "raw,expected",
     [
         ("eRingClass_Metalic", "Metallic"),      # the journal's one-l spelling
-        ("eRingClass_MetalRich", "Metal-rich"),
+        ("eRingClass_MetalRich", "Metal-Rich"),
         ("eRingClass_Icy", "Icy"),
         ("eRingClass_Rocky", "Rocky"),
     ],
@@ -476,3 +476,15 @@ def test_every_handled_event_is_subscribed():
     handled = set(_re.findall(r'case "(\w+)"', source))
     subscribed = set(mining.ActivityMiningPlugin.SUBSCRIBED_EVENTS)
     assert handled <= subscribed, f"handled but not subscribed: {handled - subscribed}"
+
+
+def test_ring_yields_saved_under_an_old_spelling_are_merged():
+    from components.mining import _merge_ring_names
+    got = _merge_ring_names({"Metal-rich": {"rocks": 2, "laser": {"Platinum": [2, 30.5]},
+                                            "cores": {}},
+                             "Metal-Rich": {"rocks": 1, "laser": {"Platinum": [1, 12.25]},
+                                            "cores": {"Painite": 1}},
+                             "Icy": {"rocks": 4, "laser": {}, "cores": {}}})
+    assert got == {"Metal-Rich": {"rocks": 3, "laser": {"Platinum": [3, 42.75]},
+                                  "cores": {"Painite": 1}},
+                   "Icy": {"rocks": 4, "laser": {}, "cores": {}}}

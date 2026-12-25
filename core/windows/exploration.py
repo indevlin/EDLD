@@ -17,14 +17,12 @@ _TYPE_ABBR = {
     "helium gas giant": "GGHe", "helium rich gas giant": "GGHeR", "water giant": "WG",
 }
 
-#: Ring class → the type column's abbreviation.
-_RING_ABBR = {"Icy": "Icy", "Metallic": "Metal", "Metal Rich": "MR", "Rocky": "Rocky"}
 
 
 def ring_rows(ring: dict, body: dict | None, spots: list) -> list:
     """A ring under its planet: its class, and its hotspots beneath it. ``body``
     is the ring's own scan, when there is one."""
-    code = _RING_ABBR.get(ring["type"], "?")
+    code = ring["type"] or "?"
     mark = markers(body) if body else ""
     val = cr(body["value_now"]) if body else ""
     rows = [R.kv(f"{ring['short']:<8} {code:<6} {mark}".rstrip(), val,

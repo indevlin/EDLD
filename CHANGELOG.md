@@ -7,10 +7,13 @@ Last updated: 20261225
 ## Unreleased
 
 ### Added: rings in the Exploration window
-- Each planet's rings are listed under it, with their class — Icy, Metal, MR or Rocky — from the planet's own scan, so a ring's class is known from the FSS before flying to it. A ring already mapped shows its class where it showed "?", and a ring not yet mapped is listed too.
+- Each planet's rings are listed under it, with their class — Metallic, Metal-Rich, Icy or Rocky — from the planet's own scan, so a ring's class is known from the FSS before flying to it. A ring already mapped shows its class where it showed "?", and a ring not yet mapped is listed too.
 - A mapped ring's hotspots, from Ring Hotspots, are on one line beneath it, most first: "Tritium ×2 · Bromellite ×1".
 - The summary line counts the system's rings and how many are icy, and so does the overlay's `system_exploration` panel.
 - Gas giants with water- or ammonia-based life, helium gas giants and water giants have their own abbreviations — GGw, GGa, GGHe, GGHeR, WG — instead of the first five letters of their name ("Gas g").
+
+### Changed: one name for each ring class
+- Ring classes are Metallic, Metal-Rich, Icy and Rocky everywhere: the Exploration window, Ring Hotspots, the hotspot table's choices, the survey sheet, the Mining window and its callouts. Ring Hotspots wrote "Metal Rich" and Mining "Metal-rich"; hotspots already saved are renamed, mining yields saved under "Metal-rich" are added to Metal-Rich's, and "Metal Rich" read back from the survey sheet becomes Metal-Rich. An EDLD before this one leaves a sheet row's Metal-Rich ring type blank rather than guessing it.
 
 ### Added: rename a profile
 - File → Profiles (and Profiles in the terminal's palette) renames the profile picked: its table in config.toml, in place, and its paired devices' directory, so EDAM stays paired. Renaming the running profile restarts EDLD and finishes the rename as it starts.

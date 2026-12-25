@@ -23,15 +23,18 @@ from core.surface_survey import canonical_commodity
 
 SCHEMA_VERSION = 1
 
-#: RingClass → display name.
+#: The ring classes, as EDLD names them everywhere.
+RING_TYPE_LEVELS = ("Metallic", "Metal-Rich", "Icy", "Rocky")
+
+#: RingClass, or any spelling of a name, without "eringclass_", spaces,
+#: hyphens or case → the name.
 RING_TYPES = {
-    "eringclass_icy":       "Icy",
-    "eringclass_metalic":   "Metallic",
-    "eringclass_metallic":  "Metallic",
-    "eringclass_metalrich": "Metal Rich",
-    "eringclass_rocky":     "Rocky",
+    "icy":       "Icy",
+    "metalic":   "Metallic",
+    "metallic":  "Metallic",
+    "metalrich": "Metal-Rich",
+    "rocky":     "Rocky",
 }
-RING_TYPE_LEVELS = ("Icy", "Metallic", "Metal Rich", "Rocky")
 
 #: ReserveLevel → display name.
 RESERVES = {
@@ -67,11 +70,13 @@ def _utcnow() -> str:
 
 
 def ring_type(raw) -> str:
-    """RingClass (``eRingClass_Metalic``) → ``Metallic``; display names pass."""
-    s = str(raw or "").strip()
-    if s in RING_TYPE_LEVELS:
-        return s
-    return RING_TYPES.get(s.lower(), "")
+    """RingClass (``eRingClass_Metalic``), or a name however spelled ("Metal
+    Rich", "metal-rich"), → its name: Metallic, Metal-Rich, Icy or Rocky; "" if
+    neither."""
+    k = re.sub(r"[\s_-]+", "", str(raw or "").lower())
+    if k.startswith("eringclass"):
+        k = k[len("eringclass"):]
+    return RING_TYPES.get(k, "")
 
 
 def reserve_level(raw) -> str:
@@ -173,6 +178,9 @@ class HotspotDB:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA busy_timeout=30000")
             conn.executescript(_SCHEMA)
+            for table in ("hotspots", "rings"):
+                conn.execute(f"UPDATE {table} SET ring_type='Metal-Rich' "
+                             "WHERE ring_type IN ('Metal Rich', 'Metal-rich', 'MetalRich')")
             conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES('schema_version', ?)",
                          (str(SCHEMA_VERSION),))
             conn.commit()

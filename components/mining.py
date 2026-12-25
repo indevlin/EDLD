@@ -94,16 +94,25 @@ def _ring_hotspot_name(event: dict) -> str:
     return spaced[:1].upper() + spaced[1:]
 
 
+def _merge_ring_names(stats: dict) -> dict:
+    """Ring yields saved under older spellings ("Metal-rich"), under the name."""
+    out: dict = {}
+    for kind, rec in (stats or {}).items():
+        to = out.setdefault(_ring_class(kind) or kind, {"rocks": 0, "laser": {}, "cores": {}})
+        to["rocks"] = to.get("rocks", 0) + int((rec or {}).get("rocks", 0) or 0)
+        for name, n in ((rec or {}).get("cores") or {}).items():
+            to.setdefault("cores", {})[name] = to.get("cores", {}).get(name, 0) + n
+        for name, (n, pct) in ((rec or {}).get("laser") or {}).items():
+            m = to.setdefault("laser", {}).setdefault(name, [0, 0.0])
+            m[0] += n
+            m[1] = round(m[1] + pct, 2)
+    return out
+
+
 def _ring_class(raw: str) -> str:
-    """Turn eRingClass_Metalic into "Metallic"."""
-    key = (raw or "").replace("eRingClass_", "").strip().lower()
-    return {
-        "metalic":   "Metallic",
-        "metallic":  "Metallic",
-        "metalrich": "Metal-rich",
-        "rocky":     "Rocky",
-        "icy":       "Icy",
-    }.get(key, key.title())
+    """Turn eRingClass_Metalic, or a name however spelled, into "Metallic"."""
+    from core.ring_hotspots import ring_type
+    return ring_type(raw) or (raw or "").replace("eRingClass_", "").strip().title()
 
 
 def _prospect_key(materials: list[dict]) -> tuple:
@@ -151,6 +160,7 @@ class ActivityMiningPlugin(BasePlugin, ActivityProviderMixin):
             self.ring_stats: dict = self.storage.read_json("ringstats") or {}
         except Exception:
             self.ring_stats = {}
+        self.ring_stats = _merge_ring_names(self.ring_stats)
         self._ring_stats_dirty = 0
 
     def _reset_counters(self) -> None:
@@ -350,7 +360,7 @@ class ActivityMiningPlugin(BasePlugin, ActivityProviderMixin):
                     site = self.mining_sites.get(ring) or {}
                     self.mining_body = ring
                     if site.get("ring_type"):
-                        self.ring_type = site["ring_type"]
+                        self.ring_type = _ring_class(site["ring_type"])
                     if site.get("reserves"):
                         self.reserve_level = site["reserves"]
                     if site.get("hotspots"):
@@ -508,7 +518,7 @@ class ActivityMiningPlugin(BasePlugin, ActivityProviderMixin):
     def ring_yields(self, ring_type: str, top: int = 4) -> tuple[list, list, int]:
         """This commander's laser yields in rings of a type — (mineral, share
         of rocks %, mean %) best first — its cores, and rocks prospected."""
-        rec = self.ring_stats.get(ring_type) or {}
+        rec = self.ring_stats.get(_ring_class(ring_type)) or {}
         rocks = int(rec.get("rocks") or 0)
         if not rocks:
             return [], [], 0
@@ -520,7 +530,7 @@ class ActivityMiningPlugin(BasePlugin, ActivityProviderMixin):
     def _ring_callout(self, ring: str, site: dict, state) -> None:
         if getattr(state, "in_preload", False) or not self._callout_settings().get("RingCallout", True):
             return
-        kind = site.get("ring_type") or ""
+        kind = _ring_class(site.get("ring_type") or "")
         parts = [kind or "ring type not scanned", site.get("reserves") or ""]
         spots = site.get("hotspots") or {}
         if spots:
