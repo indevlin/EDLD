@@ -712,6 +712,12 @@ class EdldWindow(QMainWindow):
         for block in self.findChildren(GuiBlock):
             block.redisplay()
 
+    def apply_header(self, header: str) -> None:
+        """EDCARS HEADER: the strip on two rows or one, as soon as it is chosen."""
+        shell = getattr(self, "_edcars", None)
+        if shell is not None:
+            shell.header.set_header(header)
+
     def apply_console(self, console: str) -> None:
         """Dress the window and its dialogs as ``console``, as soon as it is chosen."""
         if getattr(self, "_edcars", None) is not None:

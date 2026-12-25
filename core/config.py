@@ -524,6 +524,9 @@ CFG_DEFAULTS_UI = {
     # EDCARS: how a window's rows are drawn inside its frame
     # (core/display.py): "list" or "panels".
     "Display": "list",
+    # EDCARS: the strip of facts under the band on "two" rows (vessel,
+    # location, mode over fuel, hull, cargo) or "one".
+    "Header": "two",
     # The desktop windows (not the terminal dashboard, nor the overlay, which
     # has its own): the text's face ("" for the system's), the fixed-width
     # face for figures ("" for the bundled stack) and the size in points.

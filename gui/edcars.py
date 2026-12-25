@@ -226,20 +226,53 @@ class EdcarsHeader(QWidget):
 
         strip = QWidget()
         strip.setObjectName("edcarsStrip")
-        strip.setFixedHeight(STRIP_H)
-        self._strip = QHBoxLayout(strip)
-        self._strip.setContentsMargins(4, 4, 0, 0)
-        self._strip.setSpacing(6)
+        self._strip_w = strip
+        rows = QVBoxLayout(strip)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(0)
+        self._row_w: list[QWidget] = []
+        self._rows: list[QHBoxLayout] = []
+        for _ in range(2):
+            w = QWidget()
+            w.setFixedHeight(STRIP_H)
+            hl = QHBoxLayout(w)
+            hl.setContentsMargins(4, 4, 0, 0)
+            hl.setSpacing(6)
+            hl.addStretch(1)
+            rows.addWidget(w)
+            self._row_w.append(w)
+            self._rows.append(hl)
         self._fields: dict[str, tuple[QLabel, QLabel]] = {}
-        self._order: list[str] = []
+        self._order: tuple = ()
+        self._last: list[H.Field] = []
+        self._header = H.HEADER_TWO
         self.alert = QLabel("")
         self.alert.setObjectName("edcarsAlert")
         self.alert.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.alert.setVisible(False)
-        self._strip.addStretch(1)
-        self._strip.addWidget(self.alert, 0)
+        self._rows[0].addWidget(self.alert, 0)
         outer.addWidget(strip)
+        self._size_rows()
         self.redress()
+
+    def rows(self) -> int:
+        return 1 if self._header == H.HEADER_ONE else 2
+
+    def _size_rows(self) -> None:
+        n = self.rows()
+        self._row_w[1].setVisible(n == 2)
+        self._strip_w.setFixedHeight(STRIP_H * n)
+        self.setFixedHeight(BAND_H + STRIP_H * n)
+
+    def set_header(self, header: str) -> None:
+        """EDCARS HEADER: the strip on two rows or one (core.edcars.header_of)."""
+        if header == self._header:
+            return
+        self._header = header
+        self._size_rows()
+        self._order = ()
+        self.set_strip(self._last)
+        self.update()
 
     def redress(self) -> None:
         """The worn console's margins and faces."""
@@ -268,27 +301,28 @@ class EdcarsHeader(QWidget):
         return pair
 
     def set_strip(self, fields: list[H.Field]) -> None:
+        self._last = list(fields)
         shown = [f for f in fields if f.key != "cmdr"]
-        keys = [f.key for f in shown]
-        if keys != self._order:
+        by_row = H.strip_rows(shown, self._header)
+        order = tuple(tuple(f.key for f in row) for row in by_row)
+        if order != self._order:
             # Reorder only when the set of facts changes — entering an SRV
             # adds none and removes none, so this is rare.
             for k, v in self._fields.values():
-                self._strip.removeWidget(k)
-                self._strip.removeWidget(v)
+                for hl in self._rows:
+                    hl.removeWidget(k)
+                    hl.removeWidget(v)
                 k.setParent(None)
                 v.setParent(None)
-            at = 0
-            for f in shown:
-                k, v = self._pair(f.key, f.label)
-                if at:
-                    k.setContentsMargins(14, 0, 0, 0)
-                else:
-                    k.setContentsMargins(0, 0, 0, 0)
-                self._strip.insertWidget(at, k, 0)
-                self._strip.insertWidget(at + 1, v, 0)
-                at += 2
-            self._order = keys
+            for hl, row in zip(self._rows, by_row):
+                at = 0
+                for f in row:
+                    k, v = self._pair(f.key, f.label)
+                    k.setContentsMargins(14 if at else 0, 0, 0, 0)
+                    hl.insertWidget(at, k, 0)
+                    hl.insertWidget(at + 1, v, 0)
+                    at += 2
+            self._order = order
         for f in shown:
             k, v = self._pair(f.key, f.label)
             if v.text() != f.value:
@@ -790,6 +824,8 @@ class EdcarsShell(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         self.header = EdcarsHeader(self.ink)
+        self.header.set_header(H.header_of(
+            getattr(getattr(core, "cfg", None), "ui_cfg", None) or {}))
         outer.addWidget(self.header)
 
         body = QHBoxLayout()

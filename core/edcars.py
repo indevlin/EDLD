@@ -150,6 +150,18 @@ def alert_mode_of(ui_cfg: Optional[dict]) -> str:
     return raw if raw in dict(ALERT_MODES) else ALERTS_PULSE
 
 
+#: [UI] key: EDCARS HEADER, the strip of facts on two rows or one.
+HEADER_KEY = "Header"
+HEADER_TWO = "two"
+HEADER_ONE = "one"
+HEADER_CHOICES = ((HEADER_TWO, "Two rows"), (HEADER_ONE, "One row"))
+
+
+def header_of(ui_cfg: Optional[dict]) -> str:
+    raw = str((ui_cfg or {}).get(HEADER_KEY, HEADER_TWO) or HEADER_TWO).strip().lower()
+    return raw if raw in dict(HEADER_CHOICES) else HEADER_TWO
+
+
 # ── Sections ──────────────────────────────────────────────────────────────────
 
 @dataclass(frozen=True)
@@ -578,6 +590,24 @@ def strip(state) -> list[Field]:
     if mode:
         out.append(Field("mode", "Mode", mode))
     return out
+
+
+#: The strip on two rows: what the commander is in, where and how, over the
+#: gauges. A fact on neither list goes on the first.
+STRIP_ROWS = (("cmdr", "vessel", "location", "mode"), ("fuel", "hull", "cargo"))
+
+
+def strip_rows(fields: list[Field], header: str = HEADER_TWO) -> list[list[Field]]:
+    """The strip's facts by row: two rows (STRIP_ROWS order), or one in
+    strip() order. Two rows stay two when the second is empty, so the
+    header keeps its height on foot."""
+    if header == HEADER_ONE:
+        return [list(fields)]
+    by = {f.key: f for f in fields}
+    second = [by[k] for k in STRIP_ROWS[1] if k in by]
+    first = [by[k] for k in STRIP_ROWS[0] if k in by]
+    first += [f for f in fields if f.key not in STRIP_ROWS[0] + STRIP_ROWS[1]]
+    return [first, second]
 
 
 def clock_text(now: Optional[datetime] = None) -> str:

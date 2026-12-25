@@ -6,6 +6,10 @@ Last updated: 20261225
 
 ## Unreleased
 
+### Changed: the header strip on two rows
+- The strip of facts under the band is on two rows: Vessel, Location and Mode over Fuel, Hull and Cargo, so the vessel and the location have the width to be read whole on a tablet or a narrow window. On foot the second row stays, empty, so the sections do not move.
+- **EDCARS HEADER** in Options → Interface (and the terminal's settings), `[UI] Header`, puts it back on one row: "two" or "one". It changes as it is chosen.
+
 ### Added: rings in the Exploration window
 - Each planet's rings are listed indented under it, as its biology is, by letter ("A Ring"), with their class — Metallic, Metal-Rich, Icy or Rocky — from the planet's own scan, so a ring's class is known from the FSS before flying to it. A ring already mapped shows its class where it showed "?", and a ring not yet mapped is listed too.
 - A mapped ring's hotspots, from Ring Hotspots, are on one line beneath it, most first: "Tritium ×2 · Bromellite ×1".

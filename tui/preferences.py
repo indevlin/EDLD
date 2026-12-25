@@ -134,6 +134,9 @@ class PreferencesScreen(ModalScreen):
         from core.display import display_of
         self._opened_display = display_of(self._cfg.ui_cfg or {})
         self._shown_display = self._opened_display
+        from core.edcars import header_of
+        self._opened_header = header_of(self._cfg.ui_cfg or {})
+        self._shown_header = self._opened_header
         # What each control held when the screen opened.
         self._baseline: dict[tuple[str, str], object] = {}
         self._settled = False
@@ -438,6 +441,13 @@ class PreferencesScreen(ModalScreen):
                                 classes="pref-select", allow_blank=False,
                             )
                         with Horizontal(classes="pref-row"):
+                            yield Label(f"{_edcars.EDCARS_NAME} HEADER", classes="key")
+                            yield Select(
+                                [(lbl, hid) for hid, lbl in _edcars.HEADER_CHOICES],
+                                value=_edcars.header_of(ui), id="app-edcars-header",
+                                classes="pref-select", allow_blank=False,
+                            )
+                        with Horizontal(classes="pref-row"):
                             yield Label(f"{_edcars.EDCARS_NAME} THEME", classes="key")
                             yield Select(theme_opts, value=sel_val, id="app-theme",
                                          classes="pref-select")
@@ -548,6 +558,11 @@ class PreferencesScreen(ModalScreen):
             key = {"app-interface": "Interface", "app-edcars-alerts": ALERTS_KEY,
                    "app-edcars-console": CONSOLE_KEY}[wid]
             self._record("UI", key, str(event.value))
+            return
+        if wid == "app-edcars-header":
+            from core.edcars import HEADER_KEY
+            self._record("UI", HEADER_KEY, str(event.value))
+            self._show_header(str(event.value))
             return
         if wid == "app-edcars-display":
             from core.display import DISPLAY_KEY
@@ -869,10 +884,24 @@ class PreferencesScreen(ModalScreen):
             except Exception:
                 pass
 
+    def _show_header(self, header: str) -> None:
+        """Lay the strip out on ``header``'s rows (core.edcars)."""
+        if header == getattr(self, "_shown_header", None):
+            return
+        self._shown_header = header
+        fn = getattr(self.app, "apply_header", None)
+        if callable(fn):
+            try:
+                fn(header)
+            except Exception:
+                pass
+
     def action_cancel(self) -> None:
         self._show_theme(self._opened_theme)
         if getattr(self, "_opened_display", None):
             self._show_display(self._opened_display)
+        if getattr(self, "_opened_header", None):
+            self._show_header(self._opened_header)
         self.dismiss(None)
 
     def _show_error(self, msg: str) -> None:

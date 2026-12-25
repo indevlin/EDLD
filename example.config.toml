@@ -202,6 +202,9 @@ Display      = "list"          # EDCARS DISPLAY, how a window's contents are
                                # another) or "panels" (headline tiles, a panel
                                # per heading, declared pairs side by side,
                                # bars beside table rows)
+Header       = "two"           # EDCARS HEADER: the strip of facts under the
+                               # band on "two" rows (vessel, location, mode
+                               # over fuel, hull, cargo) or "one"
 # The desktop window only (Options → Appearance); the terminal window
 # draws in the terminal's own font, and the overlay has its own [Overlay] type.
 FontFamily   = ""              # the text's face; "" for the system's

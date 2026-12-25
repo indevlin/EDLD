@@ -263,6 +263,9 @@ class PreferencesDialog(QDialog):
         from core import display as _display
         self._opened_display = _display.display_of(self._cfg.ui_cfg or {})
         self._showing = self._opened_display
+        from core import edcars as _hdr
+        self._opened_header = _hdr.header_of(self._cfg.ui_cfg or {})
+        self._heading = self._opened_header
 
         self.setWindowTitle("Options")
         self.setMinimumSize(780, 640)
@@ -716,11 +719,16 @@ class PreferencesDialog(QDialog):
             _display.display_of(ui), "UI", _display.DISPLAY_KEY, _display.DISPLAYS)
         display.currentIndexChanged.connect(
             lambda _i, b=display: self._show_display(str(b.currentData())))
+        header = self._choice_pairs(
+            _edcars.header_of(ui), "UI", _edcars.HEADER_KEY, _edcars.HEADER_CHOICES)
+        header.currentIndexChanged.connect(
+            lambda _i, b=header: self._show_header(str(b.currentData())))
         alerts = self._choice_pairs(
             _edcars.alert_mode_of(ui), "UI", _edcars.ALERTS_KEY, _edcars.ALERT_MODES)
         for row, (title, box) in enumerate((
                 (f"{_edcars.EDCARS_NAME} CONSOLE", console),
                 (f"{_edcars.EDCARS_NAME} DISPLAY", display),
+                (f"{_edcars.EDCARS_NAME} HEADER", header),
                 (f"{_edcars.EDCARS_NAME} THEME", self._theme_combo()),
                 ("ALERTS BEHAVIOR", alerts))):
             grid.addWidget(_section(title), row, 0)
@@ -1037,11 +1045,22 @@ class PreferencesDialog(QDialog):
             from gui import panels as P
             P.set_active(display)
 
+    def _show_header(self, header: str) -> None:
+        """Lay the window's strip out on ``header``'s rows (core.edcars)."""
+        if header == self._heading:
+            return
+        self._heading = header
+        applier = getattr(parent_window(self), "apply_header", None)
+        if callable(applier):
+            applier(header)
+
     def reject(self) -> None:
         if self._wearing != self._opened:
             self._wear(*self._opened)
         if self._showing != self._opened_display:
             self._show_display(self._opened_display)
+        if getattr(self, "_heading", None) != getattr(self, "_opened_header", None):
+            self._show_header(self._opened_header)
         super().reject()
 
 

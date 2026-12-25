@@ -716,3 +716,49 @@ def test_the_rail_widens_when_the_smallest_step_still_does_not_fit(monkeypatch):
         assert sh.radio.layout().contentsMargins().left() == E.RAIL_BASE_W + 10
     finally:
         sh.set_console("edcars")
+
+
+def test_the_strip_on_two_rows_and_on_one():
+    fields = H.strip(_state())
+    two = H.strip_rows(fields)
+    assert [[f.key for f in row] for row in two] == [
+        ["cmdr", "vessel", "location", "mode"], ["fuel", "hull", "cargo"]]
+    assert [[f.key for f in row] for row in H.strip_rows(fields, H.HEADER_ONE)] == [
+        ["cmdr", "vessel", "cargo", "location", "fuel", "hull", "mode"]]
+    foot = H.strip_rows(H.strip(_state(vessel_mode="on_foot")))
+    assert len(foot) == 2 and foot[1] == []          # the header keeps its height
+    odd = H.strip_rows([H.Field("new", "New", "x")] + fields)
+    assert odd[0][-1].key == "new"
+
+
+def test_the_header_setting():
+    assert H.header_of({}) == H.HEADER_TWO
+    assert H.header_of({"Header": "ONE"}) == H.HEADER_ONE
+    assert H.header_of({"Header": "three"}) == H.HEADER_TWO
+
+
+def test_the_window_lays_the_strip_out_on_two_rows_or_one():
+    from gui.edcars import BAND_H, STRIP_H
+    w, _ = _window()
+    w._core.state = _state()
+    hdr = w._edcars.header
+    w._edcars.refresh_header()
+    _settle()
+    row_of = lambda key: next(i for i, hl in enumerate(hdr._rows)  # noqa: E731
+                              if hl.indexOf(hdr._fields[key][1]) >= 0)
+    assert hdr.height() == BAND_H + 2 * STRIP_H
+    assert [row_of(k) for k in ("vessel", "location", "mode")] == [0, 0, 0]
+    assert [row_of(k) for k in ("fuel", "hull", "cargo")] == [1, 1, 1]
+    w.apply_header(H.HEADER_ONE)
+    _settle()
+    assert hdr.height() == BAND_H + STRIP_H and not hdr._row_w[1].isVisible()
+    assert {row_of(k) for k in ("vessel", "fuel", "mode", "cargo")} == {0}
+    w.apply_header(H.HEADER_TWO)
+    _settle()
+    assert hdr.height() == BAND_H + 2 * STRIP_H and row_of("hull") == 1
+
+
+def _settle():
+    from PySide6.QtWidgets import QApplication
+    for _ in range(3):
+        QApplication.processEvents()

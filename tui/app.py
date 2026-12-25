@@ -159,6 +159,12 @@ class EdldTui(App):
         from tui import panels as _panels
         _panels.set_active(_display.display_of(
             getattr(getattr(core, "cfg", None), "ui_cfg", None) or {}))
+        self._header = H.header_of(getattr(getattr(core, "cfg", None), "ui_cfg", None) or {})
+
+    def apply_header(self, header: str) -> None:
+        """EDCARS HEADER: the strip on two rows or one."""
+        self._header = header
+        self.refresh_strip()
 
     def apply_display(self, display: str) -> None:
         """Draw every window's rows in ``display`` (core/display.py)."""
@@ -327,14 +333,20 @@ class EdldTui(App):
             fields = H.strip(getattr(self._core, "state", None))
         except Exception:
             fields = []
+        rows = H.strip_rows(fields, getattr(self, "_header", H.HEADER_TWO))
         text = Text()
-        for i, f in enumerate(fields):
-            if i:
-                text.append("   ")
-            text.append(f.label.upper() + " ", style="dim")
-            text.append(str(f.value), style=tone.get(f.tone, ""))
+        for n, row in enumerate(rows):
+            if n:
+                text.append("\n")
+            for i, f in enumerate(row):
+                if i:
+                    text.append("   ")
+                text.append(f.label.upper() + " ", style="dim")
+                text.append(str(f.value), style=tone.get(f.tone, ""))
         try:
-            self.query_one("#edcars-strip", Label).update(text)
+            label = self.query_one("#edcars-strip", Label)
+            label.styles.height = len(rows)
+            label.update(text)
         except Exception:
             pass
 

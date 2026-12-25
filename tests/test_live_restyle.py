@@ -146,3 +146,24 @@ def test_options_display_picker_redraws_and_cancel_puts_it_back(qt, tmp_path):
     assert dlg._pending[("UI", D.DISPLAY_KEY)] == D.PANELS
     dlg.reject()
     assert P.active() == D.LIST
+
+
+def test_options_header_picker_relays_the_strip_and_cancel_puts_it_back(qt, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QComboBox, QLabel
+    from gui import preferences as GP
+    from test_options_pages import _dialog
+    dlg = _dialog(tmp_path, edcars=True)
+    applied = []
+    from types import SimpleNamespace
+    main = SimpleNamespace(apply_header=applied.append)
+    monkeypatch.setattr(GP, "parent_window", lambda w: main)
+    titles = [w.text() for w in dlg.findChildren(QLabel)]
+    assert titles.index(f"{H.EDCARS_NAME} DISPLAY") + 1 == titles.index(f"{H.EDCARS_NAME} HEADER")
+    box = next(b for b in dlg.findChildren(QComboBox)
+               if {b.itemData(i) for i in range(b.count())} == {H.HEADER_TWO, H.HEADER_ONE})
+    assert box.currentData() == H.HEADER_TWO
+    box.setCurrentIndex(box.findData(H.HEADER_ONE))
+    assert applied == [H.HEADER_ONE]
+    assert dlg._pending[("UI", H.HEADER_KEY)] == H.HEADER_ONE
+    dlg.reject()
+    assert applied == [H.HEADER_ONE, H.HEADER_TWO]

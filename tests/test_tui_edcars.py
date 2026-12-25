@@ -144,3 +144,28 @@ def test_the_role_slot_follows_the_view_and_the_switch_hands_back():
     assert out["view"] == "block-trade"
     assert "ROLE: TRADE" in out["text"] and "This Market" in out["text"]
     assert out["back"] == "helm" and out["stay"] == "navigation"
+
+
+def test_the_strip_is_two_rows_or_one():
+    async def steps(app, pilot, core, out):
+        core.state.fuel_current, core.state.fuel_tank_size = 24.0, 32.0
+        core.state.pilot_system, core.state.pilot_mode = "Shinrarta Dezhra", "Solo"
+        app.refresh_strip()
+        await pilot.pause()
+        label = app.query_one("#edcars-strip")
+        out["two"] = (_text(app), label.size.height)
+        app.apply_header(H.HEADER_ONE)
+        await pilot.pause()
+        out["one"] = (_text(app), label.size.height)
+    out = _run(steps)
+    text, height = out["two"]
+    lines = text.splitlines()
+    first = next(i for i, ln in enumerate(lines) if "VESSEL Fossor" in ln)
+    assert height == 2
+    assert "LOCATION Shinrarta Dezhra" in lines[first] and "MODE Solo" in lines[first]
+    assert "FUEL 75%" in lines[first + 1] and "CARGO" in lines[first + 1]
+    assert "FUEL" not in lines[first]
+    text, height = out["one"]
+    assert height == 1
+    assert any("VESSEL Fossor" in ln and "FUEL 75%" in ln and "MODE Solo" in ln
+               for ln in text.splitlines())

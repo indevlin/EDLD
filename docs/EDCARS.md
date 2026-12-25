@@ -50,20 +50,26 @@ tag when you are in one, `CMDR MERRICK CALBRUIN // MINING AND LOGISTICS LTD
 [MALL]` — and the local time. A window too narrow for the whole title drops
 the squadron's name and keeps its tag, `CMDR MERRICK CALBRUIN [MALL]`, then
 the tag, and only then ends in "…"; the clock is never pushed off. Beneath it
-a strip holds, left to right:
+a strip of facts runs on two rows: what you are in, where, and in which mode,
+over the gauges.
 
-| Field | Shows |
-|-------|-------|
-| Vessel | The ship's name, ID and type — or the SRV, the fighter, or the suit on foot |
-| Cargo | Used and total tonnage of whatever you are in |
-| Location | The system, and the body or station within it |
-| Fuel | The ship's main tank, colored at the fuel warn and critical thresholds |
-| Hull | The ship's hull, or the SRV's while you are driving one |
-| Mode | Solo, Open or the private group |
+| Row | Field | Shows |
+|-----|-------|-------|
+| 1 | Vessel | The ship's name, ID and type — or the SRV, the fighter, or the suit on foot |
+| 1 | Location | The system, and the body or station within it |
+| 1 | Mode | Solo, Open or the private group |
+| 2 | Fuel | The ship's main tank, colored at the fuel warn and critical thresholds |
+| 2 | Hull | The ship's hull, or the SRV's while you are driving one |
+| 2 | Cargo | Used and total tonnage of whatever you are in |
 
-A field with nothing to say is left out: no fuel or hull on foot. On a narrow
-window the vessel and the location give way, ending in "…", so cargo, fuel,
-hull and mode are always shown whole. Credits are not in the header on
+**EDCARS HEADER** (Options → Interface; `[UI] Header`) puts it all on one
+row instead — Vessel, Cargo, Location, Fuel, Hull, Mode — for a wide window
+that would rather have the height. It changes as it is chosen.
+
+A field with nothing to say is left out: no fuel, hull or cargo on foot, when
+the second row stays, empty, so the sections do not move. On a narrow window
+the vessel and the location give way, ending in "…", so the rest are always
+shown whole. Credits are not in the header on
 purpose; they are a tab away in Command.
 
 The clock is the time of day where you are, whatever `UseUTC` says. That
@@ -511,7 +517,9 @@ of the rail opens EDAM's own settings rather than EDLD's Options. The Helm secti
 (Options → Automation → *Allow paired devices to press keys*), in the same
 groups and lines as the desktop; with none, it says why. An urgent alert flashes the Alerts pill for ten seconds and then
 holds it red until Alerts is opened, as on the desktop. Both draw EDCARS's
-scrollbars thin: a 3-pixel thumb, and only where there is more to see. In portrait the header shrinks to a short elbow
+scrollbars thin: a 3-pixel thumb, and only where there is more to see. EDAM's
+Settings → Header chooses two rows or one for the device, apart from EDLD's,
+two by default. In portrait the header shrinks to a short elbow
 with the strip wrapping beneath it, the pills run along the bottom, and a
 swipe moves between sections. The clock is the phone's own. The title and
 the strip give way on a narrow screen as they do on a narrow window, and the
