@@ -4,7 +4,7 @@ Last updated: 20261225
 
 ---
 
-## Unreleased
+## Released in 20261225
 
 ### Added: rings in the Exploration window
 - Each planet's rings are listed under it, with their class — Metallic, Metal-Rich, Icy or Rocky — from the planet's own scan, so a ring's class is known from the FSS before flying to it. A ring already mapped shows its class where it showed "?", and a ring not yet mapped is listed too.
@@ -26,8 +26,6 @@ Last updated: 20261225
 
 ### Fixed: exobiology samples count to 3, not 4
 - The Surface panel, the status line and the overlay's EXOBIOLOGY panel counted the game's Analyse, reported a few seconds after the third sample, as a fourth: "4 of 3". Samples are now counted from Log and Sample alone; Analyse marks them complete. Spacing is no longer shown once the third is taken. A species whose sampling began before EDLD was running shows "? of 3" until it completes.
-
-## Released in 20261225
 
 ### Fixed: the header names the vehicle, the Nomad included
 - The header strip and the Command panel's title read what the commander is in from one place (core/vessel.py): "Nomad", "Scarab", "Scorpion", "Rhino" rather than "SRV" or "SRV Rhino", the suit with its loadout, the fighter by type ("Taipan"). A vehicle EDLD does not know yet keeps the game's own name.
