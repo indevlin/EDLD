@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261224
+Last updated: 20261225
 
 ---
 
-## Unreleased
+## Released in 20261225
 
 ### Fixed: the header names the vehicle, the Nomad included
 - The header strip and the Command panel's title read what the commander is in from one place (core/vessel.py): "Nomad", "Scarab", "Scorpion", "Rhino" rather than "SRV" or "SRV Rhino", the suit with its loadout, the fighter by type ("Taipan"). A vehicle EDLD does not know yet keeps the game's own name.
