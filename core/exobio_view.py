@@ -110,6 +110,14 @@ def build_exobio_view(
         pos_ok = bool(is_current and position.get("lat") is not None
                       and position.get("lon") is not None and position.get("radius"))
 
+        # Species first logged in the codex here stay new here: the game adds
+        # them to the codex at the first sample.
+        try:
+            first_here = (db.codex_first_logged_on(commander_id, system_address,
+                                                   p["body_id"])
+                          if p.get("body_id") is not None and commander_id else set())
+        except Exception:
+            first_here = set()
         flora = []
         scanned = analysed = 0
         for f in flora_rows:
@@ -139,7 +147,8 @@ def build_exobio_view(
                     }
             flora.append({
                 "name": name,
-                "codex_new": _codex_new(f.get("color") or name),
+                "codex_new": ((f.get("color") or name) in first_here
+                              or _codex_new(f.get("color") or name)),
                 "genus": f.get("genus", ""),
                 "species": f.get("species", ""),
                 "stage": stage,
@@ -190,6 +199,12 @@ def build_exobio_view(
             "first_footfall": first_ff,
             "first_footfall_mult": FIRST_FOOTFALL_MAX_MULT if first_ff else 1,
             "flora": flora,
+            # New to the codex: a species first logged here, or a genus the
+            # game has revealed that the codex lacks for the region. Never a
+            # predicted genus: a guess marks nothing.
+            "codex_new": (any(f["codex_new"] for f in flora)
+                          or any(g["codex_new"] for g in genera
+                                 if g["genus"] not in {f["genus"] for f in flora})),
             "scanned": scanned,
             "analysed": analysed,
             "complete": bio > 0 and analysed >= bio,

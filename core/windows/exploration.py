@@ -108,7 +108,8 @@ def bio_rows(b: dict) -> list:
     for f in b["flora"]:
         stage = "✓" if f["logged"] else f"{f['stage']}/3"
         extra = "" if f["logged"] else f"  ≥{f['clonal']}m"
-        rows.append(R.kv(f"    {f['name']}  {stage}", short(f["value"]) + extra,
+        new = "  [cyan]✦ new in codex[/cyan]" if f.get("codex_new") else ""
+        rows.append(R.kv(f"    {f['name']}  {stage}{new}", short(f["value"]) + extra,
                          "val" if f["logged"] else "val highlight"))
         aid = f.get("aid")
         if aid:
@@ -186,7 +187,9 @@ def view(core) -> dict:
     for b in v["bodies"]:
         if str(b["name"]) in ring_bodies:
             continue
-        key = f"{(b['short'] or b['name']):<8} {abbr(b):<6} {markers(b)}"
+        biob = by_body.get(str(b.get("name"))) or by_body.get(str(b.get("short")))
+        mark = markers(b) + ("  [cyan]✦[/cyan]" if biob and biob.get("codex_new") else "")
+        key = f"{(b['short'] or b['name']):<8} {abbr(b):<6} {mark}"
         if not b["is_star"] and not b["mapped"] and b["mapping_gain"] > 0:
             val = f"{cr(b['value_now'])} → {cr(b['value_max'])}"
         else:
@@ -197,7 +200,6 @@ def view(core) -> dict:
             letter = r["name"].rsplit(" ", 2)[-2] if r["name"].endswith(" Ring") else ""
             rows += ring_rows(r, ring_bodies.get(str(r["name"])),
                               spots.get((str(b["name"]).lower(), letter.upper()), []))
-        biob = by_body.get(str(b.get("name"))) or by_body.get(str(b.get("short")))
         if biob:
             rows += bio_rows(biob)
     return {"title": sysd["name"] or "—", "summary": "  ·  ".join(bits), "rows": rows}

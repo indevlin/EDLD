@@ -69,8 +69,9 @@ REAL_SEQUENCE = [
 
 # ── Harness ───────────────────────────────────────────────────────────────────
 
-def bootstrap(tmp_path, events, cargo_json=None):
-    """Run the cargo component's startup replay over a written journal."""
+def bootstrap(tmp_path, events, cargo_json=None, saved=None):
+    """Run the cargo component's startup replay over a written journal.
+    ``saved`` is the hold EDLD saved when it last ran."""
     from core.plugin_loader import PluginStorage, _make_sandboxed_open
     from core.state import MonitorState
     import core.state as core_state
@@ -80,6 +81,9 @@ def bootstrap(tmp_path, events, cargo_json=None):
     data_dir = tmp_path / "cmdr"
     (data_dir / "data").mkdir(parents=True, exist_ok=True)
     core_state.cmdr_data_dir = lambda: data_dir
+    if saved is not None:
+        PluginStorage._resolve("cargo", "cargo.json").write_text(json.dumps(saved),
+                                                                 encoding="utf-8")
 
     (journal_dir / "Journal.2026-09-13T060000.01.log").write_text(
         "\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
@@ -558,3 +562,42 @@ def test_a_restart_from_the_persisted_hold_counts_once(tmp_path):
         plugin.on_event(dict(ev), state)
     state.in_preload = False
     assert sum(held(state).values()) == 66
+
+
+# ── A ship with no cargo racks ────────────────────────────────────────────────
+# A real capture: a Panther Clipper (1024 t) fetched Tritium for a carrier,
+# then the commander swapped back to a Caspian Explorer with no cargo racks,
+# whose Loadout says "CargoCapacity": 0. The strip went on saying 1024 t.
+
+SWAP_BACK = [
+    {"timestamp": "2026-12-26T00:16:20Z", "event": "Loadout", "Ship": "panthermkii",
+     "ShipID": 34, "CargoCapacity": 1024},
+    {"timestamp": "2026-12-26T00:16:34Z", "event": "CargoTransfer",
+     "Transfers": [{"Type": "tritium", "Count": 1024, "Direction": "toship"}]},
+    cargo("Ship", 1024, ts="2026-12-26T00:16:37Z"),
+    {"timestamp": "2026-12-26T00:16:58Z", "event": "CargoTransfer",
+     "Transfers": [{"Type": "tritium", "Count": 1024, "Direction": "tocarrier"}]},
+    cargo("Ship", 0, ts="2026-12-26T00:17:01Z"),
+    {"timestamp": "2026-12-26T00:17:13Z", "event": "ShipyardSwap",
+     "ShipType": "explorer_nx", "ShipID": 29, "StoreOldShip": "PantherMkII"},
+    {"timestamp": "2026-12-26T00:17:15Z", "event": "Loadout", "Ship": "explorer_nx",
+     "ShipID": 29, "CargoCapacity": 0},
+]
+
+
+def test_the_replay_keeps_a_zero_capacity(tmp_path):
+    saved = {"capacity": 1024, "items": {}}
+    assert bootstrap(tmp_path, SWAP_BACK[:1], saved=saved).cargo_capacity == 1024
+    assert bootstrap(tmp_path, SWAP_BACK, saved=saved).cargo_capacity == 0
+
+
+def test_a_live_loadout_with_no_racks_clears_the_capacity(tmp_path):
+    from core import edcars as H
+    state = bootstrap(tmp_path, SWAP_BACK[:1])
+    assert state.cargo_capacity == 1024
+    p = state._test_plugin
+    p._on_event(SWAP_BACK[-1], state)
+    assert state.cargo_capacity == 0
+    assert H.cargo_text(state) == ""
+    p._on_event({"event": "Loadout", "Ship": "explorer_nx"}, state)   # no field: kept
+    assert state.cargo_capacity == 0

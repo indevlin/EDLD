@@ -69,7 +69,7 @@ def _is_corruption(exc: BaseException) -> bool:
 
 # Bumped whenever the schema below changes.  Add a migration step rather than
 # editing an existing one so existing databases upgrade cleanly.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 _SCHEMA_V2 = """
@@ -424,6 +424,12 @@ class BodiesCore:
                 if have >= 1:
                     conn.execute("DELETE FROM journals")
 
+            if have < 3:
+                # Where a codex entry was first logged, for "new in codex"
+                # once the entry is in the codex.
+                self._add_column(conn, "codex", "system_address INTEGER")
+                self._add_column(conn, "codex", "body_id INTEGER")
+
             if have < SCHEMA_VERSION:
                 conn.execute(
                     "INSERT INTO meta(key, value) VALUES('schema_version', ?) "
@@ -637,14 +643,33 @@ class BodiesCore:
     # ── codex ─────────────────────────────────────────────────────────────
 
     def add_codex(self, commander_id: int, name: str, name_local: str,
-                  region: int, logged_at: str = "") -> None:
-        """One codex entry, as a CodexEntry reports it; the first time wins."""
+                  region: int, logged_at: str = "", system_address: int | None = None,
+                  body_id: int | None = None) -> None:
+        """One codex entry, as a CodexEntry reports it; the first time wins.
+        Read again, the same first CodexEntry fills in where it was logged."""
         with self._w() as conn:
             conn.execute(
-                "INSERT INTO codex (commander_id, name, name_local, region, logged_at) "
-                "VALUES (?, ?, ?, ?, ?) ON CONFLICT(commander_id, name, region) DO NOTHING",
-                (commander_id, name, name_local or "", int(region or 0), logged_at or None),
+                "INSERT INTO codex (commander_id, name, name_local, region, logged_at, "
+                "system_address, body_id) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(commander_id, name, region) DO UPDATE SET "
+                "system_address = COALESCE(codex.system_address, excluded.system_address), "
+                "body_id = COALESCE(codex.body_id, excluded.body_id) "
+                "WHERE codex.logged_at IS excluded.logged_at",
+                (commander_id, name, name_local or "", int(region or 0), logged_at or None,
+                 None if system_address is None else int(system_address),
+                 None if body_id is None else int(body_id)),
             )
+
+    def codex_first_logged_on(self, commander_id: int, system_address: int,
+                              body_id: int) -> set[str]:
+        """Localized names of the codex entries first logged on this body."""
+        return {
+            str(r["name_local"]) for r in self._c.execute(
+                "SELECT name_local FROM codex WHERE commander_id = ? "
+                "AND system_address = ? AND body_id = ?",
+                (commander_id, int(system_address), int(body_id)),
+            )
+        }
 
     def codex_size(self, commander_id: int) -> int:
         return int(self._c.execute(

@@ -260,7 +260,7 @@ class CargoPlugin(BasePlugin):
         except Exception:
             return
 
-        capacity = 0
+        capacity: int | None = None
         items: dict | None = None
         last_ts = ""
 
@@ -358,7 +358,9 @@ class CargoPlugin(BasePlugin):
         # The journals win over the persisted copy: they are the record the
         # game itself wrote, and a stale save — or one written during a session
         # when the hold was not yet known — would otherwise stick.
-        if capacity:
+        # Tested against None: a ship with no cargo racks is 0 t, and the
+        # last ship's racks must not outlive the swap.
+        if capacity is not None:
             state.cargo_capacity = capacity
         if items is not None:
             # Tested against None, not truthiness: an empty hold is a result
@@ -426,9 +428,10 @@ class CargoPlugin(BasePlugin):
         match ev:
 
             case "Loadout":
-                cap = event.get("CargoCapacity", 0)
-                if cap:
-                    state.cargo_capacity = int(cap)
+                # 0 is a ship without cargo racks, not a missing field.
+                cap = event.get("CargoCapacity")
+                if cap is not None:
+                    state.cargo_capacity = int(cap or 0)
                 if gq: gq.put(("plugin_refresh", "cargo"))
 
             case "Cargo":

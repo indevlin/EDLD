@@ -131,7 +131,8 @@ class Ingestor:
             return
         self._db.add_codex(self._cmdr_id, str(event["Name"]),
                            str(event.get("Name_Localised") or ""), region,
-                           str(event.get("timestamp") or ""))
+                           str(event.get("timestamp") or ""),
+                           event.get("SystemAddress"), event.get("BodyID"))
 
     # ── shared seam: signals ──────────────────────────────────────────────
 
