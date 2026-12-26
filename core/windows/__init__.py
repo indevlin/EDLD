@@ -77,10 +77,14 @@ class R:
         return row + (action,) if action else row
 
     @staticmethod
-    def hdr(title, beside: bool = False) -> tuple:
+    def hdr(title, beside: bool = False, nested: bool = False) -> tuple:
         """A heading. ``beside``: under Panels (core/display.py), the panel it
-        starts sits beside the one before it, as a declared pair."""
-        return ("hdr", str(title), BESIDE) if beside else ("hdr", str(title))
+        starts sits beside the one before it, as a declared pair. ``nested``:
+        under Panels, its panel holds only the indented rows that follow it,
+        and the first row at the margin goes on after it, outside."""
+        if beside:
+            return ("hdr", str(title), BESIDE)
+        return ("hdr", str(title), NESTED) if nested else ("hdr", str(title))
 
     @staticmethod
     def tiles(items) -> tuple:
@@ -133,6 +137,8 @@ class R:
 
 #: A heading's mark for a panel declared to sit beside the one before it.
 BESIDE = "beside"
+#: A heading whose panel holds only the indented rows under it (R.hdr nested).
+NESTED = "nested"
 
 
 def bar_of(row) -> float | None:
@@ -142,6 +148,17 @@ def bar_of(row) -> float | None:
 
 def is_beside(row) -> bool:
     return bool(row) and row[0] == "hdr" and len(row) > 2 and row[2] == BESIDE
+
+
+def is_nested(row) -> bool:
+    return bool(row) and row[0] == "hdr" and len(row) > 2 and row[2] == NESTED
+
+
+def is_indented(row) -> bool:
+    """Whether a row's text starts indented: a nested panel's rows (R.hdr). A
+    row with no text, a spacer, counts as indented."""
+    text = str(row[1]) if len(row) > 1 and isinstance(row[1], str) else ""
+    return not text or text[0].isspace()
 
 
 def table_rows(title: str, label: str, heads, rows, limit: int | None = None,
@@ -378,6 +395,8 @@ def _wire_plain(rows) -> list[dict]:
             r = {"label": plain(row[1])[0].strip(), "value": "", "kind": "sub"}
             if is_beside(row):
                 r["beside"] = True
+            if is_nested(row):
+                r["nested"] = True
             out.append(r)
         elif kind == "tiles":
             tiles = [{"value": plain(v)[0], "label": plain(c)[0],

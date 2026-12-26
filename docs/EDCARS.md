@@ -466,7 +466,9 @@ lifetime spending. Any other panel takes the full width; a panel is never
 placed beside another just to fill the space. A pair too narrow for two
 panels is drawn one above the other, so in a narrow frame Panels is a column
 of panels. A window that is one list by nature, the route or the cargo
-manifest, is one panel.
+manifest, is one panel. A panel that belongs to a row, a body's biology in
+Exploration, sits under that row and holds only its own lines: the next
+body's row follows it, outside.
 
 In the terminal, panels are boxes and bars are block characters. EDAM follows
 EDLD's display, or keeps its own (Settings → Display); its panels pair in

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from core.windows import is_beside
+from core.windows import is_beside, is_indented, is_nested
 
 #: The ``[UI]`` key that holds the choice.
 DISPLAY_KEY = "Display"
@@ -57,9 +57,13 @@ def blocks(rows) -> list[tuple]:
 
     A heading marked beside pairs with the panel just before it, if that one
     is a panel not already paired; otherwise it is a panel on its own, the
-    full width: a panel is never placed beside another to fill a gap."""
+    full width: a panel is never placed beside another to fill a gap. A
+    heading marked nested holds only the indented rows after it: the first
+    row at the margin, such as the next body after a body's biology, starts
+    the rows after the panel."""
     out: list[tuple] = []
     into: list | None = None             # the list taking rows now
+    nested = False                       # into is a nested heading's panel
     for row in rows or []:
         if not row:
             continue
@@ -70,14 +74,17 @@ def blocks(rows) -> list[tuple]:
             if out and out[-1][0] == "panel" and len(out[-1][1]) == 1:
                 out[-1] = ("rows", out[-1][1])
             out.append(("tiles", list(row[1])))
-            into = None
+            into, nested = None, False
         elif kind in ("hdr", "toggle"):
             into = [row]
+            nested = is_nested(row)
             if is_beside(row) and out and out[-1][0] == "panel":
                 out[-1] = ("pair", out[-1][1], into)
             else:
                 out.append(("panel", into))
         else:
+            if nested and not is_indented(row):
+                into, nested = None, False
             if into is None:
                 into = []
                 out.append(("rows", into))

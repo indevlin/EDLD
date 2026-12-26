@@ -651,6 +651,7 @@ Row `kind`:
 | `map` | a map, in `scene`, its caption in `label`: metres east and north of the centre, north up — see below |
 | `tiles` | headline figures, in `tiles`: `[{"value","label","tone"}]`; `value` joins them, for a client that draws no tiles. Under List a client draws each as `kv` |
 | `sub` `beside` | optional, `true`: under Panels, the panel this heading starts sits beside the panel before it, a pair the window declares; a heading marked so after a pair, or after anything but a panel, stands alone |
+| `sub` `nested` | optional, `true`: under Panels, the panel this heading starts holds only the indented rows after it — rows whose `label` (a `line`'s `value`) starts with a space, or is empty — and the first row at the margin starts the rows after the panel: a body's biology in Exploration, under that body and not over the next |
 | `cells` `bar` | optional, 0 to 1: the row's share of the largest in its table, drawn as a bar under Panels |
 
 A row's optional `tone` colors its value, line or cells: `crit`, `warn`,

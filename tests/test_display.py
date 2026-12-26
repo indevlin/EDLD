@@ -207,3 +207,44 @@ def test_the_declared_pairs_are_the_agreed_ones():
     p._duration_seconds = lambda: 60.0
     got["combat-role"] = _pairs(combat.session(types.SimpleNamespace(_plugins={"combat": p})).rows)
     assert {k: v for k, v in got.items() if v} == PAIRS
+
+
+def test_a_nested_heading_holds_only_its_indented_rows():
+    from core.display import blocks
+    from core.windows import R, wire_rows
+    rows = [R.kv("ABC 1 e  Rocky  ◆5", "5.2K cr"),
+            R.hdr("  5 bio · ✓", nested=True),
+            R.text("    est. 7.7M–9.0M"),
+            R.kv("    Bacterium Aurasus  ✓", "1.0M"),
+            R.kv("ABC 1 f  Rocky  ◆4", "5.2K cr"),
+            R.hdr("  4 bio · 0/4", nested=True),
+            R.kv("    Recepta  (cond.)", "12.9M–16.2M"),
+            R.kv("ABC 1 g  Icy", "6.1K cr"),
+            R.kv("ABC 2 a  Rocky", "5.7K cr")]
+    got = [(b[0], [r[1].strip() for r in b[1]]) for b in blocks(rows)]
+    assert got == [
+        ("rows", ["ABC 1 e  Rocky  ◆5"]),
+        ("panel", ["5 bio · ✓", "est. 7.7M–9.0M", "Bacterium Aurasus  ✓"]),
+        ("rows", ["ABC 1 f  Rocky  ◆4"]),
+        ("panel", ["4 bio · 0/4", "Recepta  (cond.)"]),
+        ("rows", ["ABC 1 g  Icy", "ABC 2 a  Rocky"])]
+    wire = wire_rows(rows)
+    assert wire[1] == {"label": "5 bio · ✓", "value": "", "kind": "sub", "nested": True}
+    plain = [R.hdr("Ranks"), R.kv("Combat", "Elite")]
+    assert blocks(plain) == [("panel", plain)] and "nested" not in wire_rows(plain)[0]
+
+
+def test_an_ordinary_heading_still_takes_every_row():
+    from core.display import blocks
+    from core.windows import R
+    rows = [R.hdr("Ranks"), R.kv("Combat", "Elite"), R.kv("Trade", "Elite")]
+    assert blocks(rows) == [("panel", rows)]
+
+
+def test_exploration_biology_is_a_nested_panel():
+    from core.windows import is_nested
+    from core.windows.exploration import bio_rows
+    b = {"complete": True, "analysed": 1, "bio_signals": 1, "current": False, "value_min": 1,
+         "value_max": 2, "value_max_possible": 0, "first_footfall": False, "first_footfall_mult": 1,
+         "flora": [], "predicted_genera": [], "genera": [], "predicting": False}
+    assert is_nested(bio_rows(b)[0])

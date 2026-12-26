@@ -97,7 +97,7 @@ def bio_rows(b: dict) -> list:
     rows: list = []
     done = "✓" if b["complete"] else f"{b['analysed']}/{b['bio_signals']}"
     focus = "▸ " if b.get("current") else ""
-    rows.append(R.hdr(f"  {focus}{b['bio_signals']} bio · {done}"))
+    rows.append(R.hdr(f"  {focus}{b['bio_signals']} bio · {done}", nested=True))
     if b["bio_signals"] and (b["value_min"] or b["value_max"]):
         vtxt = f"est. {short(b['value_min'])}–{short(b['value_max'])}"
         if b.get("value_max_possible", 0) > b["value_max"]:

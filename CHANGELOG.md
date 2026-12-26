@@ -4,6 +4,11 @@ Last updated: 20261225
 
 ---
 
+## Unreleased
+
+### Fixed: Exploration under Panels
+- A body's biology panel took in the next body's row, and the last one every body after it, so the biology seemed to belong to the body below it. It now holds only its own indented lines, under its body; the Surface panel's biology too. A heading can be marked nested (`R.hdr(..., nested=True)`), and the wire carries `nested` on its `sub` row.
+
 ## Released in 20261225
 
 ### Added: new codex entries marked on the body
