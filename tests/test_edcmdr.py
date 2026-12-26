@@ -431,7 +431,6 @@ def qapp():
 
 
 def test_squad_window_form(qapp):
-    from PySide6.QtCore import QDate
     from gui import squad_goals as G
     calls = []
     plug = SimpleNamespace(
@@ -446,8 +445,10 @@ def test_squad_window_form(qapp):
     assert win.tabs.isTabVisible(1) is True
     f = win.form
     f.title.setText("Osmium Rush")
-    f.starts.setDate(QDate(2026, 12, 1))
-    f.ends.setDate(QDate(2026, 12, 7))
+    # Days from today: the form takes a first day no more than 14 days back.
+    first = G._today().addDays(3)
+    f.starts.setDate(first)
+    f.ends.setDate(first.addDays(6))
     f.measure.setCurrentIndex(f.measure.findData("mined_tons"))
     f.pool.setText("100M")
     f.places.setText("50, 30, 20")
@@ -456,7 +457,8 @@ def test_squad_window_form(qapp):
     f.floor.setText("10")
     f.system.setText("Ogmar")
     body = f._body(["Osmium"])
-    assert (body["starts"], body["ends"]) == (1796083200, 1796688000 - 1), "00:00:00 first day to 23:59:59 last"
+    day0 = G._utc_day(first)
+    assert (body["starts"], body["ends"]) == (day0, day0 + 7 * 86400 - 1), "00:00:00 first day to 23:59:59 last"
     assert body["filters"] == {"systems": ["Ogmar"], "markets": [], "market_names": {}, "commodities": ["Osmium"], "factions": [],
                                "power": None}
     assert body["payout"] == {"pool": 100_000_000, "places": [50.0, 30.0, 20.0],
