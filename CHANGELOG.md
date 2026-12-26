@@ -6,6 +6,9 @@ Last updated: 20261225
 
 ## Unreleased
 
+### Added: Force Update in Options → Updates
+- **Force Update…** sits in Options → Updates, between Check now and Put back the previous copy, in the desktop window and the terminal, and opens the same dialog as Help → Force Update…: the latest release installed in place whatever its version, so a release made again the same day can be picked up.
+
 ### Changed: the header strip on two rows
 - The strip of facts under the band is on two rows: Vessel, Location and Mode over Fuel, Hull and Cargo, so the vessel and the location have the width to be read whole on a tablet or a narrow window. On foot the second row stays, empty, so the sections do not move.
 - **EDCARS HEADER** in Options → Interface (and the terminal's settings), `[UI] Header`, puts it back on one row: "two" or "one". It changes as it is chosen.

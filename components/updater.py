@@ -27,8 +27,33 @@ class UpdaterPlugin(SettingsSpecMixin, BasePlugin):
                 "put in place of this copy when you say so; EDLD then starts again."),
         Setting("InPlace", "Offer to install new releases in place", bool, True),
         Action("check-now", "Check now"),
+        Action("force-update", "Force Update…"),
         Action("rollback", "Put back the previous copy"),
     )
+
+    def settings_open(self, action_id: str, host) -> str | None:
+        """Force Update over Options, as Help → Force Update… (desktop) or
+        the palette's Force Update (terminal) opens it."""
+        if action_id != "force-update":
+            return None
+        from core.state import GITHUB_REPO, VERSION
+        if hasattr(host, "app") and hasattr(host.app, "push_screen"):
+            from tui.update_modal import UpdateModal
+            host.app.push_screen(UpdateModal(GITHUB_REPO, VERSION, self, force=True))
+            return ""
+        from gui.preferences import parent_window
+        from gui.update_dialog import UpdateDialog
+        main = parent_window(host)
+        theme = getattr(main, "_theme", "default")
+
+        def installed():
+            # Options first: a window still open keeps EDLD from exiting.
+            host.reject()
+            if main is not None and main is not host:
+                main.close()
+        UpdateDialog(host, GITHUB_REPO, VERSION, self, theme=theme,
+                     on_installed=installed, force=True).open()
+        return ""
 
     def blocked(self) -> str:
         from core import selfupdate
@@ -60,6 +85,8 @@ class UpdaterPlugin(SettingsSpecMixin, BasePlugin):
         if action_id == "rollback":
             msg = selfupdate.rollback()
             return msg + (" Start EDLD again to use it." if msg.startswith("Put back") else "")
+        if action_id == "force-update":
+            return "Help → Force Update… installs the latest release in place."
         if action_id != "check-now":
             return ""
         try:

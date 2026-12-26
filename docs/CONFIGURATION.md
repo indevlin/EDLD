@@ -202,7 +202,7 @@ python edld.py [-p PROFILE] [-t] [-d | --debug]
 | `--unpair ID` | Remove a paired device by the ID `--paired` shows, then exit |
 | `--version` | Print the version and exit |
 | `--update` | Install the latest release in place if it is newer, then exit |
-| `--force-update` | Install the latest release in place even if it is this version, then exit. **Help → Force Update…** in the desktop window, **Force Update** in the terminal's command palette (`Ctrl+P`) |
+| `--force-update` | Install the latest release in place even if it is this version, then exit. **Help → Force Update…** or **Options → Updates → Force Update…** in the desktop window, **Force Update** in the terminal's command palette (`Ctrl+P`) or Options → Updates |
 | `--rollback` | Put back the copy the last update replaced, then exit |
 | `--reset-player-data` | Set aside what EDLD built from the journals and read every journal again, then carry on starting — see [Resetting player data](#resetting-player-data) |
 | `--selftest` | Report whether each interface can be loaded, then exit |

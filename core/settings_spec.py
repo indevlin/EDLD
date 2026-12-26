@@ -17,6 +17,10 @@ A ``"file"`` setting is a path: a text box with Browse… in the desktop window
 
 ``Action`` draws a button; the component handles it in
 ``settings_action(action_id) -> str``, whose answer is shown beside it.
+A button that opens a window of its own over Options answers in
+``settings_open(action_id, host) -> str | None`` instead: ``host`` is the
+Options dialog (desktop) or screen (terminal); None hands it on to
+settings_action.
 """
 from __future__ import annotations
 
@@ -102,11 +106,16 @@ class SettingsSpecMixin:
                 out[self._wid(s.key)] = (self.SETTINGS_SECTION, s.key, typ)
         return out
 
-    def preferences_action(self, bid: str, values: dict | None = None) -> str | None:
+    def settings_open(self, action_id: str, host) -> str | None:
+        return None
+
+    def preferences_action(self, bid: str, values: dict | None = None,
+                           host=None) -> str | None:
         for s in self.SETTINGS:
             if isinstance(s, Action) and bid == self._wid(s.id):
                 try:
-                    return self.settings_action(s.id) or ""
+                    opened = self.settings_open(s.id, host) if host is not None else None
+                    return opened if opened is not None else (self.settings_action(s.id) or "")
                 except Exception as exc:
                     return f"Failed: {exc}"
         return None
@@ -195,7 +204,9 @@ class SettingsSpecMixin:
 
                     def _run(_c=False, aid=s.id, lab=result):
                         try:
-                            lab.setText(self.settings_action(aid) or "")
+                            opened = self.settings_open(aid, dlg)
+                            lab.setText(opened if opened is not None
+                                        else (self.settings_action(aid) or ""))
                         except Exception as exc:
                             lab.setText(f"Failed: {exc}")
                     btn.clicked.connect(_run)

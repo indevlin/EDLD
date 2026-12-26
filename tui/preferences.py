@@ -701,9 +701,12 @@ class PreferencesScreen(ModalScreen):
                 continue
             try:
                 try:
-                    result = fn(bid, self._widget_values())
+                    result = fn(bid, self._widget_values(), host=self)
                 except TypeError:
-                    result = fn(bid)
+                    try:
+                        result = fn(bid, self._widget_values())
+                    except TypeError:
+                        result = fn(bid)
             except Exception as exc:
                 result = f"{type(exc).__name__}: {exc}"
             if result is None:
