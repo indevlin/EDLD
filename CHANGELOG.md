@@ -4,7 +4,7 @@ Last updated: 20261225
 
 ---
 
-## Unreleased
+## Released in 20261225
 
 ### Added: new codex entries marked on the body
 - In the Exploration window (and the Surface panel's biology, and EDAM), a ✦ after a body's markers says it has something new to your codex: a genus the game has revealed by mapping that your codex lacks for the region, or a species first logged in your codex on that body. A predicted genus never marks a body.
@@ -41,8 +41,6 @@ Last updated: 20261225
 
 ### Fixed: exobiology samples count to 3, not 4
 - The Surface panel, the status line and the overlay's EXOBIOLOGY panel counted the game's Analyse, reported a few seconds after the third sample, as a fourth: "4 of 3". Samples are now counted from Log and Sample alone; Analyse marks them complete. Spacing is no longer shown once the third is taken. A species whose sampling began before EDLD was running shows "? of 3" until it completes.
-
-## Released in 20261225
 
 ### Fixed: the header names the vehicle, the Nomad included
 - The header strip and the Command panel's title read what the commander is in from one place (core/vessel.py): "Nomad", "Scarab", "Scorpion", "Rhino" rather than "SRV" or "SRV Rhino", the suit with its loadout, the fighter by type ("Taipan"). A vehicle EDLD does not know yet keeps the game's own name.
