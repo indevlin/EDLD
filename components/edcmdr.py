@@ -118,7 +118,7 @@ def _settings_spec() -> tuple:
         Setting("Wealth", "Include net worth and carrier bank balances", bool, False,
                 help="With lifetime statistics only."),
         Setting("NameHistory", "Let my earlier commander names find my page", bool, False),
-        Setting("SquadEvents", LABELS.get("events", "Take part in my squadron's events"), bool, True,
+        Setting("SquadEvents", LABELS.get("events", "EDCMDR Competition"), bool, True,
                 help=EVENTS_HELP),
         Heading("Your commander", "Acts on the commander you are playing, or the last one EDLD saw."),
         Action("verify", "Verify with Frontier",

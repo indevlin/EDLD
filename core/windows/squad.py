@@ -165,7 +165,7 @@ def events_tab(core, now: datetime | None = None, beta: bool = True) -> Tab:
     elif st == "none":
         rows = [R.text("Waiting for EDLD to read your journals.", "dim")]
     elif st == "switched-off":
-        rows = [R.text("Not taking part in your squadron's events", "dim")]
+        rows = [R.text("EDCMDR Competition is off", "dim")]
     elif st == "unverified":
         rows = [R.text(f"Verifying CMDR {view.get('name', '')} with your Frontier sign-in…", "dim")]
     else:

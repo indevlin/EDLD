@@ -32,6 +32,16 @@ you turn it on, and nothing is published until you choose what to share.
    - **Forget on EDCMDR**, pressed twice, removes the commander from the site.
    - **Status** shows where each commander stands.
 
+## EDCMDR Contests
+
+edcmdr.com runs contests with rewards at <https://edcmdr.com/contests>: for a
+leaderboard record held at a set time, or for the most of something within
+set times. Every verified commander with **EDCMDR Competition** on is
+entered; there is nothing to sign up for. A contest that counts from the
+journal is read from Frontier the same way as Squad Goals, so keep EDLD
+signed in to Frontier while it runs. Each contest page has its standings,
+rewards and rules.
+
 ## Squad Goals
 
 > **Beta.** Squad Goals is new and still being tested: expect rough edges, and
@@ -60,8 +70,9 @@ faked, and a session the game rolled back does not count either.
 - After an event ends, journal days that arrive late are still read for 24
   hours; then the results are final. Open EDLD during that time if you played
   near the end.
-- **Take part in my squadron's events** (Options → ED Commanders → Sharing)
-  is on unless you switch it off. Off, you count in no event.
+- **EDCMDR Competition** (Options → ED Commanders → Sharing) is on unless
+  you switch it off. It is required for Squad Goals and for EDCMDR Contests.
+  Off, you count in no event and no contest.
 - Taking part never puts your name on the website: a commander who shares
   nothing there is not listed at all.
 - Invited to an event by another squadron? Paste the code into **Invitation
