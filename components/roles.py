@@ -150,12 +150,20 @@ class RolesPlugin(BasePlugin):
             sm = self._surface()
             if sm is None or not hasattr(sm, "set_surface_prefs"):
                 return "no Surface panel"
-            sm.set_surface_prefs(defaults={sit: R.MODE_FOR[role]})
+            loadout = sm.loadout() if sit == "foot" and hasattr(sm, "loadout") else ""
+            if loadout:
+                sm.set_surface_prefs(loadouts={loadout: R.MODE_FOR[role]})
+            else:
+                sm.set_surface_prefs(defaults={sit: R.MODE_FOR[role]})
             if hasattr(sm, "clear_mode"):
                 sm.clear_mode()
             self._changed()
             from core import surface_modes as M
-            return f"{M.SITUATION_LABEL.get(sit, sit)}: {R.LABEL[role]}, until you change it"
+            where = M.SITUATION_LABEL.get(sit, sit)
+            if loadout:
+                name = getattr(sm, "_loadout_name", lambda: "")() or "this loadout"
+                where = f"{name}"
+            return f"{where}: {R.LABEL[role]}, until you change it"
         if role == R.SURFACE_LOOK:
             self._look = (self.ship_id(), sit)
             self._changed()

@@ -131,6 +131,11 @@ def panels(core, fault=lambda name, exc: None) -> list[dict]:
     for t in _safe(fault, "combat", combat.tabs, core) or []:
         out.append(panel(f"combat.{t.id}", t.title, "combat", t, order))
         order += 1
+    from core.windows import outlaw
+    order = 1790
+    for t in _safe(fault, "outlaw", outlaw.tabs, core) or []:
+        out.append(panel(f"outlaw.{t.id}", t.title, "outlaw", t, order))
+        order += 1
 
     order = 300
     for t in _safe(fault, "career", career.tabs, core) or []:

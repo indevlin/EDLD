@@ -134,6 +134,7 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         "Resurrect",
         "LoadGame",          # what the game resumed in
         "ScanOrganic",       # an exobiology sample, joined to a position
+        "SuitLoadout", "SwitchSuitLoadout",  # on foot: the loadout's own role
         "Bounty", "FactionKillBond", "UnderAttack", "ShieldState", "CommitCrime",  # fights
     ]
 
@@ -315,6 +316,8 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             self._on_situation_event(_VEHICLE_EVENT.get(name, name), event, state)
         elif name == "ScanOrganic":
             self._on_sample(event, state)
+        elif name in ("SuitLoadout", "SwitchSuitLoadout"):
+            self._on_loadout(event)
         elif name in ("Bounty", "FactionKillBond", "UnderAttack", "ShieldState", "CommitCrime"):
             self._on_fight_event(name, event, state)
         elif name == "LeaveBody":
@@ -363,14 +366,45 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
         if held is not None:
             return held
         p = self.surface_prefs()
-        mode = modes.kept(p, situation)
+        mode = modes.kept(p, situation, self.loadout() if situation == "foot" else "")
         how = "kept"
+        if mode is None and situation == "foot":
+            mode = modes.suit_mode(self._suit_type())
+            how = "suit"
         if mode is None and source is not None:
             mode = modes.carry(source, source_mode or "", situation)
             how = "carried"
         if mode is None:
             mode, how = p["defaults"].get(situation, "vehicle"), "default"
         return mode, how
+
+    def loadout(self) -> str:
+        """The suit loadout worn (its LoadoutID), "" when not known."""
+        lid = getattr(self, "_loadout_id", None)
+        if lid is None:
+            lid = str(getattr(getattr(getattr(self, "_core", None), "state", None),
+                              "suit_loadout_id", "") or "")
+        return lid
+
+    def _suit_type(self) -> str:
+        st = getattr(getattr(self, "_core", None), "state", None)
+        return str(getattr(self, "_suit", None) or getattr(st, "suit_type", "") or "")
+
+    def _loadout_name(self) -> str:
+        st = getattr(getattr(self, "_core", None), "state", None)
+        return str(getattr(self, "_loadout_label", None) or getattr(st, "suit_loadout", "") or "")
+
+    def _on_loadout(self, event: dict) -> None:
+        """A loadout worn: on foot, its own role unless one was picked."""
+        self._loadout_id = str(event.get("LoadoutID", "") or "")
+        self._suit = str(event.get("SuitName", "") or "").lower()
+        self._loadout_label = str(event.get("LoadoutName", "") or "")
+        if self.situation() == "foot":
+            held = self._outing().get("foot")
+            if held is None or held[1] != "picked":
+                self._outing().pop("foot", None)
+                self._outing()["foot"] = self._resolve("foot")
+                self._live_changed()
 
     def _base_mode(self) -> tuple[str, str]:
         sit = self.situation()
@@ -401,7 +435,14 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
             if came == "foot":
                 return "carried in from on foot"
             return f"carried in from the {modes.SITUATION_LABEL.get(came, came)}" if came else "carried in"
-        return "your role on foot" if sit == "foot" else f"the {name}'s role"
+        if sit == "foot":
+            if how == "suit":
+                from data.ships import suit_display
+                return f"the {suit_display(self._suit_type(), None)}'s starting role"
+            if how == "kept" and self.loadout() in self.surface_prefs()["loadouts"]:
+                return f"the {self._loadout_name() or 'loadout'}'s role"
+            return "your role on foot"
+        return f"the {name}'s role"
 
     def set_mode(self, mode: str) -> str:
         if mode not in modes.MODE_LABEL:
@@ -620,12 +661,19 @@ class SurfaceMiningPlugin(BasePlugin, ActivityProviderMixin):
                     raw = {}
             p = self._surface_prefs = modes.prefs(raw)
         return {"defaults": dict(p["defaults"]), "show": dict(p["show"]),
-                "set": list(p["set"]), "return": p["return"]}
+                "set": list(p["set"]), "loadouts": dict(p.get("loadouts", {})),
+                "return": p["return"]}
 
     def set_surface_prefs(self, defaults: dict | None = None, show: dict | None = None,
-                          ret: str | None = None) -> dict:
-        """``defaults`` sets each situation's kept mode; "" makes it automatic."""
+                          ret: str | None = None, loadouts: dict | None = None) -> dict:
+        """``defaults`` sets each situation's kept mode; "" makes it automatic.
+        ``loadouts`` does the same for suit loadouts, by LoadoutID."""
         p = self.surface_prefs()
+        for k, v in (loadouts or {}).items():
+            if v:
+                p["loadouts"][str(k)] = v
+            else:
+                p["loadouts"].pop(str(k), None)
         chosen = set(p["set"])
         for k, v in (defaults or {}).items():
             if v:

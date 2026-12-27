@@ -505,6 +505,8 @@ class MissionsPlugin(BasePlugin):
             "status":       "Active",
             "accepted":     str(event.get("timestamp", "") or ""),
         }
+        if "illegal" in raw_name.lower():
+            entry["illegal"] = True
         if entry["category"] == "On foot":
             entry["foot"] = foot_kind(raw_name)
         for src, key in (("KillCount", "count"), ("Count", "count"),

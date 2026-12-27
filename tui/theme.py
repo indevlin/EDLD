@@ -685,6 +685,7 @@ BLOCK_DOM_ID = {
     "surface":      "block-surface",
     "trade":        "block-trade",
     "combat":       "block-combat",
+    "outlaw":       "block-outlaw",
     "exploration":  "block-exploration",
     "engineering":  "block-engineering",
     "helm":         "block-helm",

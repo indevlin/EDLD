@@ -396,6 +396,11 @@ class MonitorState:
         self.srv_hull:        int  = 100
         self.suit_name:       str  = ""
         self.suit_loadout:    str  = ""
+        self.suit_loadout_id: str  = ""   # LoadoutID, for the role kept per loadout
+        self.suit_type:       str  = ""   # journal id: "explorationsuit_class3"
+        # Status.json LegalState: Clean, IllegalCargo, Speeding, Wanted,
+        # Hostile, PassengerWanted, Warrant; "" before it says.
+        self.legal_state:     str  = ""
         self.suit_shields:    bool = True
 
         # Commander in SLF

@@ -484,10 +484,13 @@ class CargoPlugin(BasePlugin):
                         n = int(item.get("Count", 0))
                         if n <= 0:
                             continue
+                        prev = result.get(key) or {"count": 0, "stolen_count": 0}
+                        stolen = int(item.get("Stolen", 0) or 0)
                         result[key] = {
-                            "count":      n,
-                            "stolen":     bool(item.get("Stolen", False)),
-                            "name_local": item.get("Name_Localised") or _fmt_name(key),
+                            "count":        prev["count"] + n,
+                            "stolen":       bool(stolen or prev["stolen_count"]),
+                            "stolen_count": prev["stolen_count"] + stolen,
+                            "name_local":   item.get("Name_Localised") or _fmt_name(key),
                         }
                     state.cargo_items = result
                 elif count == 0:
@@ -1082,10 +1085,13 @@ def _read_cargo_json(journal_dir, vessel: str = "Ship") -> dict | None:
         key = _canonicalise_key(item.get("Name", ""))
         if not key:
             continue
+        prev = result.get(key) or {"count": 0, "stolen_count": 0}
+        stolen = int(item.get("Stolen", 0) or 0)
         result[key] = {
-            "count":      int(item.get("Count", 1)),
-            "stolen":     bool(item.get("Stolen", False)),
-            "name_local": item.get("Name_Localised") or _fmt_name(key),
+            "count":        prev["count"] + int(item.get("Count", 1)),
+            "stolen":       bool(stolen or prev["stolen_count"]),
+            "stolen_count": prev["stolen_count"] + stolen,
+            "name_local":   item.get("Name_Localised") or _fmt_name(key),
         }
     return result
 

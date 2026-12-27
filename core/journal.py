@@ -285,6 +285,11 @@ def _poll_status_json(
                     # ── Surface position (Odyssey on-foot exobiology aids) ─
                     # Flags2 bit 0x1 = OnFoot; Flags bit 0x200000 = HasLatLong.
                     flags2  = data.get("Flags2", 0)
+                    legal = str(data.get("LegalState") or "")
+                    if legal != state.legal_state:
+                        state.legal_state = legal
+                        if gui_queue:
+                            gui_queue.put(("plugin_refresh", "outlaw"))
                     on_foot = bool(flags2 & 0x1)
                     has_ll  = bool(flags & 0x200000)
                     state.on_foot = on_foot

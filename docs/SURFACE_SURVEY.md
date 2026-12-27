@@ -138,6 +138,7 @@ It works in a **mode** for what you are doing, set by the Role slot's switch
 | Mining | Mining | The guide, the rigs being planned and placed, the body's deposits with tons and refill, one-stop groups |
 | Exobiology | Exobiology | The species being sampled, samples taken, its clonal distance, and the spacing to the samples already taken; then this body's biology as the Exploration window shows it: the genera known or predicted, what each is worth, what is sampled |
 | Combat | Combat | The ground conflict zone: the war, kills and bonds, deaths, your suit and supplies ([EDCARS.md](EDCARS.md#the-role-slot)) |
+| Outlaw | Outlaw | On foot only: your legal state, items stolen, crimes on foot and the fines and bounties they raised, murders, illegal on-foot missions |
 | Vehicle | Vehicle | The guide to a target, and the map |
 | On foot | On foot | The way back to the SRV |
 
@@ -154,12 +155,19 @@ follows you through it. On getting into an SRV or stepping out on foot, the
 mode is the first of these that applies:
 
 1. the mode it already had this outing, or one picked by hand;
-2. the role you gave that SRV type, or on foot, with the Role slot's **Role**
-   switch: kept across outings and restarts, as a ship's is;
-3. what you came from: the ship's role (Exploration & Exobiology gives
+2. the role you gave that SRV type, or on foot the suit loadout you wear,
+   with the Role slot's **Role** switch: kept across outings and restarts, as
+   a ship's is (a role set on foot before loadouts had their own still
+   applies to any loadout without one);
+3. on foot, the suit's own: Exobiology in an Artemis suit, Combat in a
+   Dominator;
+4. what you came from: the ship's role (Exploration & Exobiology gives
    Exobiology, Mining gives Mining in an SRV), or the SRV's mode on stepping
    out (Vehicle gives On foot; Mining does not carry on foot);
-4. the table above.
+5. the table above.
+
+Changing loadout while on foot changes the mode to that loadout's, unless
+one was picked by hand this outing.
 
 So from a ship set to Exploration & Exobiology the SRV comes out in
 Exobiology and you step out in Exobiology, while an SRV in Vehicle puts you

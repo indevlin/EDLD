@@ -99,7 +99,7 @@ def test_one_switch_in_the_ship_sets_its_role():
     p, core, sm = _plugin()
     assert (p.role(), p.view()) == ("mining", "mining")
     assert [r for r, _n in R.choices("ship")] == ["mining", "exploration", "trade", "combat",
-                                                  "surface"]
+                                                  "outlaw", "surface"]
     p.set_role("trade")
     assert (p.role(), p.view()) == ("trade", "trade") and p.role_is_set()
     p.set_role("surface")
@@ -115,7 +115,7 @@ def test_out_of_the_ship_each_vehicle_keeps_its_role():
     sm.sit = "nomad"
     assert (p.role(), p.view()) == ("exobiology", "surface"), "the Nomad starts on exobiology"
     assert [r for r, _n in R.choices("nomad")] == ["mining", "exobiology", "combat", "vehicle"]
-    assert [r for r, _n in R.choices("foot")] == ["exobiology", "combat", "foot"]
+    assert [r for r, _n in R.choices("foot")] == ["exobiology", "combat", "outlaw", "foot"]
     assert p.set_role("trade").startswith("no "), "no trading from an SRV"
     p.set_role("mining")
     assert sm.defaults["nomad"] == "mining" and p.role() == "mining"
@@ -136,7 +136,7 @@ def test_edam_buttons_and_the_bar():
     p, core, sm = _plugin()
     ids = [a["id"] for a in panel_actions.actions(core, "role.view")]
     assert ids == ["role-next", "role:mining", "role:exploration", "role:trade", "role:combat",
-                   "role:surface"]
+                   "role:outlaw", "role:surface"]
     labels = {a["id"]: a["label"] for a in panel_actions.actions(core, "role.view")}
     assert labels["role:exploration"] == "Exploration & Exobiology"
     assert panel_actions.run(core, "role.view", "role:exploration")["ok"]

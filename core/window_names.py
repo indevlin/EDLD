@@ -16,6 +16,7 @@ BLOCK_DISPLAY = {
     "surface":      "Surface",
     "trade":        "Trade",
     "combat":       "Combat",
+    "outlaw":       "Outlaw",
     "engineering":  "Engineering",
     "commander":    "Commander",
     "status":       "Crew / Alerts",

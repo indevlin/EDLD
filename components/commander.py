@@ -488,6 +488,8 @@ class CommanderPlugin(BasePlugin):
                 state.suit_name    = suit_display(event.get("SuitName"),
                                                   event.get("SuitName_Localised"))
                 state.suit_loadout = event.get("LoadoutName", "")
+                state.suit_loadout_id = str(event.get("LoadoutID", "") or "")
+                state.suit_type = str(event.get("SuitName", "") or "").lower()
                 if gq: gq.put(("vessel_update", None))
 
             case "VehicleSwitch":

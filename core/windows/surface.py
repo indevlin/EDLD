@@ -230,7 +230,7 @@ def _map_rows(core) -> list:
 def surface(core, query: str = "", editable: bool = True, view: dict | None = None) -> Tab:
     """The Surface window in its mode: mining (guide, rigs, deposits, groups),
     exobiology (samples and their spacing), vehicle (guide), on foot (the way
-    back to the SRV). The map in every mode; the SRV pin in every mode while
+    back to the SRV), outlaw on foot (stolen goods, crimes and what they raised). The map in every mode; the SRV pin in every mode while
     there is one. A deposit row's action guides to it."""
     view = view if view is not None else surface_view(core)
     if view is None:
@@ -249,6 +249,9 @@ def surface(core, query: str = "", editable: bool = True, view: dict | None = No
         out = "foot" if view.get("situation") == "foot" else "srv"
         rows = (_mode_rows(view) + _combat_rows(core) + combat.surface_rows(core, out)
                 + _pin_rows(view) + _map_rows(core))
+    elif mode == "outlaw":
+        from core.windows import outlaw
+        rows = _mode_rows(view) + outlaw.surface_rows(core) + _pin_rows(view) + _map_rows(core)
     return Tab("surface", "Surface", rows)
 
 

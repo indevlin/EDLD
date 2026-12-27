@@ -103,9 +103,9 @@ Where you are decides how the role is shown:
 
 | You are | Roles | It shows |
 |---------|-------|----------|
-| In a ship | Mining, Exploration & Exobiology, Trade, Combat | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (**Undiscovered** when the arrival star's scan says no one has been there; the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken), **Trade** (Hold, This Market, Session, Hauling) or **Combat** (Session: kills and rates, bounties earned and redeemed, bonds, losses, interdictions, kills by ship type, victim faction and system, crimes, then on-foot combat in brief; Recent kills: bounty kills, then combat zone kills with the bond, the side that paid it and the side that lost) |
+| In a ship | Mining, Exploration & Exobiology, Trade, Combat, Outlaw | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (**Undiscovered** when the arrival star's scan says no one has been there; the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken), **Trade** (Hold, This Market, Session, Hauling) or **Combat** (Session: kills and rates, bounties earned and redeemed, bonds, losses, interdictions, kills by ship type, victim faction and system, crimes, then on-foot combat in brief; Recent kills: bounty kills, then combat zone kills with the bond, the side that paid it and the side that lost) or **Outlaw** (Now: legal state, wanted here, an outstanding fine, a hot ship, stolen goods in the hold, scans of you, the locked target and its cargo hatch, hatch breakers launched; Haul: stolen cargo collected, goods fenced, jettisoned, smuggling and illegal missions; Heat: crimes, fines and bounties raised by faction and power with what is not yet confirmed, paid, murders, interdicted; Session: fenced, stolen, interdictions made, bounties raised, murders, then the ship's combat) |
 | In an SRV | Mining, Exobiology, Combat, Vehicle | **Surface**, live, beside its map, in that role's mode ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)); in Combat, this session's kills in the SRV by target, or on foot by type and suit grade |
-| On foot | Exobiology, Combat, On foot | The same |
+| On foot | Exobiology, Combat, Outlaw, On foot | The same; in Outlaw, items stolen, crimes on foot and what they raised, murders and illegal on-foot missions |
 
 The pill says the role: **ROLE: MINING**, **ROLE: EXOBIOLOGY**, or **ROLE**
 alone for a ship with none yet.
@@ -121,12 +121,15 @@ Surface panel from the ship — the guide from orbit, say — which is not a rol
 and lasts until you change ship or get in or out of something.
 
 Out of the ship, the role follows you for the outing, from leaving the ship
-to boarding it again. Each SRV type and being on foot can be given its own
-role, kept like a ship's; until then it takes what you came from: the ship's
+to boarding it again. Each SRV type, and on foot each suit loadout, can be
+given its own role, kept like a ship's. A loadout starts from its suit's
+role, Exobiology in an Artemis suit and Combat in a Dominator; a Maverick or
+the flight suit has none of its own. Otherwise until then it takes what you came from: the ship's
 role into the SRV (Exploration & Exobiology gives Exobiology), the SRV's mode
 on stepping out (Vehicle gives On foot), and its default only when nothing
-carries — Mining in the Rhino, Exobiology in the Nomad, Vehicle in the Scarab
-and the Scorpion, On foot on foot. Fighting puts it in Combat until two quiet
+carries: Mining in the Rhino, Exobiology in the Nomad, Vehicle in the Scarab
+and the Scorpion, On foot on foot. Changing loadout on foot changes the role
+to that loadout's. Fighting puts it in Combat until two quiet
 minutes pass outside a conflict zone. The order in full is in
 [SURFACE_SURVEY.md](SURFACE_SURVEY.md#modes); the same choices, with
 **Automatic**, are in Surface's **Settings…**.

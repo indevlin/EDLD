@@ -50,6 +50,7 @@ from gui.blocks.mining       import MiningBlock
 from gui.blocks.surface      import SurfaceBlock
 from gui.blocks.trade        import TradeBlock
 from gui.blocks.combat       import CombatBlock
+from gui.blocks.outlaw       import OutlawBlock
 from gui.blocks.engineering  import EngineeringBlock
 from gui.blocks.status       import StatusBlock
 from gui.blocks.helm         import HelmBlock
@@ -65,7 +66,7 @@ if TYPE_CHECKING:
 _MSG_DISPATCH: dict[str, list[str]] = {
     "career_update":      ["block-career"],
     # Session counter / reset events repaint the Session window.
-    "stats_update":       ["block-career", "block-trade", "block-combat"],
+    "stats_update":       ["block-career", "block-trade", "block-combat", "block-outlaw"],
     # Generic state changes — keep Career's wealth rows and the Session
     # window live, plus Navigation's Carrier tab readout.
     "state_update":       ["block-career", "block-career", "block-nav"],
@@ -103,6 +104,7 @@ from core.edcars import ROLE_SECTION as _ROLE_SECTION  # noqa: E402
 _PLUGIN_TO_BLOCK: dict[str, str] = {
     "career":        "block-career",
     "combat":        "block-combat",
+    "outlaw":        "block-outlaw",
     "navigation":    "block-nav",
     "commander":     "block-commander",
     "session_stats": "block-career",
@@ -129,6 +131,7 @@ _BLOCK_CLASSES = {
     "surface":      SurfaceBlock,
     "trade":        TradeBlock,
     "combat":       CombatBlock,
+    "outlaw":       OutlawBlock,
     "engineering":  EngineeringBlock,
     "status":       StatusBlock,
     "exploration":  ExplorationBlock,
@@ -147,6 +150,7 @@ BLOCK_ID = {
     "surface":       "block-surface",
     "trade":         "block-trade",
     "combat":        "block-combat",
+    "outlaw":        "block-outlaw",
     "engineering":   "block-engineering",
     "status":        "block-status",
     "exploration":  "block-exploration",

@@ -13,6 +13,9 @@ entering a situation its mode is, first to apply:
 
 Fighting out of the ship puts it in Combat over all of these (fight()).
 
+    suit        on foot, the loadout's suit:  Artemis exobiology, Dominator
+                combat (SUIT_MODES); before carried for these two
+
     situation   from                          default mode
     rhino       an SRV Rhino                  mining
     nomad       an SRV Nomad                  exobiology
@@ -26,6 +29,7 @@ Settings, kept per commander:
 
     defaults    situation → mode
     set         situations whose mode the commander set; the rest are automatic
+    loadouts    suit LoadoutID → mode, set with the Role switch on foot
     show        situation → bring up the Surface panel on entering it
                 (the four SRVs and foot)
     return      the panel to hand back to on boarding the ship again, from
@@ -37,7 +41,7 @@ from __future__ import annotations
 from core.helm import HELM_NAME, HELM_SECTION
 
 MODES = (("mining", "Mining"), ("exobiology", "Exobiology"), ("combat", "Combat"),
-         ("vehicle", "Vehicle"), ("foot", "On foot"))
+         ("outlaw", "Outlaw"), ("vehicle", "Vehicle"), ("foot", "On foot"))
 MODE_LABEL = dict(MODES)
 
 SITUATIONS = (("rhino", "Rhino"), ("nomad", "Nomad"), ("scarab", "Scarab"),
@@ -64,7 +68,11 @@ SRV_SITUATION = {"mev_rhino": "rhino", "lander01": "nomad", "testbuggy": "scarab
 
 #: Modes each kind of situation offers to a role or a carry.
 OFFERED = {"vehicle": ("mining", "exobiology", "combat", "vehicle"),
-           "foot": ("exobiology", "combat", "foot")}
+           "foot": ("exobiology", "combat", "outlaw", "foot")}
+
+#: A suit's starting role on foot, by the start of its journal id. Suits not
+#: here (Maverick, the flight suit) start from what carried in, else On foot.
+SUIT_MODES = (("explorationsuit", "exobiology"), ("tacticalsuit", "combat"))
 
 #: A ship role, as the mode it carries out of the ship.
 SHIP_CARRY = {"exploration": "exobiology", "mining": "mining"}
@@ -103,10 +111,19 @@ def carry(source: str, mode: str, situation: str) -> str | None:
     return mode if mode in offered(situation) else None
 
 
-def kept(p: dict, situation: str) -> str | None:
-    """The mode the commander set for ``situation``, or None when automatic."""
+def kept(p: dict, situation: str, loadout: str = "") -> str | None:
+    """The mode the commander set for ``situation``, or None when automatic.
+    On foot, the suit loadout's own, set with the Role switch, comes first."""
+    if situation == "foot" and loadout and loadout in p.get("loadouts", {}):
+        return p["loadouts"][loadout]
     key = "scarab" if situation == "srv" else situation
     return p["defaults"].get(key) if key in p["set"] else None
+
+
+def suit_mode(suit_type: str) -> str | None:
+    """The starting role of a suit, from its journal id; None for none."""
+    s = str(suit_type or "").lower()
+    return next((m for prefix, m in SUIT_MODES if s.startswith(prefix)), None)
 
 
 def prefs(raw: dict | None) -> dict:
@@ -133,7 +150,10 @@ def prefs(raw: dict | None) -> dict:
         # Saved before "set": a mode other than the table's was set by hand.
         chosen = [k for k in SETTABLE if k in (raw.get("defaults") or {})
                   and defaults[k] != DEFAULT_MODES[k]]
+    loadouts = {str(k): v for k, v in (raw.get("loadouts") or {}).items()
+                if v in OFFERED["foot"]}
     return {"defaults": defaults, "show": show, "set": sorted(set(chosen)),
+            "loadouts": loadouts,
             "return": ret if ret in dict(RETURN_PANELS) else "command"}
 
 
