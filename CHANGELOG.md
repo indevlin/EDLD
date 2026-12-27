@@ -1,10 +1,10 @@
 # EDLD CHANGELOG
 
-Last updated: 20261225
+Last updated: 20261227
 
 ---
 
-## Unreleased
+## Released in 20261227
 
 ### Added: the Outlaw role
 - **Outlaw** is a ship role, guessed for a ship fitted with a hatch breaker limpet controller, a manifest scanner or an FSD interdictor. Two tabs:
