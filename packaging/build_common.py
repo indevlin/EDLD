@@ -42,8 +42,8 @@ DATA_FILES = [
     # Callout cues (core/sounds.py), made with earcongen; see
     # THIRD-PARTY-NOTICES.md.
     (str(ROOT / "sounds"), "sounds"),
-    # Ship, module, blueprint and material tables (core/eddb.py).
-    (str(ROOT / "data" / "eddb.sqlite"), "data"),
+    # Ship, module, blueprint and material tables (core/shipdata.py).
+    (str(ROOT / "data" / "shipdata.sqlite"), "data"),
     (str(ROOT / "docs"), "docs"),
     (str(ROOT / "README.md"), "."),
     (str(ROOT / "CHANGELOG.md"), "."),

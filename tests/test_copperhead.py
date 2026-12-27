@@ -31,8 +31,8 @@ def test_its_modules_have_their_names():
 
 
 def test_edsy_knows_its_slots():
-    from core import eddb
-    db = eddb.load()
+    from core import shipdata
+    db = shipdata.load()
     if db is None:
         return
     ship = db.ship("mediumsmuggler01")

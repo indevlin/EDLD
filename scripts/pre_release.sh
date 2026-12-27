@@ -29,11 +29,10 @@ else
     echo "pre_release: edcmdr-core $tag is on $url"
 fi
 
-# Refresh the bundled EDDB snapshot.
-if [ -f data/eddb.sqlite ]; then
-    eddb2sqlite="${EDDB2SQLITE:-$HOME/.local/bin/ed/eddb2sqlite}"
-    [ -x "$eddb2sqlite" ] || { echo "pre_release: $eddb2sqlite not found (set EDDB2SQLITE)" >&2; exit 1; }
-    "$eddb2sqlite" data/eddb.sqlite
+# Rebuild data/shipdata.sqlite. SHIPDATA_SOURCE=path-or-URL reads another copy; SHIPDATA_SKIP=1 keeps the file.
+if [ "${SHIPDATA_SKIP:-0}" != 1 ]; then
+    command -v node >/dev/null || { echo "pre_release: node not found (SHIPDATA_SKIP=1 keeps data/shipdata.sqlite)" >&2; exit 1; }
+    python3 scripts/build_shipdata.py ${SHIPDATA_SOURCE:+"$SHIPDATA_SOURCE"} data/shipdata.sqlite
 fi
 
 # The sheet files carry the version, which grel has already written.

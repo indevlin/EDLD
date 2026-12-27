@@ -1,7 +1,5 @@
 """data/engineer_mtypes.py — the engineers who work each module type, and to
-what grade, by EDSY module type id (as core/eddb.py's Module.mtype).
-
-From EDSY's engineer table, as ED Engineering Live carries it.
+what grade, by module type id (as core/shipdata.py's Module.mtype).
 """
 
 ENGINEERS_BY_MTYPE: dict[str, dict[str, int]] = {

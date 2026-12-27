@@ -204,7 +204,7 @@ def _mat_name(db, key: str) -> str:
 def crafting_tab(core) -> Tab:
     """Technology broker unlocks and syntheses planned: how many are left,
     and what of their materials and commodities is short."""
-    from core import eddb, mat_need
+    from core import shipdata, mat_need
     plug = _plugin(core, "crafting")
     if plug is None:
         return Tab("crafting", "Crafting", [R.text("Broker & synthesis planning is off.", "dim")])
@@ -213,7 +213,7 @@ def crafting_tab(core) -> Tab:
         return Tab("crafting", "Crafting",
                    [R.text("No technology broker unlocks or syntheses planned. "
                            "Add… plans one.", "dim")])
-    db = eddb.load()
+    db = shipdata.load()
     rows: list = []
     for kind, title in (("broker", "Technology broker"), ("synthesis", "Synthesis")):
         mine = [(pid, p) for pid, p in plans if p.get("kind") == kind]
@@ -325,8 +325,8 @@ def _ship_type_name(ship_type: str) -> str:
 
 
 def hull_name(ship_type: str) -> str:
-    from core import eddb
-    db = eddb.load()
+    from core import shipdata
+    db = shipdata.load()
     hull = db.ship(ship_type) if db is not None else None
     if hull is not None:
         return hull.name
@@ -372,8 +372,8 @@ def choices(core) -> list[tuple[str, str]]:
 
 def ship_types(core) -> list[tuple[str, str]]:
     """(journal id, name) for every hull a plan can be for."""
-    from core import eddb
-    db = eddb.load()
+    from core import shipdata
+    db = shipdata.load()
     if db is not None and db.ships:
         return db.ship_types()
     from data.ships import SHIP_NAME_MAP
@@ -594,7 +594,7 @@ def _resolve_key(core, key: Optional[str]) -> str:
 
 def fitting(core, key: Optional[str] = None) -> FittingView:
     """The Fitting tab for ``key`` (the remembered choice when None)."""
-    from core import eddb
+    from core import shipdata
     from core import eng_plan as P
     view = FittingView()
     key = _resolve_key(core, key)
@@ -630,7 +630,7 @@ def fitting(core, key: Optional[str] = None) -> FittingView:
     if not current and not view.planned:
         view.status = "No Loadout seen for this ship yet: board it once to read its fitting."
     stored = list(getattr(core.state, "assets_stored_modules", None) or [])
-    db = eddb.load()
+    db = shipdata.load()
     steps = P.delta(fitted(current), {"modules": fitted(target.get("modules"))}, stored,
                     P.rank_lookup(core.state, db))
     view.work = work_rows(steps, db)
@@ -638,7 +638,7 @@ def fitting(core, key: Optional[str] = None) -> FittingView:
     if not steps:
         view.status = DONE_STATUS
     if db is None:
-        view.status = f"The engineering tables could not be read ({eddb.last_error()})."
+        view.status = f"The engineering tables could not be read ({shipdata.last_error()})."
         return view
     needs, unknown = P.materials(steps, db)
     rows = P.shortfall(needs, P.holdings(core.state))
@@ -671,8 +671,8 @@ def _build_modules(core, key: str) -> list[dict]:
 
 def blueprint_slots(core, key: str) -> list[tuple[str, str]]:
     """(slot, label) for every slot whose module takes a blueprint."""
-    from core import eddb
-    db = eddb.load()
+    from core import shipdata
+    db = shipdata.load()
     out = []
     for m in sorted(_build_modules(core, key), key=lambda m: slot_order(m["slot"])):
         mod = db.module(m["item"]) if db else None
@@ -684,8 +684,8 @@ def blueprint_slots(core, key: str) -> list[tuple[str, str]]:
 def blueprint_options(core, key: str, slot: str):
     """(blueprints [(key, name, max grade)], experimentals [(key, name)],
     the slot's engineering now) for ``slot``."""
-    from core import eddb
-    db = eddb.load()
+    from core import shipdata
+    db = shipdata.load()
     m = next((m for m in _build_modules(core, key) if m["slot"] == slot), None)
     mod = db.module(m["item"]) if db and m else None
     if mod is None:
@@ -701,9 +701,9 @@ def set_blueprint(core, key: str, slot: str, bp_key: str, grade: int,
                   effect_key: str = "") -> bool:
     """Make ``slot``'s target ``bp_key`` at ``grade`` (fully rolled), with an
     experimental or none; a ship without a target gets one from its fitting."""
-    from core import eddb
+    from core import shipdata
     import copy
-    db = eddb.load()
+    db = shipdata.load()
     eng = _plugin(core, "engineering")
     if db is None or eng is None or bp_key not in db.blueprints:
         return False
@@ -805,12 +805,12 @@ def need_rows(needs) -> list:
 def shopping(core, key: Optional[str] = None, traders: Optional[dict] = None) -> list:
     """Trades that cover what is short from what is spare, what no trade can
     cover, and where the nearest traders of each kind are."""
-    from core import eddb
+    from core import shipdata
     from core import eng_plan as P
     key = _resolve_key(core, key)
     eng = _plugin(core, "engineering")
     target = eng.target(key) if eng is not None and key else None
-    db = eddb.load()
+    db = shipdata.load()
     if not target or db is None:
         return [R.text("Nothing to plan: no target build.", "dim")]
     kind, _, ident = key.partition(":")

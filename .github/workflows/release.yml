@@ -141,7 +141,7 @@ jobs:
                       packaging/icons licenses THIRD-PARTY-NOTICES.md \
                       requirements.txt requirements-dev.txt \
                       gui components core tui edld.py version \
-                      data/eddb.sqlite; do
+                      data/shipdata.sqlite; do
             if [ ! -e "$path" ]; then
               echo "::error::Missing from the repository: $path"
               MISSING=1

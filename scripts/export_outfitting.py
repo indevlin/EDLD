@@ -44,11 +44,9 @@ JOURNAL_NAMES = {
 JOURNAL_SPELLING = (("Multi Limpet", "Multi-Limpet"),)
 
 
-#: Checked against EDSY's module database (edsy.org, updated 2026-10-20),
-#: which covers every module FDevIDs does. Where the two disagree on a rating,
-#: EDSY's is the one the game shows; and EDSY has modules FDevIDs lacks.
+#: Ratings as the game shows them where FDevIDs differs, and modules it lacks.
 #: symbol -> (class, rating, name, mount); an entry here replaces FDevIDs'.
-EDSY = {
+CORRECTIONS = {
     # Ratings FDevIDs copied from the ordinary missile rack / fixed mount.
     "hpt_atdumbfiremissile_fixed_large":      (3, "C", "AX Missile Rack", "Fixed"),
     "hpt_atdumbfiremissile_fixed_medium":     (2, "E", "AX Missile Rack", "Fixed"),
@@ -57,7 +55,7 @@ EDSY = {
     "hpt_guardian_shardcannon_turret_medium": (2, "A", "Guardian Shard Cannon", "Turret"),
     # Not in FDevIDs.
     "int_largecargorack_size6_class1":          (6, "D", "Mk II Cargo Rack", ""),
-    # Law and Disorder (the Copperhead): in EDSY, not yet in FDevIDs.
+    # Law and Disorder (the Copperhead): not yet in FDevIDs.
     "int_largecargorack_size5_class1":          (5, "D", "Mk II Cargo Rack", ""),
     "int_silentrunning_mkii_size2_class3":      (2, "F", "Emissions Sink Stabiliser", ""),
     "hpt_manifestscanneutraliser":              (0, "E", "Manifest Scan Neutraliser", ""),
@@ -75,7 +73,7 @@ EDSY = {
     "int_passengercabin_size5_class0":          (5, "E", "Prisoner Cells", ""),
     "int_passengercabin_size6_class0":          (6, "E", "Prisoner Cells", ""),
     "modularcargobaydoor":                      (1, "H", "Cargo Hatch", ""),
-    # The Fer-de-Lance's own id for the same hatch; EDSY lists only the first.
+    # The Fer-de-Lance's own id for the same hatch.
     "modularcargobaydoorfdl":                   (1, "H", "Cargo Hatch", ""),
 }
 
@@ -134,7 +132,7 @@ def render(rows: list[dict]) -> str:
         "",
         "OUTFITTING: dict[str, tuple[int, str, str, str]] = {",
     ]
-    table.update(EDSY)
+    table.update(CORRECTIONS)
     for sym in sorted(table):
         size, rating, name, mount = table[sym]
         lines.append(f"    {sym!r}: ({size}, {rating!r}, {name!r}, {mount!r}),")

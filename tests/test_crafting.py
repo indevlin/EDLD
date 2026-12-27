@@ -45,8 +45,8 @@ LIVE = SimpleNamespace(in_preload=False)
 
 
 def test_the_tables_name_journal_materials():
-    from core import eddb
-    db = eddb.load()
+    from core import shipdata
+    db = shipdata.load()
     for b in BROKER.values():
         assert all(db.material(k) for k in b["mats"])
     for grades in SYNTHESIS.values():

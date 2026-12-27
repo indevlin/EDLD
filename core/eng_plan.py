@@ -225,7 +225,7 @@ def materials(steps: list[Step], db) -> tuple[dict[str, Need], list[str]]:
             n = out[k] = Need(k, mat.name, mat.kind, mat.grade, mat.group)
         n.need += int(round(count))
 
-    from core.eddb import effect_recipe, recipe
+    from core.shipdata import effect_recipe, recipe
     for st in steps:
         for g, rolls in st.grades if st.blueprint else ():
             mats = recipe(db, st.blueprint, g, st.item)

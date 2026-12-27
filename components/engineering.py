@@ -133,11 +133,11 @@ class EngineeringPlugin(BasePlugin):
 
     def _learn_recipes(self) -> None:
         try:
-            from core import eddb
+            from core import shipdata
             from core.journal_index import index_for
-            db = eddb.load()
+            db = shipdata.load()
             for _f, ev in index_for(Path(self.core.journal_dir)).events(("EngineerCraft",)):
-                eddb.observe_craft(ev, db)
+                shipdata.observe_craft(ev, db)
         except Exception as exc:
             from core import debug as _dbg
             _dbg.log(f"  [engineering] recipes not read from the journals: "
@@ -228,8 +228,8 @@ class EngineeringPlugin(BasePlugin):
 
             case "EngineerCraft" | "TechnologyBroker" | "Synthesis":
                 if ev == "EngineerCraft":
-                    from core import eddb
-                    eddb.observe_craft(event)
+                    from core import shipdata
+                    shipdata.observe_craft(event)
                 key_ingr = "Ingredients" if ev != "Synthesis" else "Materials"
                 for item in event.get(key_ingr, []):
                     cat    = item.get("Category", "").lower()
@@ -359,8 +359,8 @@ class EngineeringPlugin(BasePlugin):
     def import_build(self, text: str, ship_type: str = "") -> tuple[dict, list[str]]:
         """Read a build (core/builds.py), following short links over the
         network; raises BuildError. ``ship_type`` refuses another hull."""
-        from core import builds, eddb
-        db = eddb.load()
+        from core import builds, shipdata
+        db = shipdata.load()
         build, warnings = builds.parse(text, fetch=builds.redirect_target, db=db)
         want = (ship_type or "").lower()
         if want and build.get("ship") and build["ship"] != want:
@@ -380,7 +380,7 @@ class EngineeringPlugin(BasePlugin):
 
 def _adjust(state, category: str, key: str, delta: int, local: str | None = None) -> None:
     """Add (or take) ``delta`` of a Horizons material. Without a category
-    the bucket already holding it is used, then the one EDSY's tables name."""
+    the bucket already holding it is used, then the one the tables name."""
     if not key or not delta:
         return
     cat = str(category or "").lower()
@@ -408,8 +408,8 @@ def _adjust(state, category: str, key: str, delta: int, local: str | None = None
 
 def _bucket_from_tables(state, key: str):
     try:
-        from core import eddb
-        db = eddb.load()
+        from core import shipdata
+        db = shipdata.load()
         mat = db.material(key) if db is not None else None
     except Exception:
         mat = None

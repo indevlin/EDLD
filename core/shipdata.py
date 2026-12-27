@@ -1,13 +1,13 @@
-"""core/eddb.py — the ship, module, blueprint and material tables, from
-data/eddb.sqlite.
+"""core/shipdata.py — the ship, module, blueprint and material tables, from
+data/shipdata.sqlite.
 
 Ships and their slot layouts, every module with its type, class and rating,
 the blueprints with the materials each grade costs, the experimental effects,
 and the materials themselves. The Engineering window reads EDSY links and
 EDOMH ships with them and prices what a planned build still needs.
 
-data/eddb.sqlite is built from EDSY's eddb.js by the eddb2sqlite tool, outside
-the program, and shipped with it. Recipes the journal shows (EngineerCraft)
+data/shipdata.sqlite is built by scripts/build_shipdata.py at release and
+shipped with the program. Recipes the journal shows (EngineerCraft)
 are kept in ``OBSERVED`` and win over the table's: ``observe_craft``.
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ class Ship:
     name: str
     slots: dict = field(default_factory=dict)       # group → [size, …]
     slotnames: dict = field(default_factory=dict)   # group → [journal slot, …]
-    #: Hull-only modules (bulkheads), by EDSY id: the same ids recur per hull.
+    #: Hull-only modules (bulkheads), by module id: the same ids recur per hull.
     modules: dict = field(default_factory=dict)
 
 
@@ -73,15 +73,15 @@ class Material:
     grade: int         # rarity, 1–5
 
 
-#: The core slots, in EDSY's component order.
+#: The core slots, in component order.
 CORE_SLOTS = ("Armour", "PowerPlant", "MainEngines", "FrameShiftDrive",
               "LifeSupport", "PowerDistributor", "Radar", "FuelTank")
 SLOT_GROUPS = ("hardpoint", "utility", "component", "military", "internal")
 _HP_SIZE = ("Tiny", "Small", "Medium", "Large", "Huge")
 
 
-class Eddb:
-    """EDSY's reference data, indexed for EDLD's lookups."""
+class ShipData:
+    """The reference tables, indexed for EDLD's lookups."""
 
     def __init__(self, raw: dict) -> None:
         self.version = raw.get("version")
@@ -200,15 +200,15 @@ class Eddb:
 
 def db_path() -> Path:
     base = getattr(sys, "_MEIPASS", None)
-    return (Path(base) if base else Path(__file__).resolve().parents[1]) / "data" / "eddb.sqlite"
+    return (Path(base) if base else Path(__file__).resolve().parents[1]) / "data" / "shipdata.sqlite"
 
 
 def raw_from_sqlite(path: Path) -> dict:
-    """The tables as the nested shape ``Eddb`` takes."""
+    """The tables as the nested shape ``ShipData`` takes."""
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         q = con.execute
-        raw: dict = {"version": dict(q("SELECT key, value FROM meta")).get("eddb_version"),
+        raw: dict = {"version": dict(q("SELECT key, value FROM meta")).get("version"),
                      "module": {}, "ship": {}, "blueprint": {}, "expeffect": {},
                      "mtype": {}, "material": {}}
         for sid, fd, name, slots, slotnames in q("SELECT * FROM ships"):
@@ -248,7 +248,7 @@ def raw_from_sqlite(path: Path) -> dict:
 
 
 _lock = threading.Lock()
-_loaded: Optional[Eddb] = None
+_loaded: Optional[ShipData] = None
 _tried = False
 _error = ""
 
@@ -258,22 +258,22 @@ def last_error() -> str:
     return _error
 
 
-def load() -> Optional[Eddb]:
-    """The tables, read once; None when data/eddb.sqlite cannot be read."""
+def load() -> Optional[ShipData]:
+    """The tables, read once; None when data/shipdata.sqlite cannot be read."""
     global _loaded, _tried, _error
     with _lock:
         if _loaded is None and not _tried:
             _tried = True
             try:
-                _loaded = Eddb(raw_from_sqlite(db_path()))
+                _loaded = ShipData(raw_from_sqlite(db_path()))
             except Exception as exc:
                 _error = f"{type(exc).__name__}: {exc}"
                 from core import debug as _dbg
-                _dbg.log(f"  [eddb] {db_path()} unreadable: {_error}", level="WARN", echo=True)
+                _dbg.log(f"  [shipdata] {db_path()} unreadable: {_error}", level="WARN", echo=True)
         return _loaded
 
 
-def use(db: Optional[Eddb]) -> None:
+def use(db: Optional[ShipData]) -> None:
     """Install tables directly (tests); None reads the file again."""
     global _loaded, _tried
     with _lock:
@@ -289,7 +289,7 @@ OBSERVED: dict[tuple, dict[str, int]] = {}
 _reported: set = set()
 
 
-def _table_recipe(db: Eddb, key: tuple, item: str) -> Optional[dict]:
+def _table_recipe(db: ShipData, key: tuple, item: str) -> Optional[dict]:
     if key[0] == "fx":
         fx = db.effect(key[1])
         mats = fx.mats if fx else None
@@ -305,7 +305,7 @@ def _table_recipe(db: Eddb, key: tuple, item: str) -> Optional[dict]:
     return out
 
 
-def observe_craft(event: dict, db: Optional[Eddb] = None) -> None:
+def observe_craft(event: dict, db: Optional[ShipData] = None) -> None:
     """Keep the recipe an EngineerCraft shows, and log once where the table
     disagrees with it."""
     ing = {str(i.get("Name") or "").lower(): int(i.get("Count") or 0)
@@ -327,16 +327,16 @@ def observe_craft(event: dict, db: Optional[Eddb] = None) -> None:
     if table is not None and table != ing:
         _reported.add(key)
         from core import debug as _dbg
-        _dbg.log(f"  [eddb] journal recipe for {key} is {ing}; the table says {table}. "
+        _dbg.log(f"  [shipdata] journal recipe for {key} is {ing}; the table says {table}. "
                  "The journal's is used.", level="WARN")
 
 
-def recipe(db: Eddb, blueprint: str, grade: int, item: str = "") -> Optional[dict]:
+def recipe(db: ShipData, blueprint: str, grade: int, item: str = "") -> Optional[dict]:
     """{material fdname lower: count} for one roll: the journal's when seen."""
     key = (blueprint.lower(), grade)
     return OBSERVED.get(key) or _table_recipe(db, key, item)
 
 
-def effect_recipe(db: Eddb, effect: str) -> Optional[dict]:
+def effect_recipe(db: ShipData, effect: str) -> Optional[dict]:
     key = ("fx", effect.lower())
     return OBSERVED.get(key) or _table_recipe(db, key, "")

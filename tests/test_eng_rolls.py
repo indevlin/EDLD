@@ -1,7 +1,7 @@
 """Rolls per grade follow the rank of the engineer who would roll it."""
 from types import SimpleNamespace
 
-from core import eddb
+from core import shipdata
 from core import eng_plan as P
 
 
@@ -25,7 +25,7 @@ def test_delta_counts_rolls_at_the_rank_given():
 
 
 def test_rank_lookup_takes_the_best_unlocked_engineer_for_the_module():
-    db = eddb.load()
+    db = shipdata.load()
     item = "int_powerplant_size5_class5"
     state = SimpleNamespace(pilot_engineer_ranks=[
         {"name": "Felicity Farseer", "rank": 5},       # power plants to G1 only

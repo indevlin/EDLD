@@ -198,7 +198,7 @@ whose kind it states.
 A grade takes as many rolls as its number, fifteen from nothing to a full G5;
 a grade rolled only part way takes the rest of its rolls. Blueprint recipes,
 EDSY links and EDOMH ships are read with the tables EDLD ships with,
-`data/eddb.sqlite`. Every roll at an engineer in your journals is checked
+`data/shipdata.sqlite`. Every roll at an engineer in your journals is checked
 against them, and where the two differ the journal's recipe is used and the
 difference logged.
 

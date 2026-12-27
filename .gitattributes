@@ -1,4 +1,4 @@
 sheets/edld_sheet.js -text
 sheets/release.json -text
 sheets/Mining_Dashboard.xlsx binary
-data/eddb.sqlite binary
+data/shipdata.sqlite binary

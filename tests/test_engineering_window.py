@@ -4,8 +4,8 @@ a ship still needs to reach its build; the materials that takes and the trades
 that cover a shortfall; the materials themselves, kept from the journal; and
 the Ship window's engineering lines.
 
-EDSY's own tables are not shipped, so the tests read builds against a small
-set of tables of their own.
+The tests read builds against a small set of tables of their own, not
+data/shipdata.sqlite.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core import builds, eddb, eng_plan as P
+from core import builds, shipdata, eng_plan as P
 from core.state import MonitorState
 from core.windows import R, wire, wire_rows
 from core.windows import engineering as EW
@@ -95,20 +95,20 @@ RAW = {
 
 @pytest.fixture
 def db(monkeypatch):
-    monkeypatch.setattr(eddb, "OBSERVED", {})
-    d = eddb.Eddb(RAW)
-    eddb.use(d)
+    monkeypatch.setattr(shipdata, "OBSERVED", {})
+    d = shipdata.ShipData(RAW)
+    shipdata.use(d)
     yield d
-    eddb.use(None)
+    shipdata.use(None)
 
 
 # ── tables ──────────────────────────────────────────────────────────────────────
 
 def test_the_shipped_tables_load_and_hold_what_the_window_needs():
-    eddb.use(None)
+    shipdata.use(None)
     try:
-        db = eddb.load()
-        assert db is not None, eddb.last_error()
+        db = shipdata.load()
+        assert db is not None, shipdata.last_error()
         assert db.ship("lakonminer").name == "Type-11 Prospector"
         assert db.module("int_hyperdrive_overcharge_size5_class5").mtype
         bp = db.blueprint("FSD_LongRange")
@@ -116,30 +116,30 @@ def test_the_shipped_tables_load_and_hold_what_the_window_needs():
         assert db.material("vanadium").kind == "raw"
         assert db.ships[38].modules            # hull-only bulkheads, per hull
     finally:
-        eddb.use(None)
+        shipdata.use(None)
 
 
 def test_a_recipe_the_journal_shows_wins_and_a_disagreement_is_logged(db, monkeypatch):
     logged = []
     monkeypatch.setattr("core.debug.log", lambda msg, **k: logged.append(msg))
-    monkeypatch.setattr(eddb, "OBSERVED", {})
-    monkeypatch.setattr(eddb, "_reported", set())
-    assert eddb.recipe(db, "PowerPlant_Boosted", 2) == {"heatconductionwiring": 1,
+    monkeypatch.setattr(shipdata, "OBSERVED", {})
+    monkeypatch.setattr(shipdata, "_reported", set())
+    assert shipdata.recipe(db, "PowerPlant_Boosted", 2) == {"heatconductionwiring": 1,
                                                          "conductivecomponents": 1}
     craft = {"event": "EngineerCraft", "BlueprintName": "PowerPlant_Boosted", "Level": 2,
              "Module": "int_powerplant_size4_class5",
              "Ingredients": [{"Name": "HeatConductionWiring", "Count": 1},
                              {"Name": "sulphur", "Count": 2}]}
-    eddb.observe_craft(craft, db)
-    eddb.observe_craft(craft, db)
-    assert eddb.recipe(db, "PowerPlant_Boosted", 2) == {"heatconductionwiring": 1, "sulphur": 2}
+    shipdata.observe_craft(craft, db)
+    shipdata.observe_craft(craft, db)
+    assert shipdata.recipe(db, "PowerPlant_Boosted", 2) == {"heatconductionwiring": 1, "sulphur": 2}
     assert len(logged) == 1 and "PowerPlant_Boosted".lower() in logged[0]
-    eddb.observe_craft({"event": "EngineerCraft", "ApplyExperimentalEffect":
+    shipdata.observe_craft({"event": "EngineerCraft", "ApplyExperimentalEffect":
                         "special_powerplant_highcharge", "BlueprintName": "PowerPlant_Boosted",
                         "Level": 2, "Ingredients": [{"Name": "sulphur", "Count": 5},
                                                     {"Name": "cadmium", "Count": 3}]}, db)
     assert len(logged) == 1                 # agrees with the table
-    assert eddb.effect_recipe(db, "special_powerplant_highcharge") == {"sulphur": 5,
+    assert shipdata.effect_recipe(db, "special_powerplant_highcharge") == {"sulphur": 5,
                                                                       "cadmium": 3}
 
 

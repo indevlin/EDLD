@@ -18,7 +18,7 @@ coriolis_url: a Loadout event, gzipped), and SLEF for Inara (slef).
 
 Short links are followed with ``fetch(url)``, which returns the address the
 link redirects to. EDSY hashes and EDOMH ships need the tables in
-core/eddb.py; SLEF and Loadout JSON need nothing.
+core/shipdata.py; SLEF and Loadout JSON need nothing.
 """
 from __future__ import annotations
 
@@ -514,8 +514,8 @@ _EDOMH_ARMOUR = re.compile(r"^.+?_ARMOUR_(?:GRADE_(?P<grade>\d+)|(?P<special>REA
 
 
 def _module_index(db) -> dict:
-    """Normalized names → [(module id, class, rating, mount)], from EDSY's
-    tables and EDLD's own outfitting list."""
+    """Normalized names → [(module id, class, rating, mount)], from the
+    ship tables and EDLD's own outfitting list."""
     idx = getattr(db, "_edomh_index", None)
     if idx is not None:
         return idx
@@ -656,7 +656,7 @@ def from_edomh(obj: dict, db, warnings: list[str], url: str = "") -> dict:
 
     def slot_for(group: str, index: int) -> str:
         if group == "core":
-            from core.eddb import CORE_SLOTS
+            from core.shipdata import CORE_SLOTS
             return CORE_SLOTS[index]
         if group == "optional":
             return opt[index]

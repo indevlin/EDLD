@@ -110,8 +110,8 @@ def foot_demands(core) -> list[Demand]:
 
 
 def demands(core) -> list[Demand]:
-    from core import eddb
-    out = ship_demands(core, eddb.load())
+    from core import shipdata
+    out = ship_demands(core, shipdata.load())
     u = unlock_demand(core.state)
     if u.ship or u.foot or u.groups:
         out.append(u)
@@ -145,9 +145,9 @@ def held(core, db) -> dict[tuple[str, str], Row]:
 
 def table(core) -> dict[str, list[Row]]:
     """{page: rows} for the Materials tab: every material held or required."""
-    from core import eddb
+    from core import shipdata
     from data.onfoot_recipes import KINDS
-    db = eddb.load()
+    db = shipdata.load()
     rows = held(core, db)
 
     def ship_row(k: str) -> Row:
