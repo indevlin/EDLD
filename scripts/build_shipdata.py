@@ -9,6 +9,7 @@ Needs node to read the file. Rows are written in a fixed order, so the same sour
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import sqlite3
@@ -20,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://edsy.org/eddb.js"
+UA = "Mozilla/5.0 (X11; Linux x86_64) build_shipdata"
 LICENSE = "CC BY-NC 4.0, (c) taleden; game data (c) Frontier Developments plc"
 
 SCHEMA = """
@@ -49,9 +51,11 @@ CREATE TABLE materials (key TEXT PRIMARY KEY, fdname TEXT NOT NULL, name TEXT NO
 # Evaluates the file and prints the tables this needs as JSON.
 NODE = r"""
 const fs = require('fs'), vm = require('vm');
-const ctx = {}; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, '') + '\nthis.db = eddb;', ctx);
+const ctx = {}; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx);
+const src = fs.readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, '');
+vm.runInContext(src + '\n;this.db = (typeof eddb !== "undefined") ? eddb : window.eddb;', ctx, { filename: 'eddb.js' });
 const d = ctx.db;
+if (!d || typeof d !== 'object' || !d.ship || !d.module) { console.error('no eddb object with ship and module tables'); process.exit(2); }
 const out = { version: d.version, lastmodified: d.edsy_lastmodified_db, ship: d.ship, module: d.module,
   mtype: d.mtype, blueprint: d.blueprint, expeffect: d.expeffect, material: d.material };
 process.stdout.write(JSON.stringify(out, (k, v) => (typeof v === 'number' && !Number.isFinite(v)) ? null : v));
@@ -62,14 +66,25 @@ def read(source: str) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "eddb.js"
         if "://" in source:
-            with urllib.request.urlopen(source, timeout=60) as r:
-                path.write_bytes(r.read())
+            req = urllib.request.Request(source, headers={"User-Agent": UA, "Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read()
+                if r.headers.get("Content-Encoding") == "gzip":
+                    data = gzip.decompress(data)
         else:
-            path.write_bytes(Path(source).read_bytes())
+            data = Path(source).read_bytes()
+        head = data[:200].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+        if head.startswith((b"<!doctype", b"<html", b"<")):
+            sys.exit(f"build_shipdata: {source} returned a page, not JavaScript:\n"
+                     + data[:300].decode("utf-8", "replace"))
+        path.write_bytes(data)
         js = Path(tmp) / "dump.js"
         js.write_text(NODE, encoding="utf-8")
-        out = subprocess.run(["node", str(js), str(path)], check=True, capture_output=True, text=True).stdout
-    return json.loads(out)
+        run = subprocess.run(["node", str(js), str(path)], capture_output=True, text=True)
+        if run.returncode:
+            sys.exit(f"build_shipdata: node could not read {source} ({len(data)} bytes):\n"
+                     + run.stderr.strip()[-2000:])
+    return json.loads(run.stdout)
 
 
 def _int(v):
