@@ -3,7 +3,7 @@ combat, from the combat component's figures kept apart by mode.
 
     Session        kills, bounties, bonds, rates, losses, interdictions,
                    kills by ship type, victim faction and system, crimes
-    Recent kills   the latest kills, newest first
+    Recent kills   the latest kills for bounties, then for combat bonds, newest first
 
 ``surface_rows(core, mode)`` gives the same for the SRV or on foot, drawn in
 the Surface panel's Combat mode.
@@ -125,14 +125,25 @@ def session(core, now=None) -> Tab:
     return Tab("session", "Session", rows)
 
 
+def _when(w) -> str:
+    return w.strftime("%H:%M:%S") if w else "—"
+
+
+def _bond_rows(b: dict, limit: int = 25) -> list:
+    """Combat zone kills, newest first: the bond, who paid it, who died."""
+    log = list(reversed(b.get("bond_log") or []))[:limit]
+    return _table("Combat zone kills", "Time", ("Bond", "For", "Against"),
+                  [(_when(w), [_cr(v), f, a]) for w, v, f, a in log])
+
+
 def recent(core) -> Tab:
-    b = _bucket(core, "ship")
-    log = list(reversed((b or {}).get("log") or []))[:25]
-    if not log:
-        return Tab("recent", "Recent kills", [R.text("No ship kills yet this session", "dim")])
+    b = _bucket(core, "ship") or {}
+    log = list(reversed(b.get("log") or []))[:25]
     rows = _table("Recent kills", "Time", ("Ship", "Bounty", "Faction"),
-                  [((w.strftime("%H:%M:%S") if w else "—"), [t, _cr(v), f])
-                   for w, t, v, f in log])
+                  [(_when(w), [t, _cr(v), f]) for w, t, v, f in log])
+    rows += _bond_rows(b)
+    if not rows:
+        rows = [R.text("No ship kills yet this session", "dim")]
     return Tab("recent", "Recent kills", rows)
 
 
@@ -156,6 +167,7 @@ def surface_rows(core, mode: str, now=None) -> list:
                        [((f"Grade {k}" if k else "No suit grade given"), [f"{v:,}"], v)
                         for k, v in sorted(b["grades"].items(), key=lambda kv: (kv[0] == 0, kv[0]))],
                        beside=True)
+    rows += _bond_rows(b, 10)
     rows += _table("Crimes", "Crime", ("Count",),
                    [(_crime(k), [f"{v:,}"]) for k, v in _by_count(b["crimes"])])
     return rows

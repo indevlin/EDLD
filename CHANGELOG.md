@@ -6,6 +6,15 @@ Last updated: 20261225
 
 ## Unreleased
 
+### Added: combat zone kills
+- **Combat → Recent kills** lists combat zone kills under the bounty kills: time, bond, the side that paid it and the side that lost. Powerplay conflict zones show power against power. Only bonds, and no bounty kills, still fill the tab.
+- The Surface panel's Combat mode, on foot or in the SRV, lists that outing's combat zone kills the same way.
+- A rival power's ship destroyed outside a conflict zone writes no kill to the journal, only merits, so it is not listed.
+
+### Added: Undiscovered in Exploration
+- **Exploration** shows **Discovery: Undiscovered** when the arrival star's scan says the system was not discovered. Nothing is shown otherwise, or before that scan.
+- A system scanned only by another of your commanders no longer counts its bodies as undiscovered for this one: its discovery state is not known here.
+
 ### Changed: Ranks in columns, with progress
 - **Commander → Ranks** and **Career → Ranks** are a table: the rank, then the progress in it (**Explorer · Elite II · 13%**). A top rank shows **----** for its progress.
 - Progress showed nothing once Frontier's ranks came in: Frontier's profile has ranks but no progress. Each rank now takes the journal's progress when the journal has the same rank, and shows none when the two disagree.

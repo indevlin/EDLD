@@ -183,7 +183,7 @@ def view(core) -> dict:
             spots = RH.get_db().system_hotspots(sysd["name"] or "")
         except Exception:
             spots = {}
-    rows = []
+    rows = [R.kv("Discovery", "Undiscovered", "val highlight")] if sysd.get("undiscovered") else []
     for b in v["bodies"]:
         if str(b["name"]) in ring_bodies:
             continue

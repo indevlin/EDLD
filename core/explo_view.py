@@ -65,6 +65,7 @@ def build_system_view(
     total_now = total_max = 0
     scanned = mapped_n = bio_bodies = 0
     fd_count = ff_count = 0
+    arrival_disc = None
 
     # Stars first (lowest body_id), then planets — both already ordered by body_id.
     for s in grouped["stars"]:
@@ -75,9 +76,12 @@ def build_system_view(
         discovered = bool(s.get("discovered"))
         if discovered:
             scanned += 1
-        first_disc = not was_d
+        # No status row: another commander's scan; not known for this one.
+        first_disc = s.get("was_discovered") is not None and not was_d
         if first_disc:
             fd_count += 1
+        if float(s.get("distance") or 0) == 0 and s.get("was_discovered") is not None:
+            arrival_disc = was_d
         total_now += val
         total_max += val
         bodies.append({
@@ -107,7 +111,7 @@ def build_system_view(
         was_d    = bool(p.get("was_discovered"))
         was_m    = bool(p.get("was_mapped"))
         landable = bool(p.get("landable"))
-        first_disc = not was_d
+        first_disc = p.get("was_discovered") is not None and not was_d
         first_map  = not was_m
         was_f = p.get("was_footfalled")
         first_ff   = landable and first_footfall_potential(
@@ -143,6 +147,7 @@ def build_system_view(
             "fully_scanned": _system_flag(db, system_id, commander_id, "fully_scanned"),
             "fully_mapped": _system_flag(db, system_id, commander_id, "fully_mapped"),
             "body_count": int(sysrow.get("body_count", 0) or 0),
+            "undiscovered": arrival_disc is False,
         },
         "bodies": bodies,
         "totals": {

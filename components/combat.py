@@ -25,7 +25,7 @@ def _bucket() -> dict:
     return {"kills": 0, "bounty": 0, "bonds": 0, "bond_cr": 0, "types": {}, "type_cr": {},
             "factions": {},
             "systems": {}, "grades": {}, "crimes": {}, "interdicted": {}, "times": [],
-            "largest": None, "log": [], "deaths": 0, "rebuy": 0}
+            "largest": None, "log": [], "bond_log": [], "deaths": 0, "rebuy": 0}
 
 
 def _inc(d: dict, key, n: int = 1) -> None:
@@ -228,8 +228,13 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
             b["log"].append((when, target, value, victim))
             del b["log"][:-50]
         elif ev == "FactionKillBond":
+            reward = int(event.get("Reward", 0) or 0)
             here["bonds"] += 1
-            here["bond_cr"] += int(event.get("Reward", 0) or 0)
+            here["bond_cr"] += reward
+            here["bond_log"].append((when, reward,
+                                     event.get("AwardingFaction_Localised") or event.get("AwardingFaction") or LABEL_UNKNOWN,
+                                     event.get("VictimFaction_Localised") or event.get("VictimFaction") or LABEL_UNKNOWN))
+            del here["bond_log"][:-50]
             if when is not None:
                 here["times"].append(when)
         elif ev == "Died":
