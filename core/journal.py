@@ -1526,7 +1526,7 @@ def handle_event(
                         timestamp=logtime, loglevel=2 if kind == "payment" else 1,
                     )
 
-            case "Rank" | "Progress":
+            case "Rank" | "Progress" | "Promotion":
                 from core import ranks as _ranks
                 _ranks.apply(state, j)
 

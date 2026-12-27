@@ -95,7 +95,7 @@ def info(core) -> Tab:
 
 def ranks(core) -> Tab:
     from core import ranks as RK
-    rows = [R.kv(label, value) for label, value in RK.rows(core.state)]
+    rows = RK.table(core.state)
     return Tab("ranks", "Ranks", rows or [R.text("No ranks yet — they come with the next login.", "dim")])
 
 

@@ -465,10 +465,10 @@ def _summary(core, stats, detail) -> list:
                    [(k, [_fmt_credits(v), _pct(v, total)], v) for k, v in earn])
     from core import ranks
     state = getattr(core, "state", None)
-    rk = ranks.rows(state) if state is not None else []
+    rk = ranks.table(state) if state is not None else []
     if rk:
         rows.append(R.hdr("Ranks", beside=True))
-        rows += [R.kv(label, text) for label, text in rk]
+        rows += rk
     rows.append(R.hdr("Travel"))
     if expl.get("Systems_Visited"):
         rows.append(R.kv("Systems visited", _fmt(expl["Systems_Visited"])))

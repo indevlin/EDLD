@@ -6,6 +6,11 @@ Last updated: 20261225
 
 ## Unreleased
 
+### Changed: Ranks in columns, with progress
+- **Commander → Ranks** and **Career → Ranks** are a table: the rank, then the progress in it (**Explorer · Elite II · 13%**). A top rank shows **----** for its progress.
+- Progress showed nothing once Frontier's ranks came in: Frontier's profile has ranks but no progress. Each rank now takes the journal's progress when the journal has the same rank, and shows none when the two disagree.
+- A **Promotion** moves the rank at once; its progress shows again with the next login's progress.
+
 ### Changed: EDCMDR Competition
 - **Options → ED Commanders → Sharing**: the switch that was **Take part in my squadron's events** is now **EDCMDR Competition**, required for EDCMDR Contests and Squad Goals; its help says what each is. Same setting (`SquadEvents`), still on unless switched off. With it off, Squad Goals reads **EDCMDR Competition is off**. The wording comes from EDCMDR-core, pinned to its new release.
 - The ED Commanders guide has a section on EDCMDR Contests.

@@ -395,3 +395,38 @@ def test_ship_status_is_in_stats_and_the_crew_under_info():
     labels = [r[1] for r in info if r[0] in ("kv", "hdr")]
     assert not {"Hull", "Shields", "Fuel"} & set(labels)
     assert "Crew / SLF" in labels and labels[-1] == "Crew"
+
+
+def test_ranks_table_has_three_columns():
+    from core.windows import commander
+    s = MonitorState()
+    ranks.apply(s, {"event": "Rank", "Combat": 6, "Empire": 14, "Trade": 11, "Explore": 10})
+    ranks.apply(s, {"event": "Progress", "Combat": 97, "Empire": 0, "Trade": 0, "Explore": 13})
+    rows = commander.ranks(SimpleNamespace(state=s)).rows
+    assert rows[0][0] == "table" and [c[0] for c in rows[0][2]] == ["Rank", "Progress"]
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    assert cells["Combat"] == ["Dangerous", "97%"]
+    assert cells["Explorer"] == ["Elite II", "13%"]
+    assert cells["Empire"] == ["King", ranks.MAXED], "the top rank shows dashes, % included"
+    assert len(ranks.MAXED) == len("100%")
+
+
+def test_frontier_ranks_take_journal_progress_only_where_ranks_agree():
+    s = MonitorState()
+    ranks.apply(s, {"event": "Rank", "Combat": 6, "Trade": 11})
+    ranks.apply(s, {"event": "Progress", "Combat": 97, "Trade": 40})
+    s.capi_ranks = {"combat": 6, "trade": 12}
+    got = {label: pct for label, _, pct in ranks.cells(s)}
+    assert got["Combat"] == "97%", "Frontier's profile has no progress; the journal's matches its rank"
+    assert got["Trade"] == "", "the journal's rank differs: progress not known"
+
+
+def test_promotion_moves_the_rank_and_forgets_its_progress():
+    s = MonitorState()
+    ranks.apply(s, {"event": "Rank", "Combat": 6, "Trade": 11})
+    ranks.apply(s, {"event": "Progress", "Combat": 97, "Trade": 40})
+    ranks.apply(s, {"event": "Promotion", "Combat": 7})
+    got = {label: (name, pct) for label, name, pct in ranks.cells(s)}
+    assert got["Combat"] == ("Deadly", "")
+    assert got["Trade"][1] == "40%"
+    assert s.pilot_rank == "Deadly" and s.pilot_rank_progress is None
