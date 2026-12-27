@@ -125,3 +125,22 @@ def test_another_commanders_scan_is_not_this_ones(tmp_path):
     other = db.commander_id("F2") if hasattr(db, "commander_id") else cid + 1000
     v = build_system_view(ADDR, other, db)
     assert v["system"]["undiscovered"] is False and v["totals"]["first_discovery"] == 0
+
+
+def test_on_foot_combat_shows_in_brief_on_the_session_tab():
+    p, state = _plugin()
+    core = SimpleNamespace(_plugins={"combat": p})
+    assert "On foot this session" not in [r[1] for r in W.session(core).rows if r[0] == "hdr"]
+    _feed(p, state, {"event": "Disembark", "OnPlanet": True},
+          {"event": "Bounty", "Target": "assaultsuitai_class1", "Target_Localised": "Commando",
+           "TotalReward": 5000, "VictimFaction": "Gang"},
+          {"event": "FactionKillBond", "Reward": 65000, "AwardingFaction": "A", "VictimFaction": "B"},
+          {"event": "Died", "KillerShip": "assaultsuitai_class2"},
+          {"event": "Embark", "SRV": False})
+    rows = W.session(core).rows
+    i = [n for n, r in enumerate(rows) if r[0] == "hdr" and r[1] == "On foot this session"]
+    assert i, "shown from the ship"
+    kv = {r[1]: r[2] for r in rows[i[0]:] if r[0] == "kv"}
+    assert kv["Kills"] == "2" and kv["Deaths"] == "1"
+    assert kv["Combat bonds"].startswith("1")
+    assert _cells(rows, "Kills on foot by type")

@@ -2,7 +2,8 @@
 combat, from the combat component's figures kept apart by mode.
 
     Session        kills, bounties, bonds, rates, losses, interdictions,
-                   kills by ship type, victim faction and system, crimes
+                   kills by ship type, victim faction and system, crimes;
+                   then on-foot combat in brief
     Recent kills   the latest kills for bounties, then for combat bonds, newest first
 
 ``surface_rows(core, mode)`` gives the same for the SRV or on foot, drawn in
@@ -122,7 +123,25 @@ def session(core, now=None) -> Tab:
                        [(k, [f"{v:,}"], v) for k, v in _by_count(b["systems"])], 10)
     rows += _table("Crimes", "Crime", ("Count",),
                    [(_crime(k), [f"{v:,}"]) for k, v in _by_count(b["crimes"])])
+    rows += _foot_summary(_bucket(core, "foot"))
     return Tab("session", "Session", rows)
+
+
+def _foot_summary(f: dict | None) -> list:
+    """On-foot combat, kept apart from the ship's, for reading from the ship."""
+    if not f or not (f["kills"] or f["bonds"] or f["deaths"] or f["crimes"]):
+        return []
+    rows = [R.hdr("On foot this session"),
+            R.kv("Kills", f"{f['kills'] + f['bonds']:,}"),
+            R.kv("Bounties earned", _cr(f["bounty"]))]
+    if f["bonds"]:
+        rows.append(R.kv("Combat bonds", f"{f['bonds']:,}  {_cr(f['bond_cr'])}"))
+    rows.append(R.kv("Deaths", f"{f['deaths']:,}"))
+    if f["crimes"]:
+        rows.append(R.kv("Crimes", f"{sum(f['crimes'].values()):,}"))
+    rows += _table("Kills on foot by type", "Type", ("Kills",),
+                   [(k, [f"{v:,}"], v) for k, v in _by_count(f["types"])], 10)
+    return rows
 
 
 def _when(w) -> str:

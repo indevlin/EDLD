@@ -10,6 +10,7 @@ Last updated: 20261225
 - **Combat → Recent kills** lists combat zone kills under the bounty kills: time, bond, the side that paid it and the side that lost. Powerplay conflict zones show power against power. Only bonds, and no bounty kills, still fill the tab.
 - The Surface panel's Combat mode, on foot or in the SRV, lists that outing's combat zone kills the same way.
 - A rival power's ship destroyed outside a conflict zone writes no kill to the journal, only merits, so it is not listed.
+- **Combat → Session** ends with **On foot this session** when there was on-foot combat: kills, bounties, bonds, deaths, crimes and kills by type, readable from the ship.
 
 ### Added: Undiscovered in Exploration
 - **Exploration** shows **Discovery: Undiscovered** when the arrival star's scan says the system was not discovered. Nothing is shown otherwise, or before that scan.
