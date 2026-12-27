@@ -7,15 +7,23 @@ Last updated: 20261225
 ## Unreleased
 
 ### Added: the Outlaw role
-- **Outlaw** is a ship role, guessed for a ship fitted with a hatch breaker limpet controller, a manifest scanner or an FSD interdictor. Four tabs:
-  - **Now**: legal state (Status.json), wanted in this system, a fine outstanding where docked, a hot ship, stolen goods in the hold by commodity, scans of you and the last one, the locked target as far as scanned (pilot, faction, power, legal status, bounty, shield, hull, the subsystem targeted), hatch breakers launched.
-  - **Haul**: stolen cargo collected, goods fenced (sold stolen, illegal or at a black market) with where and for how much, cargo jettisoned, smuggling and illegal missions in hand.
-  - **Heat**: crimes by type; fines and bounties raised by each faction and power, with what is not yet confirmed and which are hostile; fines and bounties paid; murders by victim; interdictions suffered.
-  - **Session**: fenced, stolen units, interdictions made and failed, bounties raised, murders, the interdictions made, then the ship's combat.
-- **Outlaw on foot**, in the Surface panel: legal state, items stolen, crimes on foot with the fines and bounties they raised, murders, and illegal on-foot missions.
+- **Outlaw** is a ship role, guessed for a ship fitted with a hatch breaker limpet controller, a manifest scanner or an FSD interdictor. Two tabs:
+  - **Status**: **Legal status**, where you are (the system, or the settlement approached) with your standing with its controlling faction (Allied to Hostile, from the journal's reputation) and your legal state (Status.json), and your vessel as the header names it with its heat (normal, overheating, silent running); **Armament**, what runs out: each module's ammunition in clip and reserve as of the last loadout, limpets and the limpet controllers; **Cargo manifest**, the hold as the Ship window shows it, stolen and illegal goods marked; **Target**.
+  - **Session**: fenced, stolen units collected, bounties raised, murders; **Heat**: crimes by type, fines and bounties raised by each faction and power with what is not yet confirmed and which are hostile, fines and bounties paid, murders; then the ship's combat with its interdictions.
+- **Outlaw on foot**, in the Surface panel: legal status as in a ship, with your suit and its temperature; the suit's weapons and the consumables carried; what you carry, with how many of each you picked up stolen this session (the backpack does not say what is stolen); and Heat on foot.
 - Crimes are read from the journal's jurisdictions (a fine or bounty for the faction and for the power, confirmed or not, hostile or not), and from the older single faction for earlier journals.
 - Not shown, because the journal does not say it: which goods are illegal where, what stolen goods are worth before they sell, and bounties held in total.
-- The hold keeps how many of each commodity are stolen, not only whether some are.
+- The hold keeps how many of each commodity are stolen, not only whether some are, and the Ship window's cargo and the sell table now say why a good is marked ⚠: **(stolen)**, **(3 stolen)**, **(illegal somewhere)**.
+- A ship's modules keep their ammunition from the last Loadout.
+
+### Added: Target in Combat
+- **Combat → Session** shows the locked target: ship, pilot, combat rank, squadron, faction, power, legal status, bounty, shield, hull and the subsystem aimed at, as far as the game has scanned it.
+
+### Changed: interdictions
+- Counted one way everywhere (Combat, Outlaw, Career): **Incoming interdiction**, interdicted and escaped, and **Performed interdiction**, interdicted and escaped for players and for NPCs. Submitting to an interdiction is no longer counted: it is a manoeuvre. An NPC submitting to yours counts as interdicted.
+
+### Added: Career → Crime
+- A **Crime** page under Career: notoriety, bounties received, fines, murders and items stolen, then Frontier's crime figures (murders by kind, goods, data and samples stolen, profiles cloned, malware, sabotage, settlements shut down, turrets) and smuggling figures, then the ship and on-foot crimes the journals record, moved here from Ship combat and Ground & SRV.
 
 ### Added: a role for each suit loadout
 - On foot, each suit loadout keeps its own role, set with the Role switch while wearing it. Until then a loadout starts from its suit: Exobiology in an Artemis suit, Combat in a Dominator; a Maverick or the flight suit starts from what you came from, else On foot. Changing loadout on foot changes the role.

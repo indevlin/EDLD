@@ -1,5 +1,5 @@
-"""gui/blocks/outlaw.py — Outlaw window (Qt): the ship Outlaw role's Now,
-Haul, Heat and Session."""
+"""gui/blocks/outlaw.py — Outlaw window (Qt): the ship Outlaw role's Status
+and Session."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QTabWidget
@@ -30,7 +30,7 @@ class OutlawBlock(GuiBlock):
             return
         pane = self._tabs.currentWidget()
         tid = next((k for k, v in self._panes.items() if v is pane), None)
-        fn = {"now": W.now, "haul": W.haul, "heat": W.heat, "session": W.session}.get(tid)
+        fn = {"status": W.status, "session": W.session}.get(tid)
         if fn is None:
             return
         rows = fn(self.core).rows

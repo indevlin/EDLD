@@ -509,7 +509,7 @@ def test_the_gui_popup_draws_the_heading_and_six_tabs(qapp):
     assert [grid.horizontalHeaderItem(i).text() for i in range(grid.columnCount())] == ["Commodity ▲", "Sell"]
     cargo = dlg.grid("cargo")
     assert [cargo.horizontalHeaderItem(i).text() for i in range(3)] == ["Commodity ▲", "Tons", "Sell"]
-    assert [cargo.item(r, 0).text() for r in range(cargo.rowCount())] == ["⚠ Coffee", "Rhodplumsite"]
+    assert [cargo.item(r, 0).text() for r in range(cargo.rowCount())] == ["⚠ Coffee (stolen)", "Rhodplumsite"]
     bar = dlg.grid("bartender")
     assert [bar.horizontalHeaderItem(i).text() for i in range(4)] == ["Item ▲", "Kind", "Held", "Last paid"]
 
@@ -1027,4 +1027,4 @@ def test_current_cargo_marks_illegal_goods_like_stolen():
     st = FakeState(cargo={"onionheadc": {"count": 4, "name_local": "Onionhead Gamma Strain"},
                           "gold": {"count": 1, "name_local": "Gold"}})
     rows = {r["key"]: r["name"] for r in _tab(sell_table(st, {}, {"illegal": {"onionheadc"}}), "cargo")["rows"]}
-    assert rows == {"onionheadc": "⚠ Onionhead Gamma Strain", "gold": "Gold"}
+    assert rows == {"onionheadc": "⚠ Onionhead Gamma Strain (illegal somewhere)", "gold": "Gold"}

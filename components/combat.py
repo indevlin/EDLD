@@ -21,10 +21,13 @@ except ImportError:
 RECENT_KILL_WINDOW = 5
 
 
+from core import interdictions as _intd
+
+
 def _bucket() -> dict:
     return {"kills": 0, "bounty": 0, "bonds": 0, "bond_cr": 0, "types": {}, "type_cr": {},
             "factions": {},
-            "systems": {}, "grades": {}, "crimes": {}, "interdicted": {}, "times": [],
+            "systems": {}, "grades": {}, "crimes": {}, "interdicted": _intd.blank(), "times": [],
             "largest": None, "log": [], "bond_log": [], "deaths": 0, "rebuy": 0}
 
 
@@ -249,14 +252,8 @@ class CombatPlugin(BasePlugin, ActivityProviderMixin):
             _inc(b["crimes"], kind)
         elif ev == "RedeemVoucher" and event.get("Type") == "bounty":
             self.redeemed += int(event.get("Amount", 0) or 0)
-        elif ev == "Interdicted":
-            _inc(self.by_mode["ship"]["interdicted"],
-                 "submitted" if event.get("Submitted") else "fought")
-        elif ev == "EscapeInterdiction":
-            _inc(self.by_mode["ship"]["interdicted"], "escaped")
-        elif ev == "Interdiction":
-            _inc(self.by_mode["ship"]["interdicted"],
-                 "made" if event.get("Success") else "made_failed")
+        elif ev in _intd.EVENTS:
+            _intd.count(self.by_mode["ship"]["interdicted"], event)
 
     def tick(self, state) -> None:
         """Called every second."""

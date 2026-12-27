@@ -401,6 +401,7 @@ class MonitorState:
         # Status.json LegalState: Clean, IllegalCargo, Speeding, Wanted,
         # Hostile, PassengerWanted, Warrant; "" before it says.
         self.legal_state:     str  = ""
+        self.loadout_at = None             # when the last Loadout was written
         self.suit_shields:    bool = True
 
         # Commander in SLF

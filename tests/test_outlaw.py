@@ -61,13 +61,26 @@ def test_jurisdictions_new_and_old():
     assert crime_name("dockingMinorTresspass") == "Docking minor tresspass"
 
 
+def _core(p, **state):
+    from components.target import TargetPlugin
+    t = TargetPlugin()
+    t.on_load(SimpleNamespace(gui_queue=None))
+    base = dict(legal_state="Wanted", vessel_mode="ship", all_missions={}, cargo_items={},
+                ship_modules=[], status_flags=0, status_flags2=0, ship_name="Percussor",
+                ship_ident="PY-TOR", pilot_ship="Python Mk II", loadout_at=None)
+    base.update(state)
+    return SimpleNamespace(_plugins={"outlaw": p, "target": t}, state=SimpleNamespace(**base)), t
+
+
+def _kv(rows):
+    return {r[1]: r[2] for r in rows if r[0] == "kv"}
+
+
 def test_a_piracy_run_from_hatch_breaker_to_black_market():
-    p = _feed({"event": "Location", "StarSystem": "New Sadhen", "Wanted": False},
-              {"event": "ShipTargeted", "TargetLocked": True, "Ship": "type7", "ScanStage": 3,
-               "PilotName_Localised": "Larsen", "Faction": "New Sadhen Worker's Party",
-               "LegalStatus": "Clean", "Bounty": 0, "ShieldHealth": 0.0, "HullHealth": 61.5,
-               "SubSystem_Localised": "Cargo Hatch", "SubSystemHealth": 12.0},
-              {"event": "LaunchDrone", "Type": "Hatchbreaker"},
+    p = _feed({"event": "Location", "StarSystem": "New Sadhen",
+               "SystemFaction": {"Name": "New Sadhen Worker's Party"},
+               "Factions": [{"Name": "New Sadhen Worker's Party", "MyReputation": -95.0},
+                            {"Name": "Others", "MyReputation": 50.0}]},
               {"event": "CommitCrime", "CrimeType": "assault", "Victim": "Larsen",
                "Jurisdictions": [{"Type": "Faction", "Name": "New Sadhen Worker's Party", "Bounty": 5000,
                                   "Confirmed": True}]},
@@ -76,59 +89,144 @@ def test_a_piracy_run_from_hatch_breaker_to_black_market():
               {"event": "CollectCargo", "Type": "foodcartridges", "Type_Localised": "Food Cartridges",
                "Stolen": True},
               {"event": "CollectCargo", "Type": "gold", "Stolen": False},
-              {"event": "Scanned", "ScanType": "Cargo"},
-              {"event": "Docked", "StationName": "Hutton Orbital", "ActiveFine": True},
+              {"event": "Docked", "StationName": "Hutton Orbital", "StationFaction": {"Name": "Others"}},
               {"event": "MarketSell", "Type": "coffee", "Count": 2, "TotalSale": 3864, "StolenGoods": True,
                "BlackMarket": True},
               {"event": "MarketSell", "Type": "gold", "Count": 1, "TotalSale": 9000},
-              {"event": "PayBounties", "Amount": 5000, "Faction": "New Sadhen Worker's Party"},
-              {"event": "Interdicted", "Submitted": False, "Interdictor": "Sec", "Faction": "Police",
-               "IsPlayer": False})
+              {"event": "PayBounties", "Amount": 5000, "Faction": "New Sadhen Worker's Party"})
     b = p.by_mode["ship"]
     assert dict(b["stolen"]) == {"Coffee": 1, "Food Cartridges": 1}
-    assert p.hatch == 1 and p.scans["Cargo"] == 1 and p.active_fine
-    assert [s[2:6] for s in p.fenced] == [("Coffee", 2, 3864, True)], "only stolen, illegal or black market"
+    assert [s[1:6] for s in p.fenced] == [("Hutton Orbital", "Coffee", 2, 3864, True)]
     assert p.liability(("ship",))[0][:4] == ("Faction", "New Sadhen Worker's Party", 0, 105000)
-    assert p.liability(("ship",))[1][4] == 20000, "the power's bounty is not yet confirmed"
-    assert b["murders"][0][1] == "Larsen"
-    assert p.target["subsystem"] == "Cargo Hatch" and p.target["legal"] == "Clean"
-    core = SimpleNamespace(_plugins={"outlaw": p}, state=SimpleNamespace(
-        legal_state="Wanted", all_missions={}, cargo_items={
-            "coffee": {"count": 4, "stolen_count": 3, "name_local": "Coffee"},
-            "gold": {"count": 10, "stolen_count": 0, "name_local": "Gold"}}))
-    now = {r[1]: r[2] for r in W.now(core).rows if r[0] == "kv"}
-    assert now["Status"] == "Wanted" and now["Stolen"] == "3 t of 14 t"
-    assert now["Subsystem"] == "Cargo Hatch  12%" and now["Hatch breakers launched"] == "1"
-    heat = W.heat(core).rows
-    assert any(r[0] == "cells" and r[1].startswith("Yuri Grom (power) · hostile") for r in heat)
-    assert any(r[0] == "cells" and r[2] == ["Larsen"] for r in heat)
-    assert any(r[0] == "cells" and r[2][:2] == ["Sec", "fought"] for r in heat)
-    haul = W.haul(core).rows
-    assert any(r[0] == "cells" and r[2][:2] == ["Hutton Orbital", "Coffee"] for r in haul)
+    assert p.place() == ("New Sadhen", "New Sadhen Worker's Party", -95.0)
+    assert p.place(on_foot=True)[0] == "Hutton Orbital", "on foot in a station, the station"
+    core, t = _core(p, status_flags=0x100000 | 0x400, cargo_items={
+        "coffee": {"count": 4, "stolen": True, "stolen_count": 3, "name_local": "Coffee"},
+        "gold": {"count": 10, "stolen": False, "stolen_count": 0, "name_local": "Gold"}})
+    t.on_event({"event": "ShipTargeted", "TargetLocked": True, "Ship": "type7", "ScanStage": 3,
+                "PilotName_Localised": "Larsen", "Faction": "New Sadhen Worker's Party",
+                "LegalStatus": "Clean", "Bounty": 0, "ShieldHealth": 0.0, "HullHealth": 61.5,
+                "SubSystem_Localised": "Cargo Hatch", "SubSystemHealth": 12.0}, None)
+    tab = W.status(core)
+    assert [t.id for t in W.tabs(core)] == ["status", "session"]
+    kv = _kv(tab.rows)
+    assert kv["New Sadhen"] == "Hostile | Wanted"
+    vessel = [k for k, v in kv.items() if v.startswith("Heat:")]
+    assert vessel == ["Percussor (PY-TOR) · Python Mk II"], vessel
+    assert kv[vessel[0]] == "Heat: Overheating · silent running"
+    hdrs = [r[1] for r in tab.rows if r[0] == "hdr"]
+    assert hdrs == ["Legal status", "Armament", "Cargo manifest", "Target"]
+    cells = [r[1] for r in tab.rows if r[0] == "cells"]
+    assert "⚠ Coffee (3 stolen)" in cells
+    assert kv["Subsystem"] == "Cargo Hatch  12%" and kv["Legal status"] == "Clean"
     sess = W.session(core).rows
-    assert sess[0][0] == "tiles"
+    assert sess[0][0] == "tiles" and ("hdr", "Heat") in [tuple(r[:2]) for r in sess]
+    assert not [r for r in sess if r[0] == "hdr" and r[1] == "Target"], "the target is on Status"
+    assert any(r[0] == "cells" and r[1].startswith("Yuri Grom (power) · hostile") for r in sess)
+    assert any(r[0] == "cells" and r[1] == "Larsen" for r in sess)
+
+
+def test_ship_armament_ammunition_and_limpets():
+    p = _feed()
+    when = datetime(2026, 12, 27, 3, 4, 5, tzinfo=timezone.utc)
+    core, _t = _core(p, loadout_at=when, cargo_items={"drones": {"count": 12, "name_local": "Limpet"}},
+                     ship_modules=[{"name_internal": "hpt_dumbfiremissilerack_fixed_medium",
+                                    "name_display": "Missile Rack", "ammo_clip": 8, "ammo_hopper": 48},
+                                   {"name_internal": "hpt_beamlaser_gimbal_medium", "name_display": "Beam Laser"},
+                                   {"name_internal": "int_dronecontrol_resourcesiphon_size1_class1",
+                                    "name_display": "Hatch Breaker Limpet Controller"}])
+    rows = W.armament_rows(core)
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    assert cells == {"Missile Rack": ["8", "48"]}, "only what runs out"
+    kv = _kv(rows)
+    assert kv["Limpets"] == "12" and "Hatch Breaker Limpet Controller" in kv
+    assert kv["Ammunition as of"] == "03:04:05"
 
 
 def test_on_foot_is_kept_apart_and_drawn_on_the_surface():
     p = _feed({"event": "Disembark", "OnPlanet": True},
+              {"event": "SuitLoadout", "SuitName": "utilitysuit_class3", "LoadoutID": 1, "LoadoutName": "MAV1",
+               "Modules": [{"ModuleName_Localised": "Karma AR-50", "Class": 3},
+                           {"ModuleName_Localised": "Manticore Executioner", "Class": 2}]},
+              {"event": "ApproachSettlement", "Name": "Nxasana", "StationFaction": {"Name": "Gang"}},
               {"event": "CollectItems", "Name": "largecapacitypowerregulator",
                "Name_Localised": "Power Regulator", "Count": 1, "Stolen": True},
               {"event": "CollectItems", "Name": "healthpack", "Count": 1, "Stolen": False},
               {"event": "CommitCrime", "CrimeType": "onFoot_murder", "Victim": "Guard",
                "Jurisdictions": [{"Type": "Faction", "Name": "Gang", "Bounty": 7000, "Confirmed": True}]})
     assert not p.by_mode["ship"]["crimes"] and p.by_mode["foot"]["crimes"]["onFoot_murder"] == 1
-    core = SimpleNamespace(_plugins={"outlaw": p}, state=SimpleNamespace(
-        legal_state="Wanted", all_missions={1: {"name": "Kill the guards", "category": "On foot",
-                                                "illegal": True, "status": "Active", "reward": 50000,
-                                                "dest_system": "X", "dest_settlement": "Y"}}))
+    core, _t = _core(p, vessel_mode="on_foot", suit_name="Maverick Suit G3", suit_loadout="MAV1",
+                     status_flags2=0x200, engineering_backpack={
+                         "items": [{"name_local": "Power Regulator", "count": 2}],
+                         "consumables": [{"name_local": "Medkit", "count": 1},
+                                         {"name_local": "Frag Grenade", "count": 2}]})
+    p.factions = {"Gang": 10.0}
     rows = W.surface_rows(core)
-    kv = {r[1]: r[2] for r in rows if r[0] == "kv"}
-    assert kv["Stolen this session"] == "1 items"
-    cells = [r for r in rows if r[0] == "cells"]
-    assert any(c[2][0] == "Power Regulator" for c in cells)
-    assert any(c[1] == "Murder (on foot)" for c in cells)
-    assert any(c[1] == "Kill the guards" for c in cells)
-    assert not W.heat(core).rows[0][0] == "cells"
+    kv = _kv(rows)
+    assert kv["Nxasana"] == "Cordial | Wanted" and kv["Maverick Suit G3"] == "Heat: Hot"
+    assert kv["Karma AR-50"] == "G3"
+    cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
+    assert cells["Medkit"] == ["1"] and cells["Power Regulator"] == ["2", "1"]
+    assert cells["Murder (on foot)"] == ["1"]
+    assert not [r for r in rows if r[0] == "hdr" and r[1] == "Target"]
+
+
+def test_interdictions_count_as_the_cmdr_does():
+    from core import interdictions as I
+    t = I.blank()
+    for e in ({"event": "Interdicted", "Submitted": True}, {"event": "Interdicted", "Submitted": False},
+              {"event": "EscapeInterdiction"}, {"event": "Interdiction", "Success": True, "IsPlayer": False},
+              {"event": "Interdiction", "Success": False, "IsPlayer": False},
+              {"event": "Interdiction", "Success": True, "IsPlayer": True}):
+        I.count(t, e)
+    assert t == {"in": [1, 1], "player": [1, 0], "npc": [1, 1]}, "a submission is not counted"
+    rows = I.rows(t)
+    assert [r[1] for r in rows if r[0] == "hdr"] == ["Incoming interdiction", "Performed interdiction"]
+    assert [(r[1], r[2]) for r in rows if r[0] == "cells"] == [("", ["1", "1"]), ("Players", ["1", "0"]),
+                                                               ("NPCs", ["1", "1"])]
+    assert I.rows(I.blank()) == []
+
+
+def test_combat_shows_the_target_and_the_new_interdictions():
+    from test_combat_bonds import _feed as feed_combat, _plugin
+    from core.windows import combat
+    cp, st = _plugin()
+    feed_combat(cp, st, {"event": "Interdicted", "Submitted": True, "Interdictor": "X"},
+                {"event": "EscapeInterdiction", "Interdictor": "Y"})
+    core, t = _core(_feed())
+    core._plugins["combat"] = cp
+    t.on_event({"event": "ShipTargeted", "TargetLocked": True, "Ship": "anaconda", "ScanStage": 1,
+                "PilotName_Localised": "Bob", "ShieldHealth": 80.0}, None)
+    rows = combat.session(core).rows
+    hdrs = [r[1] for r in rows if r[0] == "hdr"]
+    assert "Target" in hdrs and "Incoming interdiction" in hdrs
+    assert _kv(rows)["Scan"] == "stage 1 of 3"
+    t.on_event({"event": "ShipTargeted", "TargetLocked": False}, None)
+    assert ("text", "No target locked", "dim") in [tuple(r[:3]) for r in combat.session(core).rows]
+
+
+def test_standing_is_the_games_bands():
+    from components.outlaw import standing
+    assert [standing(v) for v in (100, 90, 50, 10, 0, -50, -95)] == \
+        ["Allied", "Allied", "Friendly", "Cordial", "Neutral", "Unfriendly", "Hostile"]
+    assert standing(None) == ""
+
+
+def test_career_crime_page():
+    from core.windows.career import _crime_page
+    stats = {"Crime": {"Notoriety": 2, "Fines": 8, "Total_Fines": 313238, "Bounties_Received": 3,
+                       "Total_Bounties": 1700, "Highest_Bounty": 1000, "Total_Murders": 106,
+                       "Citizens_Murdered": 59, "Guards_Murdered": 47, "Total_Stolen": 498,
+                       "Goods_Stolen": 434, "Data_Stolen": 64, "Turrets_Destroyed": 0},
+             "Smuggling": {"Black_Markets_Traded_With": 1, "Black_Markets_Profits": 3908}}
+    rows = _crime_page(None, stats, {"ship_combat": {"crimes": {"murder": 4}},
+                                     "ground": {"crimes": {"onFoot_murder": 48}}})
+    assert rows[0][0] == "tiles"
+    kv = _kv(rows)
+    assert kv["Guards murdered"] == "47" and "Turrets destroyed" not in kv, "no zero lines"
+    assert kv["Black markets traded with"] == "1"
+    assert [r[1] for r in rows if r[0] == "hdr"] == ["Frontier's figures", "Smuggling", "Ship crimes",
+                                                     "On-foot crimes"]
 
 
 def test_the_window_is_registered_everywhere():
@@ -196,3 +294,20 @@ def test_saved_loadout_roles_are_checked():
     p = M.prefs({"loadouts": {"1": "outlaw", "2": "mining", "3": "bogus"}})
     assert p["loadouts"] == {"1": "outlaw"}, "only what on foot offers"
     assert M.kept(p, "foot", "1") == "outlaw" and M.kept(p, "foot", "9") is None
+
+
+def test_loadout_keeps_ammunition():
+    from components.ship_health import ShipHealthPlugin
+    p = ShipHealthPlugin.__new__(ShipHealthPlugin)
+    p.core = SimpleNamespace(state=SimpleNamespace(ship_modules=[]), gui_queue=None)
+    p._changed = lambda: None
+    when = datetime(2026, 12, 27, 3, 4, 5, tzinfo=timezone.utc)
+    p._apply_loadout({"_logtime": when, "Modules": [
+        {"Slot": "MediumHardpoint1", "Item": "hpt_dumbfiremissilerack_fixed_medium", "On": True,
+         "Priority": 0, "Health": 1.0, "AmmoInClip": 8, "AmmoInHopper": 48},
+        {"Slot": "MediumHardpoint2", "Item": "hpt_beamlaser_gimbal_medium", "On": True, "Priority": 0,
+         "Health": 1.0}]})
+    mods = {m["slot"]: m for m in p.core.state.ship_modules}
+    assert (mods["MediumHardpoint1"]["ammo_clip"], mods["MediumHardpoint1"]["ammo_hopper"]) == (8, 48)
+    assert "ammo_clip" not in mods["MediumHardpoint2"]
+    assert p.core.state.loadout_at == when

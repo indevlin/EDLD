@@ -1,7 +1,8 @@
 """core/windows/combat.py — The Combat role in a ship: this session's ship
 combat, from the combat component's figures kept apart by mode.
 
-    Session        kills, bounties, bonds, rates, losses, interdictions,
+    Session        kills, bounties, bonds, rates, losses, the locked target,
+                   interdictions,
                    kills by ship type, victim faction and system, crimes;
                    then on-foot combat in brief
     Recent kills   the latest kills for bounties, then for combat bonds, newest first
@@ -91,7 +92,7 @@ def _detail_rows(b: dict, now=None) -> list:
     return rows
 
 
-def session(core, now=None) -> Tab:
+def session(core, now=None, target: bool = True) -> Tab:
     b = _bucket(core, "ship")
     if b is None:
         return Tab("session", "Session", [R.text("Combat not loaded", "dim")])
@@ -99,20 +100,19 @@ def session(core, now=None) -> Tab:
     hours = _hours(core)
     lost = f"{b['deaths']:,} · {getattr(p, 'fighter_losses', 0):,}"
     rows: list = [_tiles(b, hours, lost, "Ships · fighters lost")]
+    if target:
+        from core.windows import target as T
+        rows += T.rows(core)
     i = b["interdicted"]
-    if not (b["kills"] or b["bonds"] or b["deaths"] or i):
+    from core import interdictions as I
+    if not (b["kills"] or b["bonds"] or b["deaths"] or I.any_(i)):
         rows.append(R.text("No ship combat yet this session", "dim"))
     rows.append(R.hdr("This session"))
     rows += _detail_rows(b, now)
     rows.append(R.kv("Bounty vouchers redeemed", _cr(getattr(p, "redeemed", 0))))
     if b["rebuy"]:
         rows.append(R.kv("Rebuy", _cr(b["rebuy"])))
-    if i:
-        rows.append(R.hdr("Interdictions"))
-        rows.append(R.kv("Submitted", f"{i.get('submitted', 0):,}"))
-        rows.append(R.kv("Fought", f"{i.get('fought', 0):,}"))
-        rows.append(R.kv("Escaped", f"{i.get('escaped', 0):,}"))
-        rows.append(R.kv("Made", f"{i.get('made', 0):,}, {i.get('made_failed', 0)} failed"))
+    rows += I.rows(i)
     rows += _table("Kills by ship type", "Ship", ("Kills", "Bounties"),
                    [(k, [f"{v:,}", _cr(b["type_cr"].get(k, 0))], v)
                     for k, v in _by_count(b["types"])], 15)

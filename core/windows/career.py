@@ -21,6 +21,7 @@ CAREER_PAGES = [
     ("Summary",            "summary"),
     ("Ship combat",        "combat"),
     ("Ground & SRV",       "ground"),
+    ("Crime",              "crime"),
     ("Mining",             "mining"),
     ("Explore & Exobio",   "explore"),
     ("Trade & Credits",    "trade"),
@@ -536,22 +537,13 @@ def _combat(core, stats, detail, finance) -> list:
                     for k, v in sc.get("by_type", {}).items()], 15, beside=True)
     rows += _table("Victim factions", "Faction", ("Kills",),
                    [(k, [_fmt(v)], v) for k, v in sc.get("by_faction", {}).items()], 10)
-    sub, fought = n.get("interdicted_submitted", 0), n.get("interdicted_fought", 0)
-    made, failed = n.get("interdicted_others", 0), n.get("interdictions_failed", 0)
-    if sub or fought or made or failed or n.get("interdictions_escaped"):
-        rows.append(R.hdr("Interdictions"))
-        rows.append(R.kv("Interdicted", _n(sub + fought)))
-        rows.append(R.kv("  Submitted", _n(sub)))
-        rows.append(R.kv("  Fought", _n(fought)))
-        rows.append(R.kv("Escaped", _n(n.get("interdictions_escaped"))))
-        rows.append(R.kv("Interdictions made", f"{_n(made)}, {failed} failed"))
+    from core import interdictions as I
+    rows += I.rows(n.get("interdictions") or I.blank())
     rows += _table("Combat bonds by system", "System", ("Bonds", "Value"),
                    [(k, [_fmt(v[0]), _fmt_credits(v[1])], v[1]) for k, v in bonds.items()], 10)
     rows += _table("Combat bonds by awarding faction", "Faction", ("Bonds", "Value"),
                    [(k, [_fmt(v[0]), _fmt_credits(v[1])], v[1])
                     for k, v in sc.get("bonds_by_faction", {}).items()], 10, beside=True)
-    rows += _table("Ship crimes", "Crime", ("Count",),
-                   [(_crime(k), [_fmt(v)]) for k, v in sc.get("crimes", {}).items()])
     if cmb:
         rows.append(R.hdr("Frontier's figures"))
         rows += [R.kv(k, v) for k, v in (
@@ -563,6 +555,52 @@ def _combat(core, stats, detail, finance) -> list:
                                f"{_fmt_credits(cmb.get('Assassination_Profits'))}"),
             ("Conflict zones fought", _n(cmb.get("ConflictZone_Total"))),
             ("Conflict zones won", _n(cmb.get("ConflictZone_Total_Wins"))))]
+    return rows
+
+
+def _crime_page(core, stats, detail) -> list:
+    """Lifetime crime: Frontier's Crime and Smuggling figures, then the
+    crimes the journals record, in a ship and on foot."""
+    c, smg = stats.get("Crime", {}), stats.get("Smuggling", {})
+    sc, g = detail.get("ship_combat", {}), detail.get("ground", {})
+    rows: list = [R.tiles([
+        (_n(c.get("Notoriety")), "Notoriety"),
+        (f"{_n(c.get('Bounties_Received'))} · {_fmt_credits(c.get('Total_Bounties'))}", "Bounties received"),
+        (f"{_n(c.get('Fines'))} · {_fmt_credits(c.get('Total_Fines'))}", "Fines"),
+        (_n(c.get("Total_Murders")), "Murders"),
+        (_n(c.get("Total_Stolen")), "Items stolen"),
+    ])]
+    if c:
+        rows.append(R.hdr("Frontier's figures"))
+        rows += [R.kv(k, v) for k, v in (
+            ("Highest bounty", _fmt_credits(c.get("Highest_Bounty"))),
+            ("Citizens murdered", _n(c.get("Citizens_Murdered"))),
+            ("Guards murdered", _n(c.get("Guards_Murdered"))),
+            ("Omnipol murdered", _n(c.get("Omnipol_Murdered"))),
+            ("Goods stolen", _n(c.get("Goods_Stolen"))),
+            ("Data stolen", _n(c.get("Data_Stolen"))),
+            ("Samples stolen", _n(c.get("Sample_Stolen"))),
+            ("Profiles cloned", _n(c.get("Profiles_Cloned"))),
+            ("Malware uploaded", _n(c.get("Malware_Uploaded"))),
+            ("Production sabotaged", _n(c.get("Production_Sabotage"))),
+            ("Production stolen", _n(c.get("Production_Theft"))),
+            ("Settlements shut down", _n(c.get("Settlements_State_Shutdown"))),
+            ("Turrets destroyed", _n(c.get("Turrets_Destroyed"))),
+            ("Turrets overloaded", _n(c.get("Turrets_Overloaded"))),
+            ("Value stolen by a state change", _fmt_credits(c.get("Value_Stolen_StateChange"))),
+        ) if v not in ("—", "0", "0 cr")]
+    if smg:
+        rows.append(R.hdr("Smuggling"))
+        rows += [R.kv(k, v) for k, v in (
+            ("Black markets traded with", _n(smg.get("Black_Markets_Traded_With"))),
+            ("Black market profits", _fmt_credits(smg.get("Black_Markets_Profits"))),
+            ("Goods smuggled", _n(smg.get("Resources_Smuggled"))),
+            ("Average profit", _fmt_credits(smg.get("Average_Profit"))),
+            ("Largest sale", _fmt_credits(smg.get("Highest_Single_Transaction"))))]
+    rows += _table("Ship crimes", "Crime", ("Count",),
+                   [(_crime(k), [_fmt(v)], v) for k, v in sc.get("crimes", {}).items()])
+    rows += _table("On-foot crimes", "Crime", ("Count",),
+                   [(_crime(k), [_fmt(v)], v) for k, v in g.get("crimes", {}).items()], beside=True)
     return rows
 
 
@@ -599,8 +637,6 @@ def _ground(core, stats, detail) -> list:
                    beside=True)
     rows += _table("Bounty kills on foot by system", "System", ("Kills",),
                    [(k, [_fmt(v)], v) for k, v in g.get("by_system", {}).items()], 10)
-    rows += _table("On-foot crimes", "Crime", ("Count",),
-                   [(_crime(k), [_fmt(v)], v) for k, v in g.get("crimes", {}).items()])
     dep = g.get("deployments", {})
     rows.append(R.hdr("On foot"))
     if dep:
@@ -839,6 +875,7 @@ def all_tabs(core) -> list[Tab]:
             ("summary", _summary, (core, stats, detail)),
             ("combat", _combat, (core, stats, detail, finance)),
             ("ground", _ground, (core, stats, detail)),
+            ("crime", _crime_page, (core, stats, detail)),
             ("mining", _mining, (core, stats, detail)),
             ("explore", _explore_page, (core, stats, detail, carto, career, exobio)),
             ("trade", _trade_page, (core, stats, detail, finance, carrier, state)),

@@ -212,6 +212,11 @@ class ShipHealthPlugin(BasePlugin):
                 "on":            bool(m.get("On", True)),
                 "health":        float(m.get("Health", 1.0) or 0.0),
             }
+            # Ammunition as the game last wrote it: Loadout comes after
+            # rearming and outfitting, not as rounds are fired.
+            for key, src in (("ammo_clip", "AmmoInClip"), ("ammo_hopper", "AmmoInHopper")):
+                if m.get(src) is not None:
+                    entry[key] = int(m[src] or 0)
             eng = m.get("Engineering") or {}
             if eng.get("BlueprintName") or eng.get("ExperimentalEffect"):
                 entry["engineering"] = {
@@ -223,6 +228,7 @@ class ShipHealthPlugin(BasePlugin):
                     entry["engineering"]["Modifiers"] = mods
             modules.append(entry)
         state.ship_modules = modules
+        state.loadout_at = event.get("_logtime")
 
         hull = event.get("HullHealth")
         if hull is not None:

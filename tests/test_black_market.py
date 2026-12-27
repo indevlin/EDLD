@@ -159,8 +159,9 @@ def test_lookups(tmp_path):
                             ("kv", "Nearest (Boom)", "9.2 ly · Boom Town · B · no large pad", "val")], \
         "two lines and nothing else: no goods list, notes or footer"
     warn = {row[1]: row[3] for row in rows if row[0] == "cells"}
-    assert warn["⚠ Coffee"] == "val health-warn"
-    assert warn["⚠ Onionhead Gamma Strain"] == "val health-warn", "illegal somewhere carries the mark too"
+    assert warn["⚠ Coffee (stolen)"] == "val health-warn"
+    assert warn["⚠ Onionhead Gamma Strain (illegal somewhere)"] == "val health-warn", \
+        "illegal somewhere carries the mark too"
     assert warn["Gold"] == "val"
 
 

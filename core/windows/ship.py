@@ -46,6 +46,19 @@ def price_source(core) -> tuple[str, str]:
             f"→ {tgt}" if tgt else "No target set")
 
 
+def hazard_tag(item: dict, illegal: set) -> str:
+    """ (stolen), (3 stolen), (illegal somewhere), or both."""
+    tags = []
+    n = int(item.get("stolen_count", 0) or 0)
+    if n and n < item["count"]:
+        tags.append(f"{n} stolen")
+    elif item.get("stolen"):
+        tags.append("stolen")
+    if item.get("key") in illegal:
+        tags.append("illegal somewhere")
+    return f" ({', '.join(tags)})" if tags else ""
+
+
 def _hold(rows: list, items: dict, ctx: dict, illegal: set | None = None) -> int:
     from core.ui_helpers import cargo_manifest
     freight, limpets = cargo_manifest(items, ctx)
@@ -56,7 +69,7 @@ def _hold(rows: list, items: dict, ctx: dict, illegal: set | None = None) -> int
         total += line
         # Hazardous: stolen, or illegal at some market.
         warn = item["stolen"] or item.get("key") in illegal
-        name = ("⚠ " if warn else "") + item["name"]
+        name = ("⚠ " if warn else "") + item["name"] + hazard_tag(item, illegal)
         rows.append(_cells(name, item["count"], item["price"], line, "val health-warn" if warn else "val"))
     if limpets:
         rows.append(R.kv("", ""))

@@ -142,7 +142,7 @@ _ACC = (
 #: Bump when what the scan accumulates changes meaning, to discard saved
 #: checkpoints. Any change to this file or to core/credit_flows.py, or a new
 #: EDLD version, discards them anyway.
-CHECKPOINT_VERSION = 3
+CHECKPOINT_VERSION = 4
 
 
 class _Checkpoint:

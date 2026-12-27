@@ -10,11 +10,12 @@ Only what the journal says, kept apart by where the commander was ("ship",
     stolen        CollectCargo Stolen, CollectItems Stolen (on foot)
     fenced        MarketSell of stolen or illegal goods, or at a black market
     paid          PayFines, PayBounties
-    interdictions Interdiction (made), Interdicted, EscapeInterdiction
-    scans         Scanned: by type, and the last one
-    target        ShipTargeted, the locked target as far as scanned
-    hatch         LaunchDrone Hatchbreaker
-    wanted        Wanted on FSDJump, Location and Docked; ActiveFine; Loadout Hot
+    place         the system or settlement, its controlling faction and your
+                  standing with it (MyReputation on FSDJump and Location)
+    suit          the weapons of the suit loadout worn (SuitLoadout)
+
+Interdictions are the combat component's (core/interdictions.py); the locked
+target is components/target.py's.
 
 Not kept, because the journal does not say it: which goods are illegal where,
 what stolen goods are worth before they sell, bounties held in total.
@@ -70,34 +71,27 @@ class OutlawPlugin(BasePlugin):
     PLUGIN_DISPLAY = "Outlaw"
     PLUGIN_VERSION = "1.0.0"
     PLUGIN_DESCRIPTION = "Piracy, smuggling, theft and the law, this session."
-    SUBSCRIBED_EVENTS = ["CommitCrime", "CollectCargo", "EjectCargo", "MarketSell", "PayFines",
-                         "PayBounties", "Interdiction", "Interdicted", "EscapeInterdiction",
-                         "Scanned", "ShipTargeted", "LaunchDrone", "CollectItems", "FSDJump",
-                         "Location", "Docked", "Undocked", "Loadout", "LoadGame",
-                         "LaunchSRV", "LaunchVessel", "DockSRV", "DockVessel", "Resurrect",
-                         "SRVDestroyed", "Disembark", "Embark"]
+    SUBSCRIBED_EVENTS = ["CommitCrime", "CollectCargo", "CollectItems", "MarketSell", "PayFines",
+                         "PayBounties", "FSDJump", "Location", "Docked", "Undocked",
+                         "ApproachSettlement", "SupercruiseEntry", "SuitLoadout",
+                         "SwitchSuitLoadout", "LoadGame", "LaunchSRV", "LaunchVessel", "DockSRV",
+                         "DockVessel", "Resurrect", "SRVDestroyed", "Disembark", "Embark"]
 
     def on_load(self, core) -> None:
         self.core = core
         self.reset()
+        self.system = ""
+        self.factions: dict = {}         # faction name → MyReputation, -100…100
+        self.system_faction = ""
+        self.settlement: tuple | None = None   # (name, controlling faction)
+        self.station: tuple | None = None      # (name, controlling faction)
+        self.suit_weapons: list = []     # (name, grade)
 
     def reset(self) -> None:
         self.mode = "ship"
         self.by_mode = {m: blank_bucket() for m in ("ship", "srv", "foot")}
         self.fenced: list = []        # (when, station, commodity, count, total, black market, stolen, illegal)
         self.paid: list = []          # (when, "Fines" | "Bounties", amount, faction or "All")
-        self.made: list = []          # (when, success, target, faction, power, player)
-        self.suffered: list = []      # (when, by, "submitted" | "fought" | "escaped", faction, power, player)
-        self.scans: Counter = Counter()
-        self.last_scan = None         # (when, type)
-        self.target: dict | None = None
-        self.hatch = 0
-        self.jettisoned: Counter = Counter()
-        self.wanted_here: bool | None = None
-        self.wanted_system = ""
-        self.active_fine: bool | None = None
-        self.hot: bool | None = None
-        self.station = ""
 
     # ── events ───────────────────────────────────────────────────────────────
 
@@ -138,15 +132,13 @@ class OutlawPlugin(BasePlugin):
             b["stolen"][name] += n
             b["stolen_log"].append((when, name, n))
             del b["stolen_log"][:-KEEP]
-        elif ev == "EjectCargo" and event.get("Abandoned"):
-            name = str(event.get("Type_Localised") or event.get("Type") or LABEL_UNKNOWN)
-            self.jettisoned[name[:1].upper() + name[1:]] += int(event.get("Count", 1) or 1)
         elif ev == "MarketSell":
             bm, stolen, illegal = (bool(event.get("BlackMarket")), bool(event.get("StolenGoods")),
                                    bool(event.get("IllegalGoods")))
             if bm or stolen or illegal:
                 name = str(event.get("Type_Localised") or event.get("Type") or LABEL_UNKNOWN)
-                self.fenced.append((when, self.station or LABEL_UNKNOWN, name[:1].upper() + name[1:],
+                where = self.station[0] if self.station else LABEL_UNKNOWN
+                self.fenced.append((when, where, name[:1].upper() + name[1:],
                                     int(event.get("Count", 0) or 0), int(event.get("TotalSale", 0) or 0),
                                     bm, stolen, illegal))
                 del self.fenced[:-KEEP]
@@ -156,63 +148,30 @@ class OutlawPlugin(BasePlugin):
                               "All" if event.get("AllFines") else str(event.get("Faction_Localised")
                                                                       or event.get("Faction") or LABEL_UNKNOWN)))
             del self.paid[:-KEEP]
-        elif ev == "Interdiction":
-            self.made.append((when, bool(event.get("Success")),
-                              str(event.get("Interdicted_Localised") or event.get("Interdicted") or LABEL_UNKNOWN),
-                              str(event.get("Faction") or ""), str(event.get("Power") or ""),
-                              bool(event.get("IsPlayer"))))
-            del self.made[:-KEEP]
-        elif ev in ("Interdicted", "EscapeInterdiction"):
-            how = "escaped" if ev == "EscapeInterdiction" else \
-                "submitted" if event.get("Submitted") else "fought"
-            self.suffered.append((when, str(event.get("Interdictor_Localised") or event.get("Interdictor")
-                                            or LABEL_UNKNOWN), how,
-                                  str(event.get("Faction") or ""), str(event.get("Power") or ""),
-                                  bool(event.get("IsPlayer"))))
-            del self.suffered[:-KEEP]
-        elif ev == "Scanned":
-            t = str(event.get("ScanType") or LABEL_UNKNOWN)
-            self.scans[t] += 1
-            self.last_scan = (when, t)
-        elif ev == "ShipTargeted":
-            if not event.get("TargetLocked"):
-                self.target = None
-            else:
-                from data.ships import normalise_ship_name
-                t = {"ship": normalise_ship_name(event.get("Ship_Localised") or event.get("Ship") or "")
-                     or LABEL_UNKNOWN,
-                     "stage": int(event.get("ScanStage", 0) or 0)}
-                for key, src in (("pilot", "PilotName_Localised"), ("rank", "PilotRank"),
-                                 ("faction", "Faction"), ("legal", "LegalStatus"), ("power", "Power"),
-                                 ("subsystem", "SubSystem_Localised"), ("subsystem", "Subsystem_Localised")):
-                    if event.get(src) not in (None, ""):
-                        t[key] = str(event[src])
-                if event.get("Bounty") is not None:
-                    t["bounty"] = int(event["Bounty"] or 0)
-                for key, src in (("shield", "ShieldHealth"), ("hull", "HullHealth"),
-                                 ("subsystem_health", "SubSystemHealth"),
-                                 ("subsystem_health", "SubsystemHealth")):
-                    if event.get(src) is not None:
-                        t[key] = float(event[src])
-                if self.target and self.target.get("ship") == t["ship"] and t["stage"] < 3:
-                    t = {**self.target, **t}
-                self.target = t
-        elif ev == "LaunchDrone" and event.get("Type") == "Hatchbreaker":
-            self.hatch += 1
         elif ev in ("FSDJump", "Location"):
-            self.wanted_here = bool(event.get("Wanted"))
-            self.wanted_system = str(event.get("StarSystem") or "")
+            self.system = str(event.get("StarSystem") or "")
+            self.factions = {str(f.get("Name") or ""): float(f.get("MyReputation", 0) or 0)
+                             for f in event.get("Factions") or [] if isinstance(f, dict)}
+            self.system_faction = str((event.get("SystemFaction") or {}).get("Name") or "")
+            self.settlement = None
+            self.station = None
             if ev == "Location" and event.get("Docked"):
-                self.station = str(event.get("StationName") or "")
+                self.station = (str(event.get("StationName") or ""),
+                                str((event.get("StationFaction") or {}).get("Name") or ""))
+        elif ev == "ApproachSettlement":
+            self.settlement = (str(event.get("Name_Localised") or event.get("Name") or ""),
+                               str((event.get("StationFaction") or {}).get("Name") or ""))
+        elif ev == "SupercruiseEntry":
+            self.settlement = None
         elif ev == "Docked":
-            self.station = str(event.get("StationName_Localised") or event.get("StationName") or "")
-            self.active_fine = bool(event.get("ActiveFine"))
-            if event.get("Wanted"):
-                self.wanted_here = True
+            self.station = (str(event.get("StationName_Localised") or event.get("StationName") or ""),
+                            str((event.get("StationFaction") or {}).get("Name") or ""))
         elif ev == "Undocked":
-            self.station = ""
-        elif ev == "Loadout":
-            self.hot = bool(event.get("Hot"))
+            self.station = None
+        elif ev in ("SuitLoadout", "SwitchSuitLoadout"):
+            self.suit_weapons = [(str(m.get("ModuleName_Localised") or m.get("ModuleName") or LABEL_UNKNOWN),
+                                  int(m.get("Class", 0) or 0))
+                                 for m in event.get("Modules") or [] if isinstance(m, dict)]
         self._changed()
 
     def _changed(self) -> None:
@@ -221,6 +180,17 @@ class OutlawPlugin(BasePlugin):
             gq.put(("plugin_refresh", "outlaw"))
 
     # ── figures ──────────────────────────────────────────────────────────────
+
+    def place(self, on_foot: bool = False) -> tuple[str, str, float | None]:
+        """(where, its controlling faction, your reputation with it or None):
+        the settlement approached, else the station docked at on foot, else
+        the system."""
+        where, faction = self.system, self.system_faction
+        if self.settlement and self.settlement[0]:
+            where, faction = self.settlement[0], self.settlement[1] or faction
+        elif on_foot and self.station and self.station[0]:
+            where, faction = self.station[0], self.station[1] or faction
+        return where, faction, self.factions.get(faction)
 
     def liability(self, modes=("ship", "srv", "foot")) -> list[tuple]:
         """(type, name, fine, bounty, unconfirmed, hostile), largest first."""
@@ -233,3 +203,15 @@ class OutlawPlugin(BasePlugin):
                 row["hostile"] |= v["hostile"]
         rows = [(t, n, v["fine"], v["bounty"], v["unconfirmed"], v["hostile"]) for (t, n), v in total.items()]
         return sorted(rows, key=lambda r: (-(r[2] + r[3]), r[0], r[1]))
+
+
+def standing(rep: float | None) -> str:
+    """MyReputation as the game names it: Hostile, Unfriendly, Neutral,
+    Cordial, Friendly, Allied."""
+    if rep is None:
+        return ""
+    for floor, name in ((90, "Allied"), (35, "Friendly"), (4, "Cordial"), (-35, "Neutral"),
+                        (-90, "Unfriendly")):
+        if rep > floor or (floor == 90 and rep >= 90):
+            return name
+    return "Hostile"

@@ -219,13 +219,16 @@ def _tabs(state, mode: str, comms: dict, ledger_rows: dict, extras: dict) -> lis
     for items in (getattr(state, "cargo_items", None) or {}, getattr(state, "srv_cargo_items", None) or {}):
         for k, it in items.items():
             row = hold.setdefault(k, {"key": k, "name": it.get("name_local") or _named(k, ledger_rows),
-                                      "tons": 0, "price": price(k), "stolen": False})
+                                      "tons": 0, "price": price(k), "stolen": False,
+                                      "stolen_count": 0})
             row["tons"] += _int(it.get("count", 0))
             row["stolen"] |= bool(it.get("stolen"))
+            row["stolen_count"] += _int(it.get("stolen_count", 0))
     illegal = set(extras.get("illegal") or ())
+    from core.windows.ship import hazard_tag
     for r in hold.values():
         if r["stolen"] or r["key"] in illegal:
-            r["name"] = "⚠ " + r["name"]
+            r["name"] = "⚠ " + r["name"] + hazard_tag({**r, "count": r["tons"]}, illegal)
 
     market = {k for k, (_n, cat, _r) in COMMODITIES.items() if cat not in ("Salvage", "NonMarketable")} | seen
     bm_hist = extras.get("black_market") or {}

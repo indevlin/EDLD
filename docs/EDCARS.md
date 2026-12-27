@@ -103,9 +103,9 @@ Where you are decides how the role is shown:
 
 | You are | Roles | It shows |
 |---------|-------|----------|
-| In a ship | Mining, Exploration & Exobiology, Trade, Combat, Outlaw | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (**Undiscovered** when the arrival star's scan says no one has been there; the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken), **Trade** (Hold, This Market, Session, Hauling) or **Combat** (Session: kills and rates, bounties earned and redeemed, bonds, losses, interdictions, kills by ship type, victim faction and system, crimes, then on-foot combat in brief; Recent kills: bounty kills, then combat zone kills with the bond, the side that paid it and the side that lost) or **Outlaw** (Now: legal state, wanted here, an outstanding fine, a hot ship, stolen goods in the hold, scans of you, the locked target and its cargo hatch, hatch breakers launched; Haul: stolen cargo collected, goods fenced, jettisoned, smuggling and illegal missions; Heat: crimes, fines and bounties raised by faction and power with what is not yet confirmed, paid, murders, interdicted; Session: fenced, stolen, interdictions made, bounties raised, murders, then the ship's combat) |
+| In a ship | Mining, Exploration & Exobiology, Trade, Combat, Outlaw | That role's window: **Mining** (Ring Hotspots, Surface Sites, Grounds), **Exploration** (**Undiscovered** when the arrival star's scan says no one has been there; the system's bodies, each with its exobiology: signals, the genera known or predicted and what they are worth, the samples taken), **Trade** (Hold, This Market, Session, Hauling) or **Combat** (Session: kills and rates, bounties earned and redeemed, bonds, losses, the locked target, interdictions, kills by ship type, victim faction and system, crimes, then on-foot combat in brief; Recent kills: bounty kills, then combat zone kills with the bond, the side that paid it and the side that lost) or **Outlaw** (Status: legal status, that is where you are with your standing with its controlling faction and your legal state, and your vessel with its heat; armament, what runs out: ammunition as of the last loadout, limpets and their controllers; the cargo manifest, stolen and illegal goods marked; the locked target. Session: fenced, stolen, bounties raised, murders, then Heat: crimes, fines and bounties raised by faction and power with what is not yet confirmed, paid, murders; then the ship's combat) |
 | In an SRV | Mining, Exobiology, Combat, Vehicle | **Surface**, live, beside its map, in that role's mode ([SURFACE_SURVEY.md](SURFACE_SURVEY.md)); in Combat, this session's kills in the SRV by target, or on foot by type and suit grade |
-| On foot | Exobiology, Combat, Outlaw, On foot | The same; in Outlaw, items stolen, crimes on foot and what they raised, murders and illegal on-foot missions |
+| On foot | Exobiology, Combat, Outlaw, On foot | The same; in Outlaw, legal status as in a ship, the suit's weapons and consumables, what you carry with what you picked up stolen this session, and Heat on foot |
 
 The pill says the role: **ROLE: MINING**, **ROLE: EXOBIOLOGY**, or **ROLE**
 alone for a ship with none yet.
@@ -251,9 +251,9 @@ by side.
 ### Statistics
 
 **Statistics** has two tabs: **Session**, this session's totals, and
-**Career**, the lifetime figures from every journal, on eight pages: Summary,
-Ship combat, Ground & SRV, Mining, Explore & Exobio, Trade & Credits, Missions
-& On foot and PowerPlay. They appear on [edcmdr.com](https://edcmdr.com) too if
+**Career**, the lifetime figures from every journal, on nine pages: Summary,
+Ship combat, Ground & SRV, Crime, Mining, Explore & Exobio, Trade & Credits,
+Missions & On foot and PowerPlay. They appear on [edcmdr.com](https://edcmdr.com) too if
 you contribute.
 
 Career shows what the journal states and nothing it does not:
@@ -274,6 +274,12 @@ Career shows what the journal states and nothing it does not:
   ejected, lost with the vessel, no longer aboard (the hold reported fewer
   than were refined, with no event saying why), aboard now, or still in a
   carrier.
+- **Crime** is Frontier's own lifetime crime and smuggling figures, then the
+  crimes the journals record in a ship and on foot.
+- **Interdictions**, here and in the Combat and Outlaw roles: *incoming*,
+  interdicted (pulled out having fought it) and escaped; a submission is not
+  counted, since submitting and jumping on is a manoeuvre. *Performed*, by
+  players and by NPCs: interdicted (an NPC's submission counts) and escaped.
 - **Trade** profit is the sale price less what was paid, for goods you did not
   refine, put under the market where you were docked.
 - **PowerPlay** merits go to the event the game wrote just before each grant:

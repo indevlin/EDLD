@@ -138,7 +138,7 @@ It works in a **mode** for what you are doing, set by the Role slot's switch
 | Mining | Mining | The guide, the rigs being planned and placed, the body's deposits with tons and refill, one-stop groups |
 | Exobiology | Exobiology | The species being sampled, samples taken, its clonal distance, and the spacing to the samples already taken; then this body's biology as the Exploration window shows it: the genera known or predicted, what each is worth, what is sampled |
 | Combat | Combat | The ground conflict zone: the war, kills and bonds, deaths, your suit and supplies ([EDCARS.md](EDCARS.md#the-role-slot)) |
-| Outlaw | Outlaw | On foot only: your legal state, items stolen, crimes on foot and the fines and bounties they raised, murders, illegal on-foot missions |
+| Outlaw | Outlaw | On foot only: legal status (where you are, your standing there, your legal state; your suit and its temperature), the suit's weapons and consumables, what you carry with what you picked up stolen this session, and Heat on foot: crimes, the fines and bounties they raised, murders |
 | Vehicle | Vehicle | The guide to a target, and the map |
 | On foot | On foot | The way back to the SRV |
 

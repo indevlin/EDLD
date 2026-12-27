@@ -333,12 +333,10 @@ class CareerDetail:
             self.mode = "ship"
         elif name == "FighterDestroyed":
             _add(self.counts, "fighters_lost")
-        elif name == "Interdicted":
-            _add(self.counts, "interdicted_submitted" if ev.get("Submitted") else "interdicted_fought")
-        elif name == "EscapeInterdiction":
-            _add(self.counts, "interdictions_escaped")
-        elif name == "Interdiction":
-            _add(self.counts, "interdicted_others" if ev.get("Success") else "interdictions_failed")
+        elif name in ("Interdicted", "EscapeInterdiction", "Interdiction"):
+            from core import interdictions as _intd
+            t = self.counts.setdefault("interdictions", _intd.blank())
+            _intd.count(t, ev)
         elif name in ("LaunchSRV", "LaunchVessel"):
             from data.ships import resolve_vehicle_name
             raw = ev.get("SRVType") or ev.get("VesselType") or ""
