@@ -28,6 +28,10 @@ class TabsBlock(TuiBlock):
     def compose(self) -> ComposeResult:
         if self.BLOCK_TITLE:
             yield Label(self.BLOCK_TITLE, classes="block-title")
+        from core import extras
+        top = extras.tui_row(self.core, self.id or "")
+        if top is not None:
+            yield top
         shape = self._shape or []
         if len(shape) == 1 and not shape[0][2]:
             yield VerticalScroll(id=self._pane_id(shape[0][0]))

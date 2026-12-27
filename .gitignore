@@ -86,5 +86,9 @@ credentials.json
 *.orig
 *.rej
 
+# ── Local devtools ──────────────────────────────────────────────────────────────
+/devtools/
+/scripts/build_dev.sh
+
 # ── Editors / OS ────────────────────────────────────────────────────────────────
 *.iml

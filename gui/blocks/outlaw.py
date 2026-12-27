@@ -11,7 +11,11 @@ class OutlawBlock(GuiBlock):
     BLOCK_TITLE = "OUTLAW"
 
     def _build_body(self, layout) -> None:
+        from core import extras
         from core.windows import outlaw as W
+        top = extras.qt_row(self.core, "outlaw")
+        if top is not None:
+            layout.addWidget(top)
         self._tabs = QTabWidget()
         self._tabs.setDocumentMode(True)
         self._panes = {}

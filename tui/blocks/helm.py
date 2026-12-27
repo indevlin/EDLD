@@ -86,6 +86,10 @@ class HelmBlock(TuiBlock):
 
     def _compose_body(self) -> ComposeResult:
         yield Label("", id="helm-note")
+        from core import extras
+        top = extras.tui_row(self.core, "helm")
+        if top is not None:
+            yield top
         yield Grid(id="helm-groups")
         yield Label("", id="helm-status")
 

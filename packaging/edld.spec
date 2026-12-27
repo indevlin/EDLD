@@ -31,7 +31,9 @@ VARIANT = os.environ.get("EDLD_VARIANT", "full").strip() or "full"
 APP_NAME = "EDLD-server" if VARIANT == "server" else "EDLD"
 ICON = ROOT / "packaging" / "icons" / "edld.ico"
 
-a = Analysis(**analysis_kwargs(variant=VARIANT))
+# EDLD_EXTRA_MODULES: comma-separated modules a local build also bundles.
+_extra = [m.strip() for m in os.environ.get("EDLD_EXTRA_MODULES", "").split(",") if m.strip()]
+a = Analysis(**analysis_kwargs(extra_hidden=_extra, variant=VARIANT))
 
 # Linux: font lookup comes from the system, never the bundle. A bundled
 # fontconfig older than the system's cannot parse its configuration ("invalid

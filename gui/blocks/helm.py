@@ -147,6 +147,11 @@ class HelmBlock(GuiBlock):
         self._note.setVisible(False)
         layout.addWidget(self._note)
 
+        from core import extras
+        top = extras.qt_row(self.core, "helm")
+        if top is not None:
+            layout.addWidget(top)
+
         # Laid out again whenever the host itself is resized: the block's
         # own resize comes before the host has its new width. Lines of groups
         # (core.helm.plan), packed at the top.
