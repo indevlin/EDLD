@@ -219,14 +219,21 @@ def test_career_crime_page():
                        "Citizens_Murdered": 59, "Guards_Murdered": 47, "Total_Stolen": 498,
                        "Goods_Stolen": 434, "Data_Stolen": 64, "Turrets_Destroyed": 0},
              "Smuggling": {"Black_Markets_Traded_With": 1, "Black_Markets_Profits": 3908}}
-    rows = _crime_page(None, stats, {"ship_combat": {"crimes": {"murder": 4}},
-                                     "ground": {"crimes": {"onFoot_murder": 48}}})
+    rows = _crime_page(None, stats, {"ship_combat": {"crimes": {"murder": 4, "assault": 5}},
+                                     "ground": {"crimes": {"onFoot_murder": 48, "onFoot_assault": 9}},
+                                     "counts": {"foot_kills": [145, 900000]}})
     assert rows[0][0] == "tiles"
+    tiles = {t[1]: t[0] for t in rows[0][1]}
+    assert tiles["People killed on foot"] == "106", "Frontier's murders are every person killed"
+    assert tiles["Murders recorded"] == "52"
     kv = _kv(rows)
-    assert kv["Guards murdered"] == "47" and "Turrets destroyed" not in kv, "no zero lines"
+    assert (kv["Murders on foot"], kv["Murders in a ship"],
+            kv["Wanted people killed on foot, for a bounty"]) == ("48", "4", "145")
+    assert kv["Guards killed"] == "47" and kv["Items stolen"] == "498"
+    assert "Turrets destroyed" not in kv, "no zero lines"
     assert kv["Black markets traded with"] == "1"
-    assert [r[1] for r in rows if r[0] == "hdr"] == ["Frontier's figures", "Smuggling", "Ship crimes",
-                                                     "On-foot crimes"]
+    assert [r[1] for r in rows if r[0] == "hdr"] == ["Recorded in the journals", "Frontier's figures", "Smuggling",
+                                                     "Crimes recorded in a ship", "Crimes recorded on foot"]
 
 
 def test_the_window_is_registered_everywhere():

@@ -23,7 +23,8 @@ Last updated: 20261225
 - Counted one way everywhere (Combat, Outlaw, Career): **Incoming interdiction**, interdicted and escaped, and **Performed interdiction**, interdicted and escaped for players and for NPCs. Submitting to an interdiction is no longer counted: it is a manoeuvre. An NPC submitting to yours counts as interdicted.
 
 ### Added: Career → Crime
-- A **Crime** page under Career: notoriety, bounties received, fines, murders and items stolen, then Frontier's crime figures (murders by kind, goods, data and samples stolen, profiles cloned, malware, sabotage, settlements shut down, turrets) and smuggling figures, then the ship and on-foot crimes the journals record, moved here from Ship combat and Ground & SRV.
+- A **Crime** page under Career: notoriety, bounties received, fines, **people killed on foot** and **murders recorded**; then what the journals record (murders on foot and in a ship, wanted people killed on foot for a bounty); then Frontier's crime figures (citizens, guards and Omnipol killed, items, goods, data and samples stolen, profiles cloned, malware, sabotage, settlements shut down, turrets) and smuggling figures; then **Crimes recorded in a ship** and **Crimes recorded on foot**, moved here from Ship combat and Ground & SRV.
+- Frontier's "murders" count every person killed on foot, wanted or not, in anarchy or unseen, so they are shown as people killed. A murder is a crime the game recorded (CommitCrime); a wanted person killed is a bounty kill.
 
 ### Added: a role for each suit loadout
 - On foot, each suit loadout keeps its own role, set with the Role switch while wearing it. Until then a loadout starts from its suit: Exobiology in an Artemis suit, Combat in a Dominator; a Maverick or the flight suit starts from what you came from, else On foot. Changing loadout on foot changes the role.

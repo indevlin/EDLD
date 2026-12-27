@@ -560,23 +560,40 @@ def _combat(core, stats, detail, finance) -> list:
 
 def _crime_page(core, stats, detail) -> list:
     """Lifetime crime: Frontier's Crime and Smuggling figures, then the
-    crimes the journals record, in a ship and on foot."""
+    crimes the journals record, in a ship and on foot.
+
+    Frontier's Total_Murders, and its citizens, guards and Omnipol murdered,
+    count every person killed on foot, a wanted one or one in an anarchy
+    system as well: they are shown as people killed. A murder is a
+    CommitCrime murder, which the game writes only when a jurisdiction records
+    the crime; a wanted person killed is a Bounty."""
     c, smg = stats.get("Crime", {}), stats.get("Smuggling", {})
     sc, g = detail.get("ship_combat", {}), detail.get("ground", {})
+    n = detail.get("counts", {})
+
+    def murders(crimes: dict) -> int:
+        return sum(int(v or 0) for k, v in (crimes or {}).items() if "murder" in str(k).lower())
+
+    ship_m, foot_m = murders(sc.get("crimes")), murders(g.get("crimes"))
     rows: list = [R.tiles([
         (_n(c.get("Notoriety")), "Notoriety"),
         (f"{_n(c.get('Bounties_Received'))} · {_fmt_credits(c.get('Total_Bounties'))}", "Bounties received"),
         (f"{_n(c.get('Fines'))} · {_fmt_credits(c.get('Total_Fines'))}", "Fines"),
-        (_n(c.get("Total_Murders")), "Murders"),
-        (_n(c.get("Total_Stolen")), "Items stolen"),
+        (_n(c.get("Total_Murders")), "People killed on foot"),
+        (_n(ship_m + foot_m), "Murders recorded"),
     ])]
+    rows.append(R.hdr("Recorded in the journals"))
+    rows += [R.kv("Murders on foot", _n(foot_m)),
+             R.kv("Murders in a ship", _n(ship_m)),
+             R.kv("Wanted people killed on foot, for a bounty", _n((n.get("foot_kills") or [0])[0]))]
     if c:
         rows.append(R.hdr("Frontier's figures"))
         rows += [R.kv(k, v) for k, v in (
             ("Highest bounty", _fmt_credits(c.get("Highest_Bounty"))),
-            ("Citizens murdered", _n(c.get("Citizens_Murdered"))),
-            ("Guards murdered", _n(c.get("Guards_Murdered"))),
-            ("Omnipol murdered", _n(c.get("Omnipol_Murdered"))),
+            ("Citizens killed", _n(c.get("Citizens_Murdered"))),
+            ("Guards killed", _n(c.get("Guards_Murdered"))),
+            ("Omnipol killed", _n(c.get("Omnipol_Murdered"))),
+            ("Items stolen", _n(c.get("Total_Stolen"))),
             ("Goods stolen", _n(c.get("Goods_Stolen"))),
             ("Data stolen", _n(c.get("Data_Stolen"))),
             ("Samples stolen", _n(c.get("Sample_Stolen"))),
@@ -597,9 +614,9 @@ def _crime_page(core, stats, detail) -> list:
             ("Goods smuggled", _n(smg.get("Resources_Smuggled"))),
             ("Average profit", _fmt_credits(smg.get("Average_Profit"))),
             ("Largest sale", _fmt_credits(smg.get("Highest_Single_Transaction"))))]
-    rows += _table("Ship crimes", "Crime", ("Count",),
+    rows += _table("Crimes recorded in a ship", "Crime", ("Count",),
                    [(_crime(k), [_fmt(v)], v) for k, v in sc.get("crimes", {}).items()])
-    rows += _table("On-foot crimes", "Crime", ("Count",),
+    rows += _table("Crimes recorded on foot", "Crime", ("Count",),
                    [(_crime(k), [_fmt(v)], v) for k, v in g.get("crimes", {}).items()], beside=True)
     return rows
 

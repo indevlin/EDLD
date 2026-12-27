@@ -274,8 +274,15 @@ Career shows what the journal states and nothing it does not:
   ejected, lost with the vessel, no longer aboard (the hold reported fewer
   than were refined, with no event saying why), aboard now, or still in a
   carrier.
-- **Crime** is Frontier's own lifetime crime and smuggling figures, then the
-  crimes the journals record in a ship and on foot.
+- **Crime** sets Frontier's figures beside the journals'. Frontier's "murders"
+  count every person you have killed on foot, wanted or not, in an anarchy
+  system or where no one saw: Crime shows them as **people killed on foot**
+  (citizens, guards, Omnipol). A **murder** is a crime the game recorded, a
+  CommitCrime murder, written only when a jurisdiction records it; a wanted
+  person killed is a bounty kill. So Crime shows murders recorded on foot and
+  in a ship, wanted people killed on foot for a bounty, Frontier's other crime
+  and smuggling figures, and the crimes recorded in a ship and on foot. In an
+  anarchy system a killing is recorded nowhere but in Frontier's count.
 - **Interdictions**, here and in the Combat and Outlaw roles: *incoming*,
   interdicted (pulled out having fought it) and escaped; a submission is not
   counted, since submitting and jumping on is a manoeuvre. *Performed*, by
