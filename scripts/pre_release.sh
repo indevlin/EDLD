@@ -32,7 +32,7 @@ fi
 # Rebuild data/shipdata.sqlite. SHIPDATA_SOURCE=path-or-URL reads another copy; SHIPDATA_SKIP=1 keeps the file.
 if [ "${SHIPDATA_SKIP:-0}" != 1 ]; then
     command -v node >/dev/null || { echo "pre_release: node not found (SHIPDATA_SKIP=1 keeps data/shipdata.sqlite)" >&2; exit 1; }
-    python3 scripts/build_shipdata.py ${SHIPDATA_SOURCE:+"$SHIPDATA_SOURCE"} data/shipdata.sqlite
+    python3 scripts/build_shipdata.py ${SHIPDATA_SOURCE:+"$SHIPDATA_SOURCE"}
 fi
 
 # The sheet files carry the version, which grel has already written.
