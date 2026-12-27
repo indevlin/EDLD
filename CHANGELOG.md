@@ -4,7 +4,7 @@ Last updated: 20261227
 
 ---
 
-## Unreleased
+## Released in 20261227
 
 ### Added: optional local devtools
 - A local `devtools` package, when present, is loaded through `core/extras.py`. Without it nothing changes.
@@ -12,8 +12,6 @@ Last updated: 20261227
 ### Changed: ship data built in the repository
 - The ship, module, blueprint and material tables are `data/shipdata.sqlite`, read by `core/shipdata.py` (were `data/eddb.sqlite` and `core/eddb.py`). The tables are the same.
 - `scripts/build_shipdata.py` builds them, and `scripts/pre_release.sh` runs it at each release in place of an outside tool (`$EDDB2SQLITE` is gone). It needs node; `SHIPDATA_SOURCE` reads another copy of the source file, `SHIPDATA_SKIP=1` keeps the file as it is.
-
-## Released in 20261227
 
 ### Added: the Outlaw role
 - **Outlaw** is a ship role, guessed for a ship fitted with a hatch breaker limpet controller, a manifest scanner or an FSD interdictor. Two tabs:
