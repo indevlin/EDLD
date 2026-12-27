@@ -315,7 +315,8 @@ class AutomationPlugin(SettingsSpecMixin, BasePlugin):
             if on is not None:
                 d["on"] = on
             out.append(d)
-        return out
+        from core import extras
+        return out + extras.controls(self.core)
 
     def controls_note(self) -> str:
         """Why a device has nothing to press, for its Helm section; "" when
@@ -340,9 +341,14 @@ class AutomationPlugin(SettingsSpecMixin, BasePlugin):
         front, the click having just taken the focus from it."""
         from core import helm as H
         control = H.BY_ID.get(control_id)
-        if control is None:
-            return False, "not a control"
         cfg = self.settings()
+        if control is None:
+            if cfg.get("Enabled") and (here or cfg.get("AllowControl")):
+                from core import extras
+                done = extras.press(self.core, control_id)
+                if done is not None:
+                    return done
+            return False, "not a control"
         if not cfg.get("Enabled"):
             return False, "automation is off"
         if not here and not cfg.get("AllowControl"):

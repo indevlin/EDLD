@@ -36,6 +36,25 @@ def _call(name: str, core, where: str):
         return None
 
 
+def controls(core) -> list[dict]:
+    """Extra controls for paired devices; none without the module."""
+    m = module()
+    fn = getattr(m, "controls", None) if m is not None else None
+    if fn is None:
+        return []
+    try:
+        return list(fn(core) or [])
+    except Exception:
+        return []
+
+
+def press(core, control_id: str):
+    """(ok, why) when the module takes ``control_id``; None otherwise."""
+    m = module()
+    fn = getattr(m, "press", None) if m is not None else None
+    return fn(core, control_id) if fn is not None else None
+
+
 def qt_row(core, where: str):
     """A Qt widget for the top of ``where``, or None."""
     return _call("qt_row", core, where)
