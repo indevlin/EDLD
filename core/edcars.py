@@ -491,13 +491,14 @@ MISSION_LIMIT = 20
 
 
 def missions_field(state) -> Optional[Field]:
-    """Missions held: "3/5 (20)", ready to turn in of held, or "3+1/6 (20)"
-    with failed ones still held. None when none are held."""
+    """Missions held: "3/5 (20)", ready to turn in of active, or "3+1/5 (20)"
+    with failed ones still held. Active only make up the total (see TODO.md,
+    Questions). None when none are held."""
     board = getattr(state, "all_missions", None) or {}
     failed = len(getattr(state, "failed_missions", None) or ())
-    held = len(board) + failed
-    if not held:
+    if not board and not failed:
         return None
+    held = len(board)
     ready = sum(1 for m in board.values() if (m or {}).get("status") == "Ready")
     parts = [(str(ready), "good" if ready else "")]
     if failed:

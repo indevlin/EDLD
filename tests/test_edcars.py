@@ -219,10 +219,11 @@ def test_missions_follow_cargo_ready_of_held_of_the_limit():
     m = s["missions"]
     assert m.value == "2/3 (20)" and m.parts == (("2", "good"), ("/3 (20)", ""))
     assert m.wire()["parts"] == [{"text": "2", "tone": "good"}, {"text": "/3 (20)"}]
-    # Failed ones still held come after the ready ones and count as held.
+    # Failed ones still held come after the ready ones; only active ones make the total.
     m = _strip(all_missions=board, failed_missions={9})["missions"]
-    assert m.value == "2+1/4 (20)"
-    assert m.parts == (("2", "good"), ("+", ""), ("1", "crit"), ("/4 (20)", ""))
+    assert m.value == "2+1/3 (20)"
+    assert m.parts == (("2", "good"), ("+", ""), ("1", "crit"), ("/3 (20)", ""))
+    assert _strip(all_missions={}, failed_missions={9})["missions"].value == "0+1/0 (20)"
     # None ready: the count is not green.
     assert _strip(all_missions={2: {"status": "Active"}},
                   failed_missions=set())["missions"].parts[0] == ("0", "")
@@ -266,7 +267,7 @@ def test_the_desktop_strip_colours_the_ready_and_failed_counts():
     assert v.textFormat() == Qt.RichText
     assert f'<span style="color:{ink.tone["good"]}">1</span>' in v.text()
     assert f'<span style="color:{ink.tone["crit"]}">1</span>' in v.text()
-    assert v.text().endswith("/2 (20)")
+    assert v.text().endswith("/1 (20)")
     cargo = head._fields["cargo"][1]
     assert cargo.textFormat() == Qt.PlainText and cargo.text() == "66/1,024 t"
 

@@ -1,6 +1,6 @@
 # EDLD TODO
 
-Last updated: 20261213
+Last updated: 20261228
 
 Open items first. When something is done it moves to **Fixed** with the
 release it shipped in (Unreleased until grel names one), and its CHANGELOG
@@ -18,7 +18,16 @@ _None open._
 
 ## Questions
 
-_None open._
+- **Do failed missions take one of the 20 mission slots?** The header's
+  Missions total counts active missions only until this is known. The game
+  writes no event when it clears a failed mission; it is only missing from the
+  next login's `Missions` snapshot, so the failed count can stay up until then.
+  If failed missions do take a slot, accepting a mission while active plus
+  failed is already 20 proves enough failed ones were cleared, and the count can
+  drop then. To settle it: hold a failed mission, fill active missions to 20
+  less the failed count, and try to accept one more. Refused: they count (add
+  them to the total and use the acceptance rule). Accepted: they do not (the
+  total stays active only).
 
 ## Watch
 
