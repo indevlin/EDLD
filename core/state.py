@@ -352,6 +352,8 @@ class MonitorState:
         # from the journals at each login by components/missions.py.
         self.massacre_ledger = None
         self.all_missions: dict = {}
+        # Failed missions still held: MissionID set (components/missions.py).
+        self.failed_missions: set = set()
         self.stack_value             = 0
         self.has_fighter_bay         = False
         self.mission_target_faction_map = {}
@@ -537,6 +539,7 @@ class MonitorState:
         self.massacre_redirected        = set()
         self.massacre_ledger            = None
         self.all_missions               = {}
+        self.failed_missions            = set()
         self.mission_target_faction_map = {}
 
 

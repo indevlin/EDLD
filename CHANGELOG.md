@@ -2,6 +2,12 @@
 
 Last updated: 20261227
 
+## Unreleased
+
+### Added: Missions on the header strip
+- **Missions** follows Cargo: missions ready to turn in, of missions held, and the most the game allows — `2/5 (20)`. The ready count is green. Failed missions still held show after it in red and count as held — `2+1/6 (20)`. A failed mission leaves the count at the next login, since the game writes nothing when it clears one. The fact is not shown while no missions are held.
+
+
 ---
 
 ## Released in 20261227

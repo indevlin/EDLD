@@ -212,6 +212,24 @@ def test_the_strip_in_the_ship():
     assert (s["hull"].value, s["hull"].tone) == ("100%", "good")
 
 
+def test_missions_follow_cargo_ready_of_held_of_the_limit():
+    board = {1: {"status": "Ready"}, 2: {"status": "Active"}, 3: {"status": "Ready"}}
+    s = _strip(all_missions=board, failed_missions=set())
+    assert list(s).index("missions") == list(s).index("cargo") + 1
+    m = s["missions"]
+    assert m.value == "2/3 (20)" and m.parts == (("2", "good"), ("/3 (20)", ""))
+    assert m.wire()["parts"] == [{"text": "2", "tone": "good"}, {"text": "/3 (20)"}]
+    # Failed ones still held come after the ready ones and count as held.
+    m = _strip(all_missions=board, failed_missions={9})["missions"]
+    assert m.value == "2+1/4 (20)"
+    assert m.parts == (("2", "good"), ("+", ""), ("1", "crit"), ("/4 (20)", ""))
+    # None ready: the count is not green.
+    assert _strip(all_missions={2: {"status": "Active"}},
+                  failed_missions=set())["missions"].parts[0] == ("0", "")
+    assert "missions" not in _strip(all_missions={}, failed_missions=set())
+    assert "missions" not in _strip()
+
+
 def test_the_squadron_follows_the_name_in_the_band():
     """It was a fact on the strip, and pushed fuel, hull and mode off the
     end of a tablet's screen."""
@@ -232,6 +250,25 @@ def test_the_title_has_shorter_forms_for_a_narrow_band():
         "CMDR MERRICK CALBRUIN // MINING AND LOGISTICS LTD", "CMDR MERRICK CALBRUIN"]
     assert H.title_forms(_state(pilot_squadron_name="")) == ["CMDR MERRICK CALBRUIN"]
     assert H.title_forms(None) == ["COMMANDER"]
+
+
+def test_the_desktop_strip_colours_the_ready_and_failed_counts():
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from gui.edcars import EdcarsHeader, Ink
+    ink = Ink("default")
+    head = EdcarsHeader(ink)
+    head.set_strip(H.strip(_state(all_missions={1: {"status": "Ready"}}, failed_missions={2})))
+    v = head._fields["missions"][1]
+    assert v.textFormat() == Qt.RichText
+    assert f'<span style="color:{ink.tone["good"]}">1</span>' in v.text()
+    assert f'<span style="color:{ink.tone["crit"]}">1</span>' in v.text()
+    assert v.text().endswith("/2 (20)")
+    cargo = head._fields["cargo"][1]
+    assert cargo.textFormat() == Qt.PlainText and cargo.text() == "66/1,024 t"
 
 
 def test_a_narrow_window_shortens_the_title_and_the_long_facts():
@@ -725,6 +762,9 @@ def test_the_strip_on_two_rows_and_on_one():
         ["cmdr", "vessel", "location", "mode"], ["fuel", "hull", "cargo"]]
     assert [[f.key for f in row] for row in H.strip_rows(fields, H.HEADER_ONE)] == [
         ["cmdr", "vessel", "cargo", "location", "fuel", "hull", "mode"]]
+    held = H.strip(_state(all_missions={1: {"status": "Ready"}}, failed_missions=set()))
+    assert [f.key for f in H.strip_rows(held)[1]] == ["fuel", "hull", "cargo", "missions"]
+    assert [f.key for f in H.strip_rows(held, H.HEADER_ONE)[0]][2:4] == ["cargo", "missions"]
     foot = H.strip_rows(H.strip(_state(vessel_mode="on_foot")))
     assert len(foot) == 2 and foot[1] == []          # the header keeps its height
     odd = H.strip_rows([H.Field("new", "New", "x")] + fields)

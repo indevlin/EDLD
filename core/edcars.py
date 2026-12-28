@@ -417,11 +417,14 @@ def wire_sections(core=None) -> list[dict]:
 
 @dataclass
 class Field:
-    """One fact on the header strip. ``tone`` is "", "good", "warn" or "crit"."""
+    """One fact on the header strip. ``tone`` is "", "good", "warn" or "crit".
+    ``parts`` splits ``value`` into (text, tone) runs when its pieces differ
+    in tone; ``value`` is their text joined."""
     key: str
     label: str
     value: str
     tone: str = ""
+    parts: tuple = ()
 
     @property
     def gives_way(self) -> bool:
@@ -433,6 +436,8 @@ class Field:
         out = {"id": self.key, "label": self.label, "value": self.value}
         if self.tone:
             out["tone"] = self.tone
+        if self.parts:
+            out["parts"] = [{"text": t, **({"tone": tn} if tn else {})} for t, tn in self.parts]
         if self.gives_way:
             out["shrinks"] = True
         return out
@@ -479,6 +484,26 @@ def cargo_text(state) -> str:
     if not cap and not used:
         return ""
     return f"{used:,}/{cap:,} t" if cap else f"{used:,} t"
+
+
+#: The most missions the game lets a commander hold.
+MISSION_LIMIT = 20
+
+
+def missions_field(state) -> Optional[Field]:
+    """Missions held: "3/5 (20)", ready to turn in of held, or "3+1/6 (20)"
+    with failed ones still held. None when none are held."""
+    board = getattr(state, "all_missions", None) or {}
+    failed = len(getattr(state, "failed_missions", None) or ())
+    held = len(board) + failed
+    if not held:
+        return None
+    ready = sum(1 for m in board.values() if (m or {}).get("status") == "Ready")
+    parts = [(str(ready), "good" if ready else "")]
+    if failed:
+        parts += [("+", ""), (str(failed), "crit")]
+    parts.append((f"/{held} ({MISSION_LIMIT})", ""))
+    return Field("missions", "Missions", "".join(t for t, _ in parts), parts=tuple(parts))
 
 
 def _mode(state) -> str:
@@ -577,6 +602,9 @@ def strip(state) -> list[Field]:
     c = cargo_text(state)
     if c:
         out.append(Field("cargo", "Cargo", c))
+    m = missions_field(state)
+    if m is not None:
+        out.append(m)
     loc = location_text(state)
     if loc:
         out.append(Field("location", "Location", loc))
@@ -594,7 +622,7 @@ def strip(state) -> list[Field]:
 
 #: The strip on two rows: what the commander is in, where and how, over the
 #: gauges. A fact on neither list goes on the first.
-STRIP_ROWS = (("cmdr", "vessel", "location", "mode"), ("fuel", "hull", "cargo"))
+STRIP_ROWS = (("cmdr", "vessel", "location", "mode"), ("fuel", "hull", "cargo", "missions"))
 
 
 def strip_rows(fields: list[Field], header: str = HEADER_TWO) -> list[list[Field]]:

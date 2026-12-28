@@ -595,6 +595,8 @@ class MissionsPlugin(BasePlugin):
                                      if state.all_missions.get(mid, {}).get("status") == "Ready"}
                 state.massacre_redirected = self._redirected
 
+                state.failed_missions = {int(m["MissionID"]) for m in event.get("Failed", [])
+                                         if m.get("MissionID") is not None}
                 state.active_missions   = list(live_ids)
                 state.missions_complete = len(self._redirected)
                 state.stack_value       = sum(
@@ -663,6 +665,13 @@ class MissionsPlugin(BasePlugin):
                 if mid is not None and int(mid) in state.all_missions:
                     state.all_missions.pop(int(mid), None)
                     if gq: gq.put(("mission_update", None))
+                # A failed mission stays held until the game clears it, which
+                # it writes no event for: the next Missions snapshot drops it.
+                if mid is not None:
+                    if ev == "MissionFailed":
+                        state.failed_missions.add(int(mid))
+                    else:
+                        state.failed_missions.discard(int(mid))
                 if mid is not None and state.missions:
                     self._on_massacre_ended(ev, event, state, core, gq, notify)
 

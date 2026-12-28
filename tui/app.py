@@ -349,7 +349,11 @@ class EdldTui(App):
                 if i:
                     text.append("   ")
                 text.append(f.label.upper() + " ", style="dim")
-                text.append(str(f.value), style=tone.get(f.tone, ""))
+                if f.parts:
+                    for run, tn in f.parts:
+                        text.append(run, style=tone.get(tn, ""))
+                else:
+                    text.append(str(f.value), style=tone.get(f.tone, ""))
         try:
             label = self.query_one("#edcars-strip", Label)
             label.styles.height = len(rows)

@@ -140,6 +140,23 @@ def test_the_board_is_rebuilt_from_the_journals_at_login(tmp_path):
     assert board[7]["delivered"] == 1500
 
 
+def test_failed_missions_stay_held_until_a_snapshot_drops_them():
+    """The game clears a failed mission without writing an event; the next
+    Missions snapshot no longer lists it."""
+    p, state, _said = _component()
+    snap = _snapshot("19:00:00", (8, "Mission_Courier_Engineer", 82860))
+    snap["Failed"] = [{"MissionID": 5, "Name": "Mission_Courier_name",
+                       "PassengerMission": False, "Expires": 0}]
+    p.on_event(snap, state)
+    assert state.failed_missions == {5} and list(state.all_missions) == [8]
+    p.on_event(_ev("19:10:00", "MissionFailed", MissionID=8, Name="Mission_Courier_Engineer_name"), state)
+    assert state.failed_missions == {5, 8} and state.all_missions == {}
+    p.on_event(_ev("19:20:00", "MissionAbandoned", MissionID=5, Name="Mission_Courier_name"), state)
+    assert state.failed_missions == {8}
+    p.on_event(_snapshot("20:00:00"), state)
+    assert state.failed_missions == set()
+
+
 def test_a_restart_counts_a_redirect_once(tmp_path):
     _write(tmp_path / "Journal.2026-11-02T190000.01.log",
            [_massacre("19:57:04", 1, 2), _massacre("19:57:09", 2, 6)])

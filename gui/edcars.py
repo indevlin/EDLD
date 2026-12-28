@@ -325,14 +325,27 @@ class EdcarsHeader(QWidget):
             self._order = order
         for f in shown:
             k, v = self._pair(f.key, f.label)
-            if v.text() != f.value:
-                v.setText(f.value)
+            text = self._runs(f) if f.parts else f.value
+            fmt = Qt.RichText if f.parts else Qt.PlainText
+            if v.textFormat() != fmt:
+                v.setTextFormat(fmt)
+            if v.text() != text:
+                v.setText(text)
                 if not isinstance(v, _ElidedLabel):
                     _steady(v)
             if (v.property("tone") or "") != f.tone:
                 v.setProperty("tone", f.tone)
                 v.style().unpolish(v)
                 v.style().polish(v)
+
+    def _runs(self, f: H.Field) -> str:
+        """A fact's (text, tone) runs as rich text in the strip's tone colors."""
+        from html import escape
+        out = []
+        for text, tone in f.parts:
+            col = self.ink.tone.get(tone)
+            out.append(f'<span style="color:{col}">{escape(text)}</span>' if col else escape(text))
+        return "".join(out)
 
     def set_title(self, forms) -> None:
         """The title, longest form first (core.edcars.title_forms); a bare
