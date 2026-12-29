@@ -199,6 +199,10 @@ class SnapshotBuilder:
             # The Helm panel: what a device may press, when the commander has
             # allowed it (components/automation.py).
             "controls": self._controls(),
+            # Rows of those controls a device fixes at the top of a section,
+            # or of any section showing one of the groups named:
+            # [{id, controls, sections, groups}].
+            "pins": self._pins(),
             "helm": self.helm(),
             # The Navigation window's forms (core/tooltab.py), for a device
             # to draw and have EDLD run: "cmd":"tool".
@@ -236,6 +240,17 @@ class SnapshotBuilder:
         except Exception as exc:
             self._fault("controls", exc)
             return []
+
+    def _pins(self) -> list[dict]:
+        from core import extras
+        out = []
+        for p in extras.pins(self.core):
+            ids = [str(c) for c in p.get("controls") or []]
+            if ids:
+                out.append({"id": str(p.get("id") or ""), "controls": ids,
+                            "sections": [str(x) for x in p.get("sections") or []],
+                            "groups": [str(x) for x in p.get("groups") or []]})
+        return out
 
     @staticmethod
     def _location(s) -> str | None:

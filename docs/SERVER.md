@@ -405,6 +405,7 @@ The client sends `{"t":"ping","id":n}` every 30 s (answered with
  "controls":[{"id":"honk","label":"Honk","group":"ship","auto":true},
              {"id":"gear","label":"Landing gear","group":"ship"},
              {"id":"pips-sys","label":"SYS","group":"power"}],
+ "pins":[],
  "helm":{"name":"Helm","section":"helm",
          "groups":[{"id":"ship","label":"Ship"},{"id":"throttle","label":"Throttle"},
                    {"id":"targeting","label":"Targeting"},{"id":"wing","label":"Wing"},
@@ -451,6 +452,13 @@ row, in its pairs); `pairs` the controls drawn as one cell, ◀ `prev` and
 core/helm.py's `plan()` is the rule; EDAM's `helmPlan()` is the same.
 `columns` holds what `steps` does, for a client that reads only it. All five
 are absent from an EDLD before 20261116.
+
+`pins` are rows of `controls` a device fixes at the top of a section, above
+whatever scrolls there: `{"id", "controls", "sections", "groups"}`, a row of
+control ids shown in the sections named and in any section showing a panel of
+the groups named. A device draws only the controls it was sent, leaves a row
+with none of them out, and leaves the pinned controls out of the Helm pad
+below. EDLD itself sends none; an optional local module may.
 
 A control that EDLD also runs on its own when Options says so — `honk`,
 `nextstop` — carries `auto`: whether it is on, for the button's AUTO lamp.

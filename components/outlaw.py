@@ -33,7 +33,7 @@ KEEP = 100
 
 def blank_bucket() -> dict:
     return {"crimes": Counter(), "liability": {}, "crime_log": [], "murders": [],
-            "stolen": Counter(), "stolen_log": []}
+            "stolen": Counter(), "stolen_log": [], "stolen_t": Counter()}
 
 
 def jurisdictions(event: dict) -> list[dict]:
@@ -130,6 +130,9 @@ class OutlawPlugin(BasePlugin):
                 name = name[:1].upper() + name[1:]
             n = int(event.get("Count", 1) or 1)
             b["stolen"][name] += n
+            if ev == "CollectCargo":
+                # A canister is a tonne; kept by commodity symbol for pricing.
+                b["stolen_t"][str(event.get("Type") or "").lower()] += n
             b["stolen_log"].append((when, name, n))
             del b["stolen_log"][:-KEEP]
         elif ev == "MarketSell":
@@ -203,6 +206,34 @@ class OutlawPlugin(BasePlugin):
                 row["hostile"] |= v["hostile"]
         rows = [(t, n, v["fine"], v["bounty"], v["unconfirmed"], v["hostile"]) for (t, n), v in total.items()]
         return sorted(rows, key=lambda r: (-(r[2] + r[3]), r[0], r[1]))
+
+
+def stolen_value(core, modes=("ship", "srv")) -> tuple[int, int, int]:
+    """(tonnes collected stolen, their value at galactic average, tonnes with
+    no galactic average known) for ``modes``."""
+    p = (getattr(core, "_plugins", None) or {}).get("outlaw")
+    if p is None:
+        return 0, 0, 0
+    tonnes = Counter()
+    for m in modes:
+        tonnes.update(p.by_mode[m].get("stolen_t") or {})
+    means = getattr(getattr(core, "state", None), "cargo_mean_prices", None) or {}
+    cargo = (getattr(core, "_plugins", None) or {}).get("cargo")
+    ledger = getattr(cargo, "_ledger", None)
+    rows = {}
+    if ledger is not None:
+        try:
+            rows = ledger.rows()
+        except Exception:
+            rows = {}
+    value = unpriced = 0
+    for sym, n in tonnes.items():
+        mean = int(means.get(sym, 0) or 0) or int((rows.get(sym) or {}).get("mean_price", 0) or 0)
+        if mean:
+            value += mean * n
+        else:
+            unpriced += n
+    return sum(tonnes.values()), value, unpriced
 
 
 def standing(rep: float | None) -> str:

@@ -1,11 +1,19 @@
 # EDLD CHANGELOG
 
-Last updated: 20261228
+Last updated: 20261229
 
 ## Unreleased
 
 ### Added: Missions on the header strip
 - **Missions** follows Cargo: missions ready to turn in, of active missions, and the most the game allows — `2/5 (20)`. The ready count is green. Failed missions still held show after it in red — `2+1/5 (20)` — and are not counted in the total, since whether they take one of the 20 is not known yet (TODO.md, Questions). A failed mission leaves the count at the next login, since the game writes nothing when it clears one. The fact is not shown while no missions are held.
+
+### Changed: Outlaw
+- **Armament** in the ship lists weapons that use ammunition and is left out when none is fitted; limpets and their controllers are no longer listed there. On foot it is unchanged.
+- **Cargo manifest** is now **Cargo**, as everywhere else.
+- Session: **Stolen** is the tonnage collected stolen, and **Stolen value, galactic average** what it is worth at the galactic average; tonnes of a commodity with no known average are counted and marked unpriced, not valued (was Stolen units collected).
+
+### Added: pinned controls for paired devices
+- The snapshot's header carries `pins`: rows of controls a device fixes at the top of a section, or of any section showing a panel of the groups named (docs/SERVER.md). EDLD sends none itself.
 
 
 ---

@@ -115,18 +115,22 @@ def test_a_piracy_run_from_hatch_breaker_to_black_market():
     assert vessel == ["Percussor (PY-TOR) · Python Mk II"], vessel
     assert kv[vessel[0]] == "Heat: Overheating · silent running"
     hdrs = [r[1] for r in tab.rows if r[0] == "hdr"]
-    assert hdrs == ["Legal status", "Armament", "Cargo manifest", "Target"]
+    assert hdrs == ["Legal status", "Cargo", "Target"], "no ammunition fitted: no Armament"
     cells = [r[1] for r in tab.rows if r[0] == "cells"]
     assert "⚠ Coffee (3 stolen)" in cells
     assert kv["Subsystem"] == "Cargo Hatch  12%" and kv["Legal status"] == "Clean"
+    core.state.cargo_mean_prices = {"coffee": 1500}
     sess = W.session(core).rows
     assert sess[0][0] == "tiles" and ("hdr", "Heat") in [tuple(r[:2]) for r in sess]
+    tiles = {cap: val for val, cap, _c in sess[0][1]}
+    assert tiles["Stolen"] == "2 t"
+    assert tiles["Stolen value, galactic average (1 t unpriced)"] == W._cr(1500)
     assert not [r for r in sess if r[0] == "hdr" and r[1] == "Target"], "the target is on Status"
     assert any(r[0] == "cells" and r[1].startswith("Yuri Grom (power) · hostile") for r in sess)
     assert any(r[0] == "cells" and r[1] == "Larsen" for r in sess)
 
 
-def test_ship_armament_ammunition_and_limpets():
+def test_ship_armament_is_ammunition_only():
     p = _feed()
     when = datetime(2026, 12, 27, 3, 4, 5, tzinfo=timezone.utc)
     core, _t = _core(p, loadout_at=when, cargo_items={"drones": {"count": 12, "name_local": "Limpet"}},
@@ -139,8 +143,10 @@ def test_ship_armament_ammunition_and_limpets():
     cells = {r[1]: r[2] for r in rows if r[0] == "cells"}
     assert cells == {"Missile Rack": ["8", "48"]}, "only what runs out"
     kv = _kv(rows)
-    assert kv["Limpets"] == "12" and "Hatch Breaker Limpet Controller" in kv
+    assert "Limpets" not in kv and "Hatch Breaker Limpet Controller" not in kv
     assert kv["Ammunition as of"] == "03:04:05"
+    core.state.ship_modules = core.state.ship_modules[1:]
+    assert W.armament_rows(core) == [], "lasers and a limpet controller: no Armament"
 
 
 def test_on_foot_is_kept_apart_and_drawn_on_the_surface():

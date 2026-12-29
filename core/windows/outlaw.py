@@ -2,9 +2,10 @@
 
     Status     LEGAL STATUS (where you are, your standing with its controlling
                faction and your legal state; your vessel and its heat),
-               ARMAMENT (what runs out: ammunition, limpets; on foot the
-               suit's weapons and consumables), CARGO MANIFEST (what you
-               carry, stolen and illegal goods marked), TARGET
+               ARMAMENT (in the ship, weapons that use ammunition, shown only
+               when one is fitted; on foot the suit's weapons and
+               consumables), CARGO (what you carry, stolen and illegal goods
+               marked), TARGET
     Session    the session in tiles, HEAT (crimes, fines and bounties raised,
                paid, murders), then the ship's combat with its interdictions
 
@@ -82,13 +83,6 @@ def _ship_armament(state) -> list:
             for m in mods if m.get("ammo_clip") is not None or m.get("ammo_hopper") is not None]
     rows = _table(None, "Module", ("Clip", "Reserve"),
                   [(n, ["—" if c is None else f"{c:,}", "—" if h is None else f"{h:,}"]) for n, c, h in ammo])
-    ctl = [m.get("name_display") or m.get("name_internal") for m in mods
-           if str(m.get("name_internal") or "").lower().startswith("int_dronecontrol")]
-    if ctl:
-        items = getattr(state, "cargo_items", None) or {}
-        limpets = sum(int(i.get("count", 0) or 0) for k, i in items.items() if k == "drones")
-        rows.append(R.kv("Limpets", f"{limpets:,}"))
-        rows += [R.kv(c, "") for c in ctl]
     at = getattr(state, "loadout_at", None)
     if ammo and at is not None:
         rows.append(R.kv("Ammunition as of", at.strftime("%H:%M:%S"), "val dim"))
@@ -107,8 +101,11 @@ def armament_rows(core) -> list:
     where = _situation(core)
     if where == "srv":
         return []
-    rows = _foot_armament(core) if where == "foot" else _ship_armament(getattr(core, "state", None))
-    return [R.hdr("Armament")] + (rows or [R.text("None", "dim")])
+    if where == "foot":
+        rows = _foot_armament(core)
+        return [R.hdr("Armament")] + (rows or [R.text("None", "dim")])
+    rows = _ship_armament(getattr(core, "state", None))
+    return [R.hdr("Armament")] + rows if rows else []
 
 
 def _hold_rows(core, items: dict) -> list:
@@ -139,7 +136,7 @@ def manifest_rows(core) -> list:
     else:
         items = getattr(st, "srv_cargo_items" if where == "srv" else "cargo_items", None) or {}
         rows = _hold_rows(core, items) if items else []
-    return [R.hdr("Cargo manifest")] + (rows or [R.text("Empty", "dim")])
+    return [R.hdr("Cargo")] + (rows or [R.text("Empty", "dim")])
 
 
 def status(core) -> Tab:
@@ -179,11 +176,14 @@ def session(core) -> Tab:
     p = _plugin(core)
     if p is None:
         return Tab("session", "Session", [R.text("Outlaw not loaded", "dim")])
+    from components.outlaw import stolen_value
     modes = ("ship", "srv")
-    stolen = sum(sum(p.by_mode[m]["stolen"].values()) for m in modes)
+    tonnes, value, unpriced = stolen_value(core, modes)
     murders = sum(len(p.by_mode[m]["murders"]) for m in modes)
     rows = [R.tiles([(_cr(sum(s[4] for s in p.fenced)), "Fenced"),
-                     (f"{stolen:,}", "Stolen units collected"),
+                     (f"{tonnes:,} t", "Stolen"),
+                     (_cr(value), "Stolen value, galactic average"
+                      + (f" ({unpriced:,} t unpriced)" if unpriced else "")),
                      (_cr(sum(r[3] for r in p.liability(modes))), "Bounties raised"),
                      (f"{murders:,}", "Murders")])]
     rows += heat_rows(p, modes)

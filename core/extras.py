@@ -48,6 +48,19 @@ def controls(core) -> list[dict]:
         return []
 
 
+def pins(core) -> list[dict]:
+    """Rows of controls for paired devices to fix at the top of sections or
+    of panels' groups; none without the module."""
+    m = module()
+    fn = getattr(m, "pins", None) if m is not None else None
+    if fn is None:
+        return []
+    try:
+        return list(fn(core) or [])
+    except Exception:
+        return []
+
+
 def press(core, control_id: str):
     """(ok, why) when the module takes ``control_id``; None otherwise."""
     m = module()

@@ -61,6 +61,19 @@ class T(unittest.TestCase):
         p, _ = _auto({"Enabled": False, "AllowControl": True})
         self.assertEqual(p.press_control("x-one"), (False, "not a control"))
 
+    def test_pins(self):
+        from core.server.protocol import SnapshotBuilder
+        extras._module = None
+        self.assertEqual(extras.pins(object()), [])
+        extras._module = types.SimpleNamespace(pins=lambda core: [
+            {"id": "x", "controls": ["x-one", "x-two"], "sections": ["helm"], "groups": ["outlaw"]},
+            {"id": "empty", "controls": []}])
+        b = types.SimpleNamespace(core=object())
+        self.assertEqual(SnapshotBuilder._pins(b), [
+            {"id": "x", "controls": ["x-one", "x-two"], "sections": ["helm"], "groups": ["outlaw"]}])
+        extras._module = types.SimpleNamespace(pins=lambda core: 1 / 0)
+        self.assertEqual(extras.pins(object()), [], "a fault sends no rows")
+
 
 if __name__ == "__main__":
     unittest.main()

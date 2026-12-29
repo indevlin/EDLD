@@ -316,6 +316,7 @@ def test_the_server_says_why_a_device_has_nothing():
                            ui_mode="edcars")
     h = SnapshotBuilder(core).header()
     assert h["controls"] == [] and "Allow paired devices" in h["helm"]["note"]
+    assert h["pins"] == [], "no rows to fix without a module that sends them"
     sec = next(s for s in h["edcars"]["sections"] if s["id"] == h["helm"]["section"])
     assert sec["label"] == "Helm"
 
