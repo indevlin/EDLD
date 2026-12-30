@@ -108,14 +108,14 @@ def _settings_spec() -> tuple:
                 "published until you switch it on, and switching a section off deletes it from the site. "
                 "EDLD and the EDCMDR client share keys and these settings; only one publishes at a time."),
         Setting("Enabled", "Enable ED Commanders", bool, False, help="Takes effect after a restart."),
-        Heading("Sharing", "Each line: shared or not, then how long edcmdr.com waits before showing it. Hover a "
-                           "line for what it shares. Applies to every commander EDLD has a profile for."),
+        Heading("Sharing", "Hover a line for what it shares. Delay is how long edcmdr.com waits before showing an "
+                           "update. Applies to every commander EDLD has a profile for."),
     ]
     for c in rows:
         cells = [Setting(f"Share_{c}", "Shared", bool, False)]
         if c not in undelayed and c != "presence":
             cells.append(Setting(f"Delay_{c}", "Delay", "choice", "0", choices=delay_choices))
-        spec.append(Row(LABELS.get(c, c), tuple(cells), help=HELP.get(c, ""), cells=2))
+        spec.append(Row(LABELS.get(c, c), tuple(cells), help=HELP.get(c, ""), cells=2, head="Section"))
     spec += [
         Row("Financial", (Setting("Financial", "Financial", bool, False),), cells=2, note=FINANCIAL_HELP),
         Setting("NameHistory", "Let my earlier commander names find my page", bool, False),

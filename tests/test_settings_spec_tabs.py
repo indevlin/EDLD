@@ -105,7 +105,7 @@ class _Rows(SettingsSpecMixin):
     SETTINGS = (
         Heading("Table"),
         Row("Alpha", (Setting("A_on", "Shared", bool, False), Setting("A_delay", "Delay", "choice", "0", choices=DELAY)),
-            help="what alpha is", cells=2),
+            help="what alpha is", cells=2, head="Section"),
         Row("Beta", (Setting("B_on", "Shared", bool, True),), cells=2, note="beta's note"),
         Setting("Plain", "Plain", str, "x"),
     )
@@ -141,4 +141,9 @@ def test_rows_draw_on_one_line_and_save_every_setting():
     assert {k for _s, k in recorded} == {"A_on", "A_delay", "B_on"}
     labels = [lab.text() for lab in page.findChildren(QLabel)]
     assert "beta's note" in labels and "what alpha is" not in labels, "help is a tooltip; a note is shown"
+    assert labels.count("Section") == 1 and labels.count("Shared") == 1 and labels.count("Delay") == 1, \
+        "one row of column headings over the run"
+    from PySide6.QtWidgets import QWidget
+    assert all("transparent" in w.styleSheet() for w in page.findChildren(QWidget, "specRow")), \
+        "a row draws no background of its own"
     assert set(p.preferences_bindings()) == {p._wid(k) for k in ("A_on", "A_delay", "B_on", "Plain")}

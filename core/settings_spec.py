@@ -16,7 +16,9 @@ A ``"file"`` setting is a path: a text box with Browse… in the desktop window
 (``filter`` is the dialog's file filter), a text box in the terminal.
 
 ``Row`` draws several settings side by side on one line under one label, its
-help a tooltip: a table such as a switch and its delay per line.
+help a tooltip: a table such as a switch and its delay per line. A run of Rows
+is headed by its first row's ``head`` over the labels and its settings' own
+labels over their columns.
 
 ``Action`` draws a button; the component handles it in
 ``settings_action(action_id) -> str``, whose answer is shown beside it.
@@ -55,6 +57,12 @@ class Row:
     help: str = ""             # tooltip only
     cells: int = 0             # columns of the table it is in: a shorter row keeps its controls in line
     note: str = ""             # a line under the row, the full width
+    head: str = ""             # the label column's heading, read from the first Row of a run
+
+
+def run_starts(items) -> set[int]:
+    """Indexes of the Rows that begin a run of Rows: each gets the column headings."""
+    return {i for i, s in enumerate(items) if isinstance(s, Row) and (i == 0 or not isinstance(items[i - 1], Row))}
 
 
 def flat(items) -> list:
@@ -149,7 +157,16 @@ class SettingsSpecMixin:
             from textual.containers import Horizontal
             from textual.widgets import Button, Input, Label, Select
             bool_opts = [("Off", "false"), ("On", "true")]
-            for s in self.SETTINGS:
+            starts = run_starts(self.SETTINGS)
+            for i, s in enumerate(self.SETTINGS):
+                if i in starts:
+                    with Horizontal(classes="pref-row"):
+                        yield Label(s.head, classes="key")
+                        for x in s.settings:
+                            col = Label(x.label, classes="key")
+                            col.styles.width = 12 if x.kind is bool else 18
+                            col.styles.padding = (0, 1)
+                            yield col
                 if isinstance(s, Heading):
                     yield Label(s.text.upper(), classes="pref-section")
                     if s.note:
@@ -176,7 +193,7 @@ class SettingsSpecMixin:
                                 cur = str(v) if any(str(val) == str(v) for val, _ in x.choices) \
                                     else str(x.choices[0][0])
                                 yield Select(opts, value=cur, id=self._wid(x.key),
-                                             classes="pref-bool-sel", allow_blank=False)
+                                             classes="pref-choice", allow_blank=False)
                     if s.note:
                         yield Label(s.note, classes="pref-note")
                 elif isinstance(s, Setting):
@@ -217,7 +234,8 @@ class SettingsSpecMixin:
             lay.setContentsMargins(10, 10, 10, 10)
             form = None
             sec = self.SETTINGS_SECTION
-            for s in self.SETTINGS:
+            starts = run_starts(self.SETTINGS)
+            for i, s in enumerate(self.SETTINGS):
                 if isinstance(s, Heading) or form is None:
                     title = QLabel((s.text if isinstance(s, Heading) else "").upper())
                     title.setProperty("role", "section")
@@ -253,6 +271,8 @@ class SettingsSpecMixin:
                     form.addRow(row)
                     continue
                 if isinstance(s, Row):
+                    if i in starts:
+                        form.addRow(_row_head(s))
                     form.addRow(_row(dlg, s, values, sec))
                     continue
                 v = values.get(s.key, s.default)
@@ -286,10 +306,34 @@ ROW_LABEL = 200
 ROW_CELL = 150
 
 
+def _row_box():
+    """A transparent line for a Row: the page's own background shows through."""
+    from PySide6.QtWidgets import QWidget
+    box = QWidget()
+    box.setObjectName("specRow")
+    box.setStyleSheet("QWidget#specRow { background: transparent; }")
+    return box
+
+
+def _row_head(s: Row):
+    """The headings over a run of Rows, in the dim note style."""
+    from PySide6.QtWidgets import QHBoxLayout, QLabel
+    box = _row_box()
+    lay = QHBoxLayout(box)
+    lay.setContentsMargins(0, 0, 0, 0)
+    for text, width in [(s.head, ROW_LABEL)] + [(x.label, ROW_CELL) for x in s.settings]:
+        lab = QLabel(text)
+        lab.setProperty("role", "dim")
+        lab.setFixedWidth(width)
+        lay.addWidget(lab, 0)
+    lay.addStretch(1)
+    return box
+
+
 def _row(dlg, s: Row, values: dict, section: str):
     """A Row: its label, then each setting's control at a fixed width, on one line."""
-    from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
-    box = QWidget()
+    from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
+    box = _row_box()
     outer = QVBoxLayout(box)
     outer.setContentsMargins(0, 0, 0, 0)
     outer.setSpacing(2)
