@@ -57,14 +57,14 @@ try:
     from edcmdr_core import keys as _keys
     from edcmdr_core.proto import Client, ProtoError
     from edcmdr_core.publisher import Publisher
-    from edcmdr_core.settings import EVENTS_HELP, LABELS, Settings, from_flat, to_flat
+    from edcmdr_core.settings import EVENTS_HELP, FINANCIAL_HELP, HELP, LABELS, Settings, from_flat, to_flat
     from edcmdr_core.spec import DELAY_LABELS, DELAYS, SHAREABLE, SPEC
     from edcmdr_core.state import EVENTS, Commander
     _CORE_ERROR = ""
 except Exception as _e:  # pragma: no cover - only without the dependency
     _CORE_ERROR = f"edcmdr-core is not installed ({_e})"
-    EVENTS, SHAREABLE, DELAYS, DELAY_LABELS, LABELS = frozenset(), [], [0], {0: "None"}, {}
-    EVENTS_HELP = ""
+    EVENTS, SHAREABLE, DELAYS, DELAY_LABELS, LABELS, HELP = frozenset(), [], [0], {0: "None"}, {}, {}
+    EVENTS_HELP = FINANCIAL_HELP = ""
     SPEC = {"powers": [], "undelayed": [], "limits": {}, "event_metrics": []}
     Publisher = object
 
@@ -99,7 +99,8 @@ RECRUITING = (("", "—"), ("open", "Open"), ("invite", "By invitation"), ("clos
 
 
 def _settings_spec() -> tuple:
-    rows = [c for c in SHAREABLE if c != "presence"] + (["presence"] if "presence" in SHAREABLE else [])
+    rows = list(SHAREABLE)
+    undelayed = {f for f, cats in SPEC.get("share_categories", {}).items() if set(cats) <= set(SPEC.get("undelayed", []))}
     delay_choices = tuple((str(d), DELAY_LABELS.get(d, str(d))) for d in DELAYS)
     spec: list = [
         Heading("ED Commanders",
@@ -111,12 +112,12 @@ def _settings_spec() -> tuple:
                            "edcmdr.com, not only by this computer."),
     ]
     for c in rows:
-        spec.append(Setting(f"Share_{c}", LABELS.get(c, c), bool, False))
-        if c not in SPEC.get("undelayed", []) and c != "presence":
+        spec.append(Setting(f"Share_{c}", LABELS.get(c, c), bool, False, help=HELP.get(c, "")))
+        if c not in undelayed and c != "presence":
             spec.append(Setting(f"Delay_{c}", "    delay", "choice", "0", choices=delay_choices))
     spec += [
-        Setting("Wealth", "Include net worth and carrier bank balances", bool, False,
-                help="With lifetime statistics only."),
+        Setting("Financial", "Financial: include credit amounts and values for every section shared above", bool, False,
+                help=FINANCIAL_HELP),
         Setting("NameHistory", "Let my earlier commander names find my page", bool, False),
         Setting("SquadEvents", LABELS.get("events", "EDCMDR Competition"), bool, True,
                 help=EVENTS_HELP),
@@ -337,7 +338,7 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
     def _flat_config(self) -> dict:
         s = self.settings()
         return {k: (int(v) if k.startswith("Delay_") and str(v).lstrip("-").isdigit() else v)
-                for k, v in s.items() if k.startswith(("Share_", "Delay_")) or k in ("Wealth", "NameHistory", "SquadEvents")}
+                for k, v in s.items() if k.startswith(("Share_", "Delay_")) or k in ("Financial", "NameHistory", "SquadEvents")}
 
     def _sync_prefs(self) -> None:
         """Options saved since the last sync win and go to every profile's commander; otherwise a change made
@@ -348,9 +349,11 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
         mine = to_flat(from_flat(self._flat_config()))   # same keys and rules on both sides
         theirs = to_flat(self.engine.settings.prefs(fid))
         dm, dt = _digest(mine), _digest(theirs)
+        shape = _digest(sorted(theirs))
         if dm == self.synced.get("config") and dt == self.synced.get("file"):
             return
-        if dm != self.synced.get("config") and self.synced.get("config") is not None:
+        # Options win only when their keys are the ones last synced: new sharing switches start from the file.
+        if dm != self.synced.get("config") and self.synced.get("config") is not None and self.synced.get("keys") == shape:
             prefs = from_flat(mine)
             for f in self._profiles():
                 self.engine.set_prefs(f, prefs)
@@ -358,7 +361,7 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
         elif theirs != mine:
             self._write_config(theirs)
             mine = theirs
-        self.synced = {"config": _digest(mine), "file": _digest(theirs)}
+        self.synced = {"config": _digest(mine), "file": _digest(theirs), "keys": shape}
         try:
             self.storage.write_json(self.synced, "sync")
         except Exception:

@@ -2,6 +2,13 @@
 
 Last updated: 20261230
 
+## Unreleased
+
+### Changed: ED Commanders sharing
+- Options › ED Commanders lists the new sharing switches in alphabetical order, each with a tooltip: Armory, CMDR PII (location, ranks and Powerplay), Codex portrait, Combat, Crime, Engineering, Fleet, Fleet carrier, Squadron, Squadron carrier, Statistics, Show when I am in game, then **Financial** (credit amounts and values for every section shared above), which replaces the net worth switch.
+- Earlier choices carry over from the settings EDLD shares with the EDCMDR client without sharing more than before; **Crime and Financial start off**. Options from before the switches never overwrite those settings.
+- What is not shared is taken out before anything is sent (EDCMDR-core).
+
 ## Released in 20261230
 
 ### Added: EDCMDR figures confirmed by Frontier

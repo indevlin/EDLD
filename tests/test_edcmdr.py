@@ -161,7 +161,7 @@ def plugin(server, tmp_path, monkeypatch):
     p.storage = PluginStorage("edcmdr")
     created = []
 
-    def make(share=("ranks",)):
+    def make(share=("cmdr",)):
         s = Settings()
         prefs = s.prefs(FID)
         for c in share:
@@ -223,7 +223,7 @@ def test_publishes_history_as_edld(plugin):
     assert snap["fid"] == FID
     assert snap["body"]["categories"]["ranks"]["rank"]["Combat"] == 5
     assert "fleet" not in snap["body"]["categories"], "only what is shared"
-    assert p.settings()["Share_ranks"] is True, "the client's sharing was copied into Options"
+    assert p.settings()["Share_cmdr"] is True, "the client's sharing was copied into Options"
 
 
 def test_live_events_follow_the_history(plugin):
@@ -253,10 +253,25 @@ def test_client_change_reaches_options(plugin):
     _wait(lambda: p.synced.get("config"), "first sync")
     s = Settings()
     prefs = s.prefs(FID)
-    prefs["share"]["powerplay"] = True
+    prefs["share"]["crime"] = True
     s.set_prefs(FID, prefs)
     p.engine._wake.set()
-    _wait(lambda: p.settings()["Share_powerplay"] is True, "client's change copied into Options")
+    _wait(lambda: p.settings()["Share_crime"] is True, "client's change copied into Options")
+
+
+def test_new_switches_start_from_the_shared_settings(plugin):
+    """Options synced before the switches existed: the shared file (read through its upgrade) wins, so sharing is
+    not switched off."""
+    make, _, _ = plugin
+    s = Settings()
+    s.set_prefs(FID, {"share": {"statistics": True, "location": True, "ranks": True, "powerplay": True},
+                      "delay": {}, "wealth": True})
+    p = make(share=())
+    p.synced = {"config": "old", "file": "old"}
+    p._sync_prefs()
+    assert p.settings()["Share_cmdr"] is True and p.settings()["Share_combat"] is True
+    assert p.settings()["Share_crime"] is False and p.settings()["Financial"] is False
+    assert Settings().prefs(FID)["share"]["cmdr"] is True
 
 
 def test_forget_needs_two_presses(plugin):
@@ -525,7 +540,7 @@ def test_publishes_to_edcmdr(tmp_path, monkeypatch):
         monkeypatch.setattr(core.state, "cmdr_data_dir", lambda: data / "commanders" / FID)
         s = Settings()
         prefs = s.prefs(FID)
-        prefs["share"]["ranks"] = True
+        prefs["share"]["cmdr"] = True
         s.set_prefs(FID, prefs)
         p = mod.EDCMDRPlugin()
         p.storage = PluginStorage("edcmdr")
