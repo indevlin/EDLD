@@ -2,12 +2,10 @@
 
 Last updated: 20261230
 
-## Unreleased
+## Released in 20261230
 
 ### Added: EDCMDR figures confirmed by Frontier
 - With a Frontier sign-in, EDCMDR checks a verified commander's statistics, ranks and Powerplay against Frontier's own copy of the journal and marks them **Confirmed by Frontier** on the site; missions, discoveries, deaths, crimes by kind and kills by ship type are published too (EDCMDR-core). A problem with the confirmation shows in the EDCMDR status line.
-
-## Released in 20261230
 
 ### Added: copy any system on a route
 - Every route line has a **[copy]** link at its start that copies that system to the clipboard, wherever you or the carrier are: the Route tab's lines ahead, an FSD or Neutron plot's waypoints, and a Fleet Carrier or Squadron Carrier route's. Send the carrier one stop ahead and plot your ship to the stop after. Copy Next is unchanged. In the terminal UI the whole line is clicked, and the copy also goes through the terminal, as Copy Next does.
