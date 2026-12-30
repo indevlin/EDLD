@@ -4,9 +4,9 @@ Last updated: 20261229
 
 ## Unreleased
 
-### Added: copy any carrier waypoint
-- Each waypoint of a Fleet Carrier or Squadron Carrier route has a **[copy]** link at its start that copies that system to the clipboard, wherever the carrier is: send the carrier one stop ahead and plot your ship to the stop after. Copy Next is unchanged.
-- On a paired device, tapping a waypoint does the same, copying to the computer EDLD runs on: a Navigation form's rows can carry an `action`, sent under `_action` like the form's buttons (docs/SERVER.md).
+### Added: copy any system on a route
+- Every route line has a **[copy]** link at its start that copies that system to the clipboard, wherever you or the carrier are: the Route tab's lines ahead, an FSD or Neutron plot's waypoints, and a Fleet Carrier or Squadron Carrier route's. Send the carrier one stop ahead and plot your ship to the stop after. Copy Next is unchanged. In the terminal UI the whole line is clicked, and the copy also goes through the terminal, as Copy Next does.
+- On a paired device, tapping a route line does the same, copying to the computer EDLD runs on: the Route panel's lines carry the row action `copy:<system>`, and a Navigation form's rows can carry an `action`, sent under `_action` like the form's buttons (docs/SERVER.md).
 
 ### Added: Missions on the header strip
 - **Missions** follows Cargo: missions ready to turn in, of active missions, and the most the game allows — `2/5 (20)`. The ready count is green. Failed missions still held show after it in red — `2+1/5 (20)` — and are not counted in the total, since whether they take one of the 20 is not known yet (TODO.md, Questions). A failed mission leaves the count at the next login, since the game writes nothing when it clears one. The fact is not shown while no missions are held.

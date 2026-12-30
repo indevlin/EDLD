@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from core import route_view as RV
+
 FLEET, SQUADRON = "fleet", "squadron"
 WHICH = (FLEET, SQUADRON)
 LABEL = {FLEET: "Fleet Carrier", SQUADRON: "Squadron Carrier"}
@@ -161,10 +163,6 @@ def which_for(state, carrier_id=None, carrier_type: str = "") -> str | None:
     return None
 
 
-#: A waypoint row's action: copy its system name ("copy:<name>").
-COPY_ACTION = "copy"
-
-
 def summary_rows(rec: dict, at: str) -> list[tuple]:
     """The head of a carrier route: what, where it is, what is next."""
     from core.ui_helpers import carrier_route_summary
@@ -210,6 +208,5 @@ def rows(core, which: str) -> list[tuple]:
             label = f"► {label.strip()}"
         elif idx is not None and i < idx:
             label = f"[dim]{label}[/dim]"
-        name = str(jumps[i].get("name") or "")
-        out.append(("kv", label, value, "", f"{COPY_ACTION}:{name}" if name else ""))
+        out.append(("kv", label, value, "", RV.copy_action(jumps[i].get("name"))))
     return out

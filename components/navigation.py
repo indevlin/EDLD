@@ -411,18 +411,33 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
         ok, detail = clipboard.copy(str(nxt))
         return (True, f"Copied {nxt}") if ok else (False, f"Could not copy {nxt} — {detail}")
 
-    def copy_carrier_waypoint(self, which: str, name: str) -> tuple[bool, str]:
-        """Copy one of the stored route's systems, wherever the carrier is."""
-        rec = self.carrier_routes.get(which)
-        if not rec:
-            return False, "No route stored."
-        names = [str(j.get("name") or "") for j in rec["jumps"]]
+    @staticmethod
+    def copy_system(name: str, names) -> tuple[bool, str]:
+        """Copy name to the clipboard if it is one of names (a route's
+        systems), spelled as there."""
         hit = next((n for n in names if n and n.lower() == name.strip().lower()), "")
         if not hit:
             return False, f"{name} is not on this route."
         from core import clipboard
         ok, detail = clipboard.copy(hit)
         return (True, f"Copied {hit}") if ok else (False, f"Could not copy {hit} — {detail}")
+
+    def route_names(self) -> list[str]:
+        route, _src = self.active_route()
+        return [str(w.get("StarSystem") or "") for w in route or []]
+
+    def copy_route_system(self, name: str) -> tuple[bool, str]:
+        """Copy one of the followed route's systems, wherever the ship is."""
+        if not self.route_names():
+            return False, "No route."
+        return self.copy_system(name, self.route_names())
+
+    def copy_carrier_waypoint(self, which: str, name: str) -> tuple[bool, str]:
+        """Copy one of the stored route's systems, wherever the carrier is."""
+        rec = self.carrier_routes.get(which)
+        if not rec:
+            return False, "No route stored."
+        return self.copy_system(name, [str(j.get("name") or "") for j in rec["jumps"]])
 
     def _carrier_event(self, event: dict, state) -> None:
         from core import carrier_routes as CR

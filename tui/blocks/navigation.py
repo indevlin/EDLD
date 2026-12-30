@@ -210,11 +210,38 @@ class NavigationBlock(TuiBlock):
         if result.route:
             self._refresh_footer()
 
+    def _route_row_run(self):
+        """The Route tab's lines copy their system, by the OS clipboard and
+        by the terminal's (as Copy Next)."""
+        def run(act: str) -> None:
+            nav = self._nav_plugin()
+            if nav is None:
+                return
+            system = act.partition(":")[2]
+            ok, msg = nav.copy_route_system(system)
+            if system in nav.route_names():
+                try:
+                    self.app.copy_to_clipboard(system)
+                    if not ok:
+                        ok, msg = True, f"Copied {system} (terminal)"
+                except Exception:
+                    pass
+            self._set_follow_msg(msg if ok else f"[yellow]{msg}[/yellow]")
+        return {RV.COPY_ACTION: "Copy"}, run
+
     def _row_run(self, tid: str):
         """(label of a row action, run(action)) for a tool tab's rows."""
         tab = self._tool_tabs.get(tid)
         labels = {a.id: a.label for a in tab.actions if a.row} if tab else {}
-        return labels, lambda act: self._launch_tool(tid, act)
+
+        def run(act: str) -> None:
+            if act.startswith(f"{RV.COPY_ACTION}:"):
+                try:
+                    self.app.copy_to_clipboard(act.partition(":")[2])
+                except Exception:
+                    pass
+            self._launch_tool(tid, act)
+        return labels, run
 
     @staticmethod
     def _rows_widgets(rows, row_run=None) -> list:
@@ -415,7 +442,7 @@ class NavigationBlock(TuiBlock):
             box = self.query_one("#nav-route-rows", VerticalScroll)
         except Exception:
             return
-        widgets = self._rows_widgets(RV.route_rows(RV.route_view(self.core)))
+        widgets = self._rows_widgets(RV.route_rows(RV.route_view(self.core)), self._route_row_run())
         box.remove_children()
         if widgets:
             box.mount(*widgets)

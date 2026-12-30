@@ -769,10 +769,11 @@ at once.
 
 A form's `actions` are its second buttons, `[id, label]` (a carrier form's
 Copy Next and Clear Route); one is pressed by sending its id under `_action`
-with the form's values. The form's `rows` (a stored carrier route) can carry
-an `action` of their own: a carrier waypoint's is `copy:<system>`, sent the
-same way when the row is tapped, and copies that system to the clipboard of
-the computer EDLD runs on, wherever the carrier is:
+with the form's values. A form's `rows` and a `toolResult`'s can carry an
+`action` of their own: every route line's (a plot's waypoints, a stored
+carrier route's) is `copy:<system>`, sent the same way when the row is
+tapped, and copies that system to the clipboard of the computer EDLD runs
+on, wherever the ship or carrier is:
 
 ```json
 → {"t":"cmd","id":7,"cmd":"tool","tool":"fleet-carrier","values":{"_action":"copy:Syriae Thaa TO-I c9-0"}}
@@ -786,7 +787,8 @@ A panel's `actions` are the desktop's footer buttons — on `navigation.route`
 Follow, Copy Next and Clear Route; on `cargo` Set Target and Gal. Avg; on
 `commander.info` Set Home System, a row action on the Home System row; on
 `colonisation.colonisation` `clear:<market id>`, a row action on each site's
-Stop tracking row — and each runs exactly what the desktop does. Copy Next copies to the clipboard of the computer EDLD runs on,
+Stop tracking row; on `navigation.route` `copy:<system>`, a row action on
+each line ahead — and each runs exactly what the desktop does. Copy Next copies to the clipboard of the computer EDLD runs on,
 ready to paste into the galaxy map.
 
 ```json

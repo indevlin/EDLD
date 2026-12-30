@@ -290,26 +290,43 @@ class NavigationBlock(GuiBlock):
         if tab is not None and tab.standing is not None:
             self._refresh_tools()
         else:
-            w["results"].set_rows(self._rows_widgets(result.rows, tid))
+            w["results"].set_rows(self._rows_widgets(result.rows, self._tool_row_run(tid)))
         if result.route:
             self._refresh_footer()
 
-    def _rows_widgets(self, rows, tid: str = "") -> list:
-        """Rows as widgets; a kv row naming a tool tab's row action (its fifth
-        item) gets a link that runs it."""
+    def _tool_row_run(self, tid: str):
+        """(label of each row action, run(action)) for a tool tab's rows."""
+        tab = self._tool_tabs.get(tid)
+        labels = {a.id: a.label for a in tab.actions if a.row} if tab else {}
+        return labels, lambda act: self._launch_tool(tid, act)
+
+    def _route_row_run(self):
+        """The same for the Route tab: its lines copy their system."""
+        from core import route_view as RV
+
+        def run(act: str) -> None:
+            nav = self._nav_plugin()
+            if nav is None:
+                return
+            ok, msg = nav.copy_route_system(act.partition(":")[2])
+            self._set_follow_msg(msg if ok else f"[yellow]{msg}[/yellow]")
+        return {RV.COPY_ACTION: "Copy"}, run
+
+    def _rows_widgets(self, rows, row_run=None) -> list:
+        """Rows as widgets; a kv row naming a row action (its fifth item)
+        gets a link that runs it."""
         from core.windows import align_values
+        labels, run = row_run or ({}, None)
         out = []
-        tab = self._tool_tabs.get(tid) if tid else None
         for row in align_values(rows):
             if row[0] == "hdr":
                 out.append(self.hdr(row[1]))
             elif row[0] == "kv":
                 kv = self.kv(row[1], row[2])
                 act = str(row[4]) if len(row) > 4 and row[4] else ""
-                base = act.partition(":")[0]
-                link = next((a.label for a in tab.actions if a.row and a.id == base), "") if tab else ""
-                if act and link:
-                    kv.set_link(link, lambda _h="", t=tid, a=act: self._launch_tool(t, a))
+                link = labels.get(act.partition(":")[0], "")
+                if act and link and run is not None:
+                    kv.set_link(link, lambda _h="", a=act: run(a))
                 out.append(kv)
             else:
                 out.append(self.text(row[1], "dim"))
@@ -323,7 +340,8 @@ class NavigationBlock(GuiBlock):
                 if idx >= 0:
                     self._tabs.setTabVisible(idx, TT.offered(tab, self.core))
             if tab.standing is not None:
-                w["results"].set_rows(self._rows_widgets(TT.standing_rows(tab, self.core), tid))
+                w["results"].set_rows(self._rows_widgets(TT.standing_rows(tab, self.core),
+                                                         self._tool_row_run(tid)))
             if tab.actions:
                 shown = {a.id for a in TT.shown_actions(tab, self.core)}
                 for aid, ab in w.get("actions", {}).items():
@@ -392,4 +410,4 @@ class NavigationBlock(GuiBlock):
         self.refresh_data()
 
     def _route_widgets(self) -> list:
-        return self._rows_widgets(RV.route_rows(RV.route_view(self.core)))
+        return self._rows_widgets(RV.route_rows(RV.route_view(self.core)), self._route_row_run())

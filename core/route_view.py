@@ -305,6 +305,16 @@ _KIND_TAG = {"scoopable": "green", "neutron": "magenta", "white_dwarf": "cyan",
              "other": "dim"}
 
 
+#: A route line's action: copy its system ("copy:<name>"), on every route
+#: display (the Route tab, plot results, carrier routes).
+COPY_ACTION = "copy"
+
+
+def copy_action(name) -> str:
+    name = str(name or "").strip()
+    return f"{COPY_ACTION}:{name}" if name and name != "—" else ""
+
+
 def route_rows(view: dict | None) -> list[tuple]:
     """The Route tab, as ("hdr", title) / ("kv", key, value) / ("text", body)
     rows in the markup both front ends draw. Same facts as EDAM's panels."""
@@ -370,7 +380,8 @@ def route_rows(view: dict | None) -> list[tuple]:
             parts.append(f"[cyan]{leg['todo']}[/cyan]")
         if leg.get("undiscovered"):
             parts.append(f"[magenta]{UNDISCOVERED} undiscovered[/magenta]")
-        rows.append(("kv", f"{leg['n']}. {leg['system']}", " · ".join(parts) or "—"))
+        rows.append(("kv", f"{leg['n']}. {leg['system']}", " · ".join(parts) or "—", "",
+                     copy_action(leg["system"])))
     if view["more"]:
         rows.append(("text", f"[dim]… {view['more']} more[/dim]"))
     if any(leg.get("undiscovered") for leg in view["ahead"]):

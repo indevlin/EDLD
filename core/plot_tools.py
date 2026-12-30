@@ -11,7 +11,7 @@ Fleet Carrier, Squadron Carrier
 from __future__ import annotations
 
 from core import route_view as RV
-from core.tooltab import Field, ToolResult, ToolTab, number
+from core.tooltab import Field, ToolAction, ToolResult, ToolTab, number
 
 
 def _here(core) -> dict:
@@ -50,9 +50,32 @@ def _ship_route(core, v: dict, neutron: bool) -> ToolResult:
     if not (result.get("system_jumps") or result.get("jumps")):
         return ToolResult("[yellow]No jumps in response.[/yellow]")
     summary, wp_rows = RV.plot_summary(result, neutron)
-    rows = [("hdr", "Waypoints")] + [("kv", label, value) for label, value in wp_rows]
+    wps = result.get("system_jumps") or result.get("jumps") or []
+    names = [str(w.get("system") or w.get("name") or "") for w in wps]
+    _PLOTTED["neutron" if neutron else "fsd"] = names
+    rows = [("hdr", "Waypoints")] + [
+        ("kv", label, value, "", RV.copy_action(names[i] if i < len(names) else ""))
+        for i, (label, value) in enumerate(wp_rows)]
     return ToolResult(f"[green]{summary}[/green]", rows,
                       route=(result, "neutron" if neutron else "fsd"))
+
+
+#: Each plot tab's last answer's systems, which its rows may copy.
+_PLOTTED: dict[str, list[str]] = {}
+
+
+def _copy_plotted(tab_id: str):
+    """A plot tab's row action: copy one of its last answer's systems, or of
+    the followed route."""
+    def run(core, name: str) -> ToolResult:
+        nav = (getattr(core, "_plugins", None) or {}).get("navigation")
+        if nav is None:
+            return ToolResult("Navigation not loaded.")
+        names = list(_PLOTTED.get(tab_id, []))
+        names += list(getattr(nav, "route_names", lambda: [])())
+        ok, msg = nav.copy_system(name, names)
+        return ToolResult(msg if ok else f"[yellow]{msg}[/yellow]")
+    return run
 
 
 def _carrier_fill(core, which: str) -> dict:
@@ -116,7 +139,6 @@ def _carrier_route(core, v: dict, which: str) -> ToolResult:
 
 def _carrier_tab(which: str, order: int) -> ToolTab:
     from core import carrier_routes as CR
-    from core.tooltab import ToolAction
 
     def clear(core) -> ToolResult:
         nav = (getattr(core, "_plugins", None) or {}).get("navigation")
@@ -156,7 +178,7 @@ def _carrier_tab(which: str, order: int) -> ToolTab:
         standing=lambda core: CR.rows(core, which),
         actions=(ToolAction("copy-next", "Copy Next", copy_next, has_route),
                  ToolAction("clear", "Clear Route", clear, has_route),
-                 ToolAction(CR.COPY_ACTION, "Copy", copy_waypoint, has_route, row=True)))
+                 ToolAction(RV.COPY_ACTION, "Copy", copy_waypoint, has_route, row=True)))
 
 
 def tabs() -> list[ToolTab]:
@@ -170,7 +192,8 @@ def tabs() -> list[ToolTab]:
                 Field("neutrons", "Use neutron and white-dwarf boosts", "check"),
             ),
             run=lambda core, v: _ship_route(core, v, neutron=False),
-            autofill=_here, intro=_range_intro),
+            autofill=_here, intro=_range_intro,
+            actions=(ToolAction(RV.COPY_ACTION, "Copy", _copy_plotted("fsd"), row=True),)),
         ToolTab(
             id="neutron", title="Neutron", button="Plot Neutron", order=20,
             fields=(
@@ -180,7 +203,8 @@ def tabs() -> list[ToolTab]:
                 Field("eff", "Efficiency 1–100", default="60"),
             ),
             run=lambda core, v: _ship_route(core, v, neutron=True),
-            autofill=_here, intro=_range_intro),
+            autofill=_here, intro=_range_intro,
+            actions=(ToolAction(RV.COPY_ACTION, "Copy", _copy_plotted("neutron"), row=True),)),
         _carrier_tab("fleet", 30),
         _carrier_tab("squadron", 31),
     ]

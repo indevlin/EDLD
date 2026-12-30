@@ -331,3 +331,63 @@ def test_a_neutron_route_that_saves_jumps_wins():
     got = BR.best(_core_with({("fsd", False): _route(9, 300.0), "neutron": _route(5, 320.0)}),
                   "Sol", "Achenar", 30.0)
     assert got["chosen"] == "neutron"
+
+
+# ── Copy on every route line ─────────────────────────────────────────────────
+
+def _plot_fsd(nav):
+    nav.core._plugins["spansh"].answers[("fsd", False)] = _route(3, 300)
+    nav.core.state.pilot_system = "S0"
+    tab = next(t for t in plot_tools.tabs() if t.id == "fsd")
+    res = tooltab.run(tab, nav.core, {"from": "S0", "to": "Achenar", "range": "40"})
+    nav.store_route(*res.route)
+    return tab, res
+
+
+def test_plot_results_copy_their_own_systems(nav):
+    tab, res = _plot_fsd(nav)
+    acts = [r[4] for r in res.rows if len(r) > 4 and r[4]]
+    assert acts == ["copy:S0", "copy:S1", "copy:S2", "copy:Achenar"]
+    assert tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy:S2"}).status == "Copied S2"
+    assert nav.copies[-1] == "S2"
+    assert "not on this route" in tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy:Sol"}).status
+    assert ["copy", "Copy"] not in tooltab.describe(tab, nav.core)["actions"]
+
+
+def test_route_tab_lines_copy_their_system_from_the_desktop_and_a_device(nav):
+    from core import panel_actions as PA
+    from core import route_view as RV
+    _plot_fsd(nav)
+    rows = RV.route_rows(RV.route_view(nav.core))
+    acts = [r[4] for r in rows if r[0] == "kv" and len(r) > 4 and r[4]]
+    assert acts and all(a.startswith("copy:") for a in acts) and "copy:Achenar" in acts
+    ids = [a["id"] for a in PA.actions(nav.core, "navigation.route") if a.get("row")]
+    assert "copy:Achenar" in ids
+    assert PA.run(nav.core, "navigation.route", "copy:Achenar") == {"ok": True, "message": "Copied Achenar"}
+    assert nav.copies[-1] == "Achenar"
+    assert PA.run(nav.core, "navigation.route", "copy:Sol")["ok"] is False
+    from core.windows import _wire_plain
+    wired = [r.get("action") for r in _wire_plain(rows) if r.get("action")]
+    assert wired == acts
+
+
+def test_gui_route_tab_lines_have_a_copy_link(tmp_path, monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from gui.block_base import KVRow
+    from gui.blocks.navigation import NavigationBlock
+    QApplication.instance() or QApplication([])
+    core = _ui_core(tmp_path)
+    nav = core._plugins["navigation"]
+    _plot_fsd(nav)
+    block = NavigationBlock(core)
+    block.refresh_data()
+    rows = [r for r in block._route_widgets() if isinstance(r, KVRow) and getattr(r, "_link", None)]
+    assert rows and "[copy]" in rows[-1]._link.text()
+    from core import clipboard
+    copied = []
+    monkeypatch.setattr(clipboard, "copy", lambda text: (copied.append(text), (True, ""))[1])
+    rows[-1]._link.linkActivated.emit("#")
+    assert copied == ["Achenar"]
