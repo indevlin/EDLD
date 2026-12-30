@@ -15,6 +15,9 @@
 A ``"file"`` setting is a path: a text box with Browse… in the desktop window
 (``filter`` is the dialog's file filter), a text box in the terminal.
 
+``Row`` draws several settings side by side on one line under one label, its
+help a tooltip: a table such as a switch and its delay per line.
+
 ``Action`` draws a button; the component handles it in
 ``settings_action(action_id) -> str``, whose answer is shown beside it.
 A button that opens a window of its own over Options answers in
@@ -46,6 +49,23 @@ class Setting:
 
 
 @dataclass(frozen=True)
+class Row:
+    label: str
+    settings: tuple            # Settings drawn side by side; their own labels head the columns
+    help: str = ""             # tooltip only
+    cells: int = 0             # columns of the table it is in: a shorter row keeps its controls in line
+    note: str = ""             # a line under the row, the full width
+
+
+def flat(items) -> list:
+    """SETTINGS with each Row's settings in its place."""
+    out = []
+    for s in items:
+        out.extend(s.settings if isinstance(s, Row) else (s,))
+    return out
+
+
+@dataclass(frozen=True)
 class Action:
     id: str
     label: str
@@ -73,7 +93,7 @@ class SettingsSpecMixin:
 
     @classmethod
     def settings_defaults(cls) -> dict:
-        return {s.key: s.default for s in cls.SETTINGS if isinstance(s, Setting)}
+        return {s.key: s.default for s in flat(cls.SETTINGS) if isinstance(s, Setting)}
 
     def settings(self) -> dict:
         try:
@@ -82,7 +102,7 @@ class SettingsSpecMixin:
         except Exception:
             got = {}
         out = self.settings_defaults()
-        for s in self.SETTINGS:
+        for s in flat(self.SETTINGS):
             if isinstance(s, Setting) and s.key in got:
                 try:
                     out[s.key] = _coerce(s.kind if s.kind != "choice" else str, got[s.key])
@@ -100,7 +120,7 @@ class SettingsSpecMixin:
 
     def preferences_bindings(self) -> dict:
         out = {}
-        for s in self.SETTINGS:
+        for s in flat(self.SETTINGS):
             if isinstance(s, Setting):
                 typ = bool if s.kind is bool else (str if s.kind in ("choice", "file") else s.kind)
                 out[self._wid(s.key)] = (self.SETTINGS_SECTION, s.key, typ)
@@ -143,6 +163,22 @@ class SettingsSpecMixin:
                     # several lines (Automation's binding check), which beside
                     # the button ran off the screen's edge.
                     yield Label(s.help, id=f"{self._wid(s.id)}-result", classes="dim pref-result")
+                elif isinstance(s, Row):
+                    with Horizontal(classes="pref-row"):
+                        yield Label(s.label, classes="key")
+                        for x in s.settings:
+                            v = values.get(x.key, x.default)
+                            if x.kind is bool:
+                                yield Select(bool_opts, value="true" if v else "false", id=self._wid(x.key),
+                                             classes="pref-bool-sel", allow_blank=False)
+                            else:
+                                opts = [(str(lab), str(val)) for val, lab in x.choices]
+                                cur = str(v) if any(str(val) == str(v) for val, _ in x.choices) \
+                                    else str(x.choices[0][0])
+                                yield Select(opts, value=cur, id=self._wid(x.key),
+                                             classes="pref-bool-sel", allow_blank=False)
+                    if s.note:
+                        yield Label(s.note, classes="pref-note")
                 elif isinstance(s, Setting):
                     v = values.get(s.key, s.default)
                     with Horizontal(classes="pref-row"):
@@ -216,6 +252,9 @@ class SettingsSpecMixin:
                     row.addWidget(result, 1, Qt.AlignmentFlag.AlignTop)
                     form.addRow(row)
                     continue
+                if isinstance(s, Row):
+                    form.addRow(_row(dlg, s, values, sec))
+                    continue
                 v = values.get(s.key, s.default)
                 if s.kind is bool:
                     w = dlg._bool_combo(bool(v), sec, s.key)
@@ -240,6 +279,43 @@ class SettingsSpecMixin:
             return scroll
 
         return (self.SETTINGS_TAB[0], self.SETTINGS_TAB[1], _build)
+
+
+#: Widths of a Row's label and of each control, so rows line up as a table.
+ROW_LABEL = 200
+ROW_CELL = 150
+
+
+def _row(dlg, s: Row, values: dict, section: str):
+    """A Row: its label, then each setting's control at a fixed width, on one line."""
+    from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+    box = QWidget()
+    outer = QVBoxLayout(box)
+    outer.setContentsMargins(0, 0, 0, 0)
+    outer.setSpacing(2)
+    lay = QHBoxLayout()
+    lay.setContentsMargins(0, 0, 0, 0)
+    outer.addLayout(lay)
+    lab = QLabel(s.label)
+    lab.setToolTip(s.help)
+    lab.setFixedWidth(ROW_LABEL)
+    lay.addWidget(lab, 0)
+    for x in s.settings:
+        v = values.get(x.key, x.default)
+        w = dlg._bool_combo(bool(v), section, x.key) if x.kind is bool else dlg._choice_pairs(str(v), section, x.key, x.choices)
+        w.setFixedWidth(ROW_CELL)
+        w.setToolTip(f"{s.label}: {x.label}" + (f" · {s.help}" if s.help else ""))
+        lay.addWidget(w, 0)
+    for _ in range(max(0, s.cells - len(s.settings))):
+        lay.addSpacing(ROW_CELL + lay.spacing())
+    lay.addStretch(1)
+    if s.note:
+        note = QLabel(s.note)
+        note.setWordWrap(True)
+        note.setProperty("role", "dim")
+        outer.addWidget(note)
+    box.setToolTip(s.help)
+    return box
 
 
 def _file_row(dlg, value: str, section: str, key: str, filt: str, title: str):

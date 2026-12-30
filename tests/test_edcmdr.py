@@ -201,9 +201,14 @@ def test_off_by_default(tmp_path):
 
 def test_settings_page_is_complete():
     mod = _load_component()
-    keys_ = {s.key for s in mod.EDCMDRPlugin.SETTINGS if hasattr(s, "kind")}
-    actions = {s.id for s in mod.EDCMDRPlugin.SETTINGS if hasattr(s, "id")}
+    from core.settings_spec import Row, flat
     from edcmdr_core.spec import SHAREABLE
+    keys_ = {s.key for s in flat(mod.EDCMDRPlugin.SETTINGS) if hasattr(s, "kind")}
+    rows = [s for s in mod.EDCMDRPlugin.SETTINGS if isinstance(s, Row)]
+    assert [r.settings[0].key for r in rows] == [f"Share_{c}" for c in SHAREABLE] + ["Financial"], \
+        "one line per switch, in order, Financial last"
+    assert all(not s.help for s in flat(mod.EDCMDRPlugin.SETTINGS) if getattr(s, "key", "").startswith(("Share_", "Delay_")))
+    actions = {s.id for s in mod.EDCMDRPlugin.SETTINGS if hasattr(s, "id")}
     assert {f"Share_{c}" for c in SHAREABLE} <= keys_
     assert "Delay_portrait" not in keys_ and "Delay_presence" not in keys_, "never delayed"
     assert {"verify", "open", "push", "status", "portrait", "squadron", "forget"} <= actions
@@ -329,7 +334,8 @@ def test_payout_preview_in_plain_words():
 
 def test_options_keep_only_what_belongs_there():
     mod = _load_component()
-    keys_ = {getattr(x, "key", None) or getattr(x, "id", None) for x in mod.EDCMDRPlugin.SETTINGS}
+    from core.settings_spec import flat
+    keys_ = {getattr(x, "key", None) or getattr(x, "id", None) for x in flat(mod.EDCMDRPlugin.SETTINGS)}
     assert {"SquadEvents", "JoinCode", "ev_join", "PortraitFile"} <= keys_
     assert not {k for k in keys_ if k and (k.startswith("Ev") or k in ("Webhook", "MemberName", "InvKind"))}, \
         "the event form lives in the Squad Goals window"

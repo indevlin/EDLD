@@ -50,7 +50,7 @@ from pathlib import Path
 
 from core import debug as _dbg
 from core.plugin_loader import BasePlugin
-from core.settings_spec import Action, Heading, Setting, SettingsSpecMixin
+from core.settings_spec import Action, Heading, Row, Setting, SettingsSpecMixin
 from core.state import EDLD_DATA_DIR, VERSION
 
 try:
@@ -108,16 +108,16 @@ def _settings_spec() -> tuple:
                 "published until you switch it on, and switching a section off deletes it from the site. "
                 "EDLD and the EDCMDR client share keys and these settings; only one publishes at a time."),
         Setting("Enabled", "Enable ED Commanders", bool, False, help="Takes effect after a restart."),
-        Heading("Sharing", "Applies to every commander EDLD has a profile for. Delays are enforced by "
-                           "edcmdr.com, not only by this computer."),
+        Heading("Sharing", "Each line: shared or not, then how long edcmdr.com waits before showing it. Hover a "
+                           "line for what it shares. Applies to every commander EDLD has a profile for."),
     ]
     for c in rows:
-        spec.append(Setting(f"Share_{c}", LABELS.get(c, c), bool, False, help=HELP.get(c, "")))
+        cells = [Setting(f"Share_{c}", "Shared", bool, False)]
         if c not in undelayed and c != "presence":
-            spec.append(Setting(f"Delay_{c}", "    delay", "choice", "0", choices=delay_choices))
+            cells.append(Setting(f"Delay_{c}", "Delay", "choice", "0", choices=delay_choices))
+        spec.append(Row(LABELS.get(c, c), tuple(cells), help=HELP.get(c, ""), cells=2))
     spec += [
-        Setting("Financial", "Financial: include credit amounts and values for every section shared above", bool, False,
-                help=FINANCIAL_HELP),
+        Row("Financial", (Setting("Financial", "Financial", bool, False),), cells=2, note=FINANCIAL_HELP),
         Setting("NameHistory", "Let my earlier commander names find my page", bool, False),
         Setting("SquadEvents", LABELS.get("events", "EDCMDR Competition"), bool, True,
                 help=EVENTS_HELP),
