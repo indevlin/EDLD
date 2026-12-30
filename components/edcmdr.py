@@ -567,7 +567,7 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
             bits = ["verified" if c["verified"] else ("enrolled" if c["enrolled"] else "not published")]
             if c["last_push"]:
                 bits.append("last push " + time.strftime("%H:%M", time.localtime(c["last_push"])))
-            for k in ("verify", "blocked", "error", "events_note"):
+            for k in ("verify", "blocked", "error", "events_note", "confirm_note"):
                 if c.get(k):
                     bits.append(str(c[k]))
             lines.append(f"CMDR {c['name']}: " + "; ".join(bits))

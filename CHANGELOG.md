@@ -2,6 +2,11 @@
 
 Last updated: 20261230
 
+## Unreleased
+
+### Added: EDCMDR figures confirmed by Frontier
+- With a Frontier sign-in, EDCMDR checks a verified commander's statistics, ranks and Powerplay against Frontier's own copy of the journal and marks them **Confirmed by Frontier** on the site; missions, discoveries, deaths, crimes by kind and kills by ship type are published too (EDCMDR-core). A problem with the confirmation shows in the EDCMDR status line.
+
 ## Released in 20261230
 
 ### Added: copy any system on a route
