@@ -37,11 +37,16 @@ class ToolResult:
 @dataclass(frozen=True)
 class ToolAction:
     """A second button on a tab: run(core) -> ToolResult, shown while
-    shown(core) holds."""
+    shown(core) holds.
+
+    With ``row``, not a button: a standing row names it as "<id>:<arg>" (the
+    fifth item of a kv row) and run(core, arg) is called when that row is
+    clicked or tapped."""
     id: str
     label: str
-    run: Callable[[Any], "ToolResult"]
+    run: Callable[..., "ToolResult"]
     shown: Callable[[Any], bool] | None = None
+    row: bool = False
 
 
 @dataclass(frozen=True)
@@ -96,12 +101,20 @@ def shown_actions(tab: ToolTab, core) -> list:
     return out
 
 
+def buttons(tab: ToolTab, core=None) -> list:
+    """The actions drawn as buttons: all of them, or those shown now."""
+    acts = tab.actions if core is None else shown_actions(tab, core)
+    return [a for a in acts if not a.row]
+
+
 def run_action(tab: ToolTab, core, action_id: str) -> ToolResult:
-    a = next((a for a in shown_actions(tab, core) if a.id == action_id), None)
+    base, sep, arg = action_id.partition(":")
+    a = next((a for a in shown_actions(tab, core) if a.id == (base if sep else action_id)
+              and a.row == bool(sep)), None)
     if a is None:
         return ToolResult("[yellow]Not available.[/yellow]")
     try:
-        return a.run(core)
+        return a.run(core, arg) if a.row else a.run(core)
     except Exception as exc:
         return ToolResult(f"[red]{type(exc).__name__}: {exc}[/red]")
 
@@ -216,6 +229,8 @@ def wire_rows(rows) -> list[dict]:
                    "kind": "kv"}
             if tone:
                 row["tone"] = tone
+            if len(r) > 4 and r[4]:
+                row["action"] = str(r[4])
             out.append(row)
         else:
             text, tone = plain(r[1] if len(r) > 1 else "")
@@ -248,7 +263,7 @@ def describe(tab: ToolTab, core) -> dict:
         "values": {k: str(v) for k, v in fills.items() if v not in (None, "")},
         "intro": intro,
         "rows": wire_rows(standing_rows(tab, core)),
-        "actions": [[a.id, a.label] for a in shown_actions(tab, core)],
+        "actions": [[a.id, a.label] for a in buttons(tab, core)],
     }
 
 

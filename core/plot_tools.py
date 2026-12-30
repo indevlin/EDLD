@@ -129,6 +129,13 @@ def _carrier_tab(which: str, order: int) -> ToolTab:
         ok, msg = nav.copy_carrier_next(which)
         return ToolResult(msg if ok else f"[yellow]{msg}[/yellow]")
 
+    def copy_waypoint(core, name: str) -> ToolResult:
+        nav = (getattr(core, "_plugins", None) or {}).get("navigation")
+        if nav is None:
+            return ToolResult("Navigation not loaded.")
+        ok, msg = nav.copy_carrier_waypoint(which, name)
+        return ToolResult(msg if ok else f"[yellow]{msg}[/yellow]")
+
     def has_route(core) -> bool:
         nav = (getattr(core, "_plugins", None) or {}).get("navigation")
         store = getattr(nav, "carrier_routes", None)
@@ -148,7 +155,8 @@ def _carrier_tab(which: str, order: int) -> ToolTab:
         available=lambda core: CR.available(core.state, which),
         standing=lambda core: CR.rows(core, which),
         actions=(ToolAction("copy-next", "Copy Next", copy_next, has_route),
-                 ToolAction("clear", "Clear Route", clear, has_route)))
+                 ToolAction("clear", "Clear Route", clear, has_route),
+                 ToolAction(CR.COPY_ACTION, "Copy", copy_waypoint, has_route, row=True)))
 
 
 def tabs() -> list[ToolTab]:

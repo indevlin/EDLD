@@ -411,6 +411,19 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
         ok, detail = clipboard.copy(str(nxt))
         return (True, f"Copied {nxt}") if ok else (False, f"Could not copy {nxt} — {detail}")
 
+    def copy_carrier_waypoint(self, which: str, name: str) -> tuple[bool, str]:
+        """Copy one of the stored route's systems, wherever the carrier is."""
+        rec = self.carrier_routes.get(which)
+        if not rec:
+            return False, "No route stored."
+        names = [str(j.get("name") or "") for j in rec["jumps"]]
+        hit = next((n for n in names if n and n.lower() == name.strip().lower()), "")
+        if not hit:
+            return False, f"{name} is not on this route."
+        from core import clipboard
+        ok, detail = clipboard.copy(hit)
+        return (True, f"Copied {hit}") if ok else (False, f"Could not copy {hit} — {detail}")
+
     def _carrier_event(self, event: dict, state) -> None:
         from core import carrier_routes as CR
         cid = event.get("CarrierID") if event.get("event") == "CarrierLocation" else event.get("MarketID")

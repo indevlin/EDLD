@@ -767,6 +767,19 @@ session goes on meanwhile. `status` is the line under the form, with a
 followed route, as a plot from the desktop does. An unknown tool is refused
 at once.
 
+A form's `actions` are its second buttons, `[id, label]` (a carrier form's
+Copy Next and Clear Route); one is pressed by sending its id under `_action`
+with the form's values. The form's `rows` (a stored carrier route) can carry
+an `action` of their own: a carrier waypoint's is `copy:<system>`, sent the
+same way when the row is tapped, and copies that system to the clipboard of
+the computer EDLD runs on, wherever the carrier is:
+
+```json
+→ {"t":"cmd","id":7,"cmd":"tool","tool":"fleet-carrier","values":{"_action":"copy:Syriae Thaa TO-I c9-0"}}
+← {"t":"toolResult","id":7,"tool":"fleet-carrier","status":"Copied Syriae Thaa TO-I c9-0",
+   "tone":null,"rows":[],"route":false}
+```
+
 #### The buttons under a window
 
 A panel's `actions` are the desktop's footer buttons — on `navigation.route`

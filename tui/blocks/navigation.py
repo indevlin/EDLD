@@ -17,6 +17,26 @@ from tui.select         import Select
 from textual.containers import VerticalScroll, Horizontal
 
 from tui.block_base     import TuiBlock, KVRow, SecHdr
+
+
+class ActionKV(KVRow):
+    """A kv row with a "[label]" link at its start; a click anywhere on it
+    runs its action."""
+
+    def __init__(self, key: str, value: str = "—", label: str = "", run=None, **kw) -> None:
+        super().__init__(key, value, **kw)
+        self._link = label.lower()
+        self._run = run
+        self.tooltip = f"Click to {self._link} this system"
+
+    def compose(self) -> ComposeResult:
+        yield Label(f"\\[{self._link}] ", classes="highlight")
+        yield from super().compose()
+
+    def on_click(self, event) -> None:
+        event.stop()
+        if self._run is not None:
+            self._run()
 from core               import route_view as RV
 from core               import tooltab as TT
 
@@ -86,11 +106,11 @@ class NavigationBlock(TuiBlock):
                             else:
                                 yield Input(value=str(f.default or ""),
                                             placeholder=f.label, id=wid)
-                        if tab.actions:
+                        if TT.buttons(tab):
                             with Horizontal(id=f"nav-tool-{tab.id}-buttons", classes="nav-tool-buttons"):
                                 yield Button(tab.button, id=f"nav-tool-{tab.id}-run",
                                              variant="primary")
-                                for a in tab.actions:
+                                for a in TT.buttons(tab):
                                     yield Button(a.label, id=f"nav-tool-{tab.id}-a-{a.id}")
                         else:
                             yield Button(tab.button, id=f"nav-tool-{tab.id}-run",
@@ -184,21 +204,35 @@ class NavigationBlock(TuiBlock):
             self._refresh_tools()
         else:
             box.remove_children()
-            widgets = self._rows_widgets(result.rows)
+            widgets = self._rows_widgets(result.rows, self._row_run(tid))
             if widgets:
                 box.mount(*widgets)
         if result.route:
             self._refresh_footer()
 
+    def _row_run(self, tid: str):
+        """(label of a row action, run(action)) for a tool tab's rows."""
+        tab = self._tool_tabs.get(tid)
+        labels = {a.id: a.label for a in tab.actions if a.row} if tab else {}
+        return labels, lambda act: self._launch_tool(tid, act)
+
     @staticmethod
-    def _rows_widgets(rows) -> list:
+    def _rows_widgets(rows, row_run=None) -> list:
+        """Rows as widgets; a kv row naming a tool tab's row action (its fifth
+        item) is clicked to run it."""
         from core.windows import align_values
+        labels, run = row_run or ({}, None)
         out = []
         for row in align_values(rows):
             if row[0] == "hdr":
                 out.append(SecHdr(row[1]))
             elif row[0] == "kv":
-                out.append(KVRow(row[1], row[2]))
+                act = str(row[4]) if len(row) > 4 and row[4] else ""
+                label = labels.get(act.partition(":")[0], "")
+                if act and label and run is not None:
+                    out.append(ActionKV(row[1], row[2], label=label, run=lambda a=act: run(a)))
+                else:
+                    out.append(KVRow(row[1], row[2]))
             else:
                 out.append(Label(row[1], classes="dim"))
         return out
@@ -222,14 +256,14 @@ class NavigationBlock(TuiBlock):
                     try:
                         box = self.query_one(f"#nav-tool-{tid}-results", VerticalScroll)
                         box.remove_children()
-                        widgets = self._rows_widgets(rows)
+                        widgets = self._rows_widgets(rows, self._row_run(tid))
                         if widgets:
                             box.mount(*widgets)
                     except Exception:
                         pass
-            if tab.actions:
+            if TT.buttons(tab):
                 shown = {a.id for a in TT.shown_actions(tab, self.core)}
-                for a in tab.actions:
+                for a in TT.buttons(tab):
                     try:
                         self.query_one(f"#nav-tool-{tid}-a-{a.id}", Button).display = a.id in shown
                     except Exception:

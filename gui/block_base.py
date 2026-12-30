@@ -437,6 +437,24 @@ class KVRow(_GroupedRow):
         _apply_classes(self._val, classes)
         self._changed()
 
+    def set_link(self, text: str, on_click) -> None:
+        """A "[text]" link at the row's start, in the row's own face, that
+        calls on_click."""
+        link = getattr(self, "_link", None)
+        if link is None:
+            link = self._link = QLabel()
+            link.setTextFormat(Qt.RichText)
+            link.setProperty("role", "key")
+            link.setCursor(Qt.PointingHandCursor)
+            self.layout().insertWidget(0, link, 0)
+        else:
+            link.linkActivated.disconnect()
+        accent = self._palette.get("accent", "")
+        link.setText(f'<a href="#" style="color:{accent}; text-decoration:none;">'
+                     f'[{text.lower()}]</a>')
+        link.setToolTip(f"{text} this system")
+        link.linkActivated.connect(on_click)
+
 
 class MapRow(QWidget):
     """A map (core/map_scene.py), square.

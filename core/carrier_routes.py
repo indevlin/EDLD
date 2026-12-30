@@ -161,6 +161,10 @@ def which_for(state, carrier_id=None, carrier_type: str = "") -> str | None:
     return None
 
 
+#: A waypoint row's action: copy its system name ("copy:<name>").
+COPY_ACTION = "copy"
+
+
 def summary_rows(rec: dict, at: str) -> list[tuple]:
     """The head of a carrier route: what, where it is, what is next."""
     from core.ui_helpers import carrier_route_summary
@@ -200,10 +204,12 @@ def rows(core, which: str) -> list[tuple]:
     out = summary_rows(rec, at)
     out.append(("hdr", "Waypoints"))
     idx = CarrierRoutes.index_of(rec, at)
-    for i, (label, value) in enumerate(carrier_route_rows({"jumps": rec["jumps"]})):
+    jumps = rec["jumps"]
+    for i, (label, value) in enumerate(carrier_route_rows({"jumps": jumps})):
         if idx is not None and i == idx:
             label = f"► {label.strip()}"
         elif idx is not None and i < idx:
             label = f"[dim]{label}[/dim]"
-        out.append(("kv", label, value))
+        name = str(jumps[i].get("name") or "")
+        out.append(("kv", label, value, "", f"{COPY_ACTION}:{name}" if name else ""))
     return out

@@ -112,11 +112,30 @@ def test_clear_and_copy_next_are_buttons_while_there_is_a_route(nav):
     tab = _tab("fleet")
     assert tooltab.shown_actions(tab, nav.core) == []
     tooltab.run(tab, nav.core, {"to": "Far"})
-    assert [a.id for a in tooltab.shown_actions(tab, nav.core)] == ["copy-next", "clear"]
+    assert [a.id for a in tooltab.buttons(tab, nav.core)] == ["copy-next", "clear"]
     assert tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy-next"}).status == "Copied Mid"
     assert nav.copies[-1] == "Mid"
     assert "cleared" in tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "clear"}).status
     assert nav.carrier_routes.get("fleet") is None
+
+
+def test_each_waypoint_copies_its_own_system_wherever_the_carrier_is(nav):
+    tab = _tab("fleet")
+    tooltab.run(tab, nav.core, {"to": "Far"})
+    rows = [r for r in tooltab.standing_rows(tab, nav.core) if len(r) > 4 and r[4]]
+    assert [r[4] for r in rows] == ["copy:Sol", "copy:Mid", "copy:Far"]
+    assert tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy:Far"}).status == "Copied Far"
+    assert nav.copies[-1] == "Far", "two stops ahead of the carrier, at Sol"
+    assert tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy:far"}).status == "Copied Far"
+    res = tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy:Achenar"})
+    assert "not on this route" in res.status and nav.copies[-1] == "Far"
+    assert "Not available" in tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy"}).status
+    wire = tooltab.describe(tab, nav.core)
+    assert ["copy", "Copy"] not in wire["actions"], "not a button"
+    acts = [r.get("action") for r in wire["rows"] if r.get("action")]
+    assert acts == ["copy:Sol", "copy:Mid", "copy:Far"]
+    tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "clear"})
+    assert "Not available" in tooltab.run(tab, nav.core, {tooltab.ACTION_KEY: "copy:Far"}).status
 
 
 def test_the_squadron_carrier_tab_needs_the_squadron_carrier(nav):
@@ -226,6 +245,16 @@ def test_gui_carrier_tabs_and_plot_buttons(tmp_path):
     assert labels == ["Plot to Carrier", "Plot to Carrier's route end"]
     w = block._tool_widgets["fleet-carrier"]
     assert not w["actions"]["clear"].isHidden()
+    assert "copy" not in w["actions"], "a row action is not a button"
+    from gui.block_base import KVRow
+    linked = [r for r in w["results"].findChildren(KVRow) if getattr(r, "_link", None)]
+    assert len(linked) == 3 and "[copy]" in linked[2]._link.text()
+    ran = []
+    block._launch_tool = lambda tid, act="": ran.append((tid, act))
+    block.refresh_data()
+    linked = [r for r in w["results"].findChildren(KVRow) if getattr(r, "_link", None)]
+    linked[2]._link.linkActivated.emit("#")
+    assert ran == [("fleet-carrier", "copy:Far")]
     core.state.assets_squadron_carrier = dict(SQUAD)
     block.refresh_data()
     titles = {tabs.tabText(i): tabs.isTabVisible(i) for i in range(tabs.count())}
@@ -257,6 +286,15 @@ def test_tui_carrier_tabs_and_plot_buttons(tmp_path):
             tabs = app.query_one("#nav-tabs", TabbedContent)
             seen["squad"] = tabs.get_tab("nav-tab-tool-squadron-carrier").display
             seen["clear"] = app.query_one("#nav-tool-fleet-carrier-a-clear", Button).display
+            seen["copy-button"] = len(app.query("#nav-tool-fleet-carrier-a-copy"))
+            from tui.blocks.navigation import ActionKV
+            rows = list(app.query(ActionKV))
+            seen["rows"] = len(rows)
+            ran = []
+            block._launch_tool = lambda tid, act="": ran.append((tid, act))
+            if rows:
+                rows[-1]._run()
+            seen["ran"] = ran
             block.refresh_data()                    # unchanged targets: no remount
             await pilot.pause(0.1)
             seen["again"] = len(app.query("#nav-plot-bar Button"))
@@ -264,6 +302,8 @@ def test_tui_carrier_tabs_and_plot_buttons(tmp_path):
     asyncio.run(go())
     assert seen["plots"] == ["Plot to Carrier", "Plot to Carrier's route end"]
     assert seen["squad"] is False and seen["clear"] is True and seen["again"] == 2
+    assert seen["copy-button"] == 0 and seen["rows"] == 3
+    assert seen["ran"] == [("fleet-carrier", "copy:Far")]
 
 
 def _core_with(answers):
