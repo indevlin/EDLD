@@ -171,12 +171,14 @@ commander's sections from them with EDCMDR-core, the library the EDCMDR client
 uses too, and hands them to EDCMDR-core's publisher, which pushes only the
 sections you switched on, signed with a key made for each commander on this
 computer. At start it reads your history once, from EDLD's journal index, then
-follows the game as you play: a section goes out when it changes, at most every
-ten minutes, and at once just after you log in and when you log out. For a
+follows the game as you play: a section goes out when it changes, within about
+two minutes, and at once just after you log in and when you log out. For a
 verified commander it also has ED Commanders check your figures against your
-journal from Frontier a few minutes after login and after logout, and, while you
-play and share CMDR PII or your fleet carrier, read your rank levels and fleet
-carrier from Frontier every ten minutes, all with EDLD's own Frontier sign-in.
+journal from Frontier three minutes after login, every fifteen minutes while
+your since-login figures change, and after logout; and, while you play and share
+CMDR PII or your fleet carrier, read your rank levels and fleet carrier from
+Frontier when your journal shows them changed (at most every ten minutes) and
+every thirty minutes, all with EDLD's own Frontier sign-in.
 
 Release builds carry EDLD's own build key, which ED Commanders lists; a build
 without one runs, but ED Commanders refuses what it sends. EDCMDR-core is

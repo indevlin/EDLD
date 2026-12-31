@@ -5,9 +5,9 @@ Last updated: 20261230
 ## Unreleased
 
 ### Changed: ED Commanders
-- New sharing switches Exobiology, Exploration, Mining, Trade and Social in Options → ED Commanders. Each starts as your Statistics switch was, with its delay; Social starts off. Deaths now need CMDR PII, bank account figures Fleet, and fleet carrier, squadron, crafting and material trader figures their own switches.
-- A section goes out when it changes, at most every ten minutes, and at once just after you log in and when you log out, with since-login figures for each loop.
-- For a verified commander, ED Commanders checks your figures against your journal from Frontier a few minutes after login and after logout, and, while you play and share CMDR PII or your fleet carrier, reads your rank levels and fleet carrier from Frontier every ten minutes, with EDLD's own sign-in. The privacy policy says so.
+- New sharing switches Exobiology, Exploration, Mining, Trade and Social in Options → ED Commanders. Each starts as your Statistics switch was, with its delay; Social starts off. Deaths now need CMDR PII; bank account figures are split, ships and their upkeep under Fleet, suits and weapons under Armory, wealth and MercCoins under Statistics; fleet carrier, squadron, crafting and material trader figures need their own switches. Premium stock bought (a real-money purchase) is never sent.
+- A section goes out when it changes, within about two minutes, and at once just after you log in and when you log out, with since-login figures for each loop.
+- For a verified commander, ED Commanders checks your figures against your journal from Frontier a few minutes after login, every fifteen minutes while you play if your since-login figures changed, and after logout; while you play and share CMDR PII or your fleet carrier, it also reads your rank levels and fleet carrier from Frontier when your journal shows them changed (at most every ten minutes) and every thirty minutes, with EDLD's own sign-in. The privacy policy says so.
 - EDCMDR-core with these changes.
 
 ### Fixed: Options help text
