@@ -291,7 +291,8 @@ class SettingsSpecMixin:
                     hl = QLabel(s.help)
                     hl.setWordWrap(True)
                     hl.setProperty("role", "dim")
-                    form.addRow("", hl)
+                    # The full width, under its setting: no empty column beside it.
+                    form.addRow(hl)
             lay.addStretch(1)
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)

@@ -2,6 +2,11 @@
 
 Last updated: 20261230
 
+## Unreleased
+
+### Fixed: Options help text
+- A setting's explanation now runs the full width of the page under the setting, rather than squeezed into the control's column beside an empty one (ED Commanders' EDCMDR Competition, and every other page).
+
 ## Released in 20261230
 
 ### Changed: ED Commanders sharing
