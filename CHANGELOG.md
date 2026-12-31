@@ -1,8 +1,8 @@
 # EDLD CHANGELOG
 
-Last updated: 20261230
+Last updated: 20261231
 
-## Unreleased
+## Released in 20261231
 
 ### Changed: ED Commanders
 - New sharing switches Exobiology, Exploration, Mining, Trade and Social in Options → ED Commanders. Each starts as your Statistics switch was, with its delay; Social starts off. Deaths now need CMDR PII; bank account figures are split, ships and their upkeep under Fleet, suits and weapons (upgraded ones from Pioneer Supplies included) under Armory, wealth and MercCoins under Statistics; fleet carrier, squadron, crafting and material trader figures need their own switches.
