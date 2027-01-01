@@ -401,7 +401,7 @@ class JournalHistoryPlugin(BasePlugin):
         squadron_id = None
         squadron_carrier_sqid = None
 
-        # Furthest from and closest to Sol.
+        # Furthest from Sol.
         sol_reach = _Reach() if _Reach is not None else None
 
         # Career figures in detail, PowerPlay merits by power and activity
@@ -809,9 +809,7 @@ class JournalHistoryPlugin(BasePlugin):
         detail = career_detail.result()
         self.results = {
             "detail": detail,
-            "sol": {"furthest": (sol_reach.settle() if hasattr(sol_reach, "settle") else None)
-                    or getattr(sol_reach, "furthest", None),
-                    "closest": getattr(sol_reach, "closest", None)},
+            "sol": {"furthest": getattr(sol_reach, "furthest", None)},
             "career": {
                 "bodies_scanned":    bodies_scanned,
                 "stars_scanned":     stars_scanned,

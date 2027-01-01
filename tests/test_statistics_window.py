@@ -1,7 +1,7 @@
 """
 The Statistics window (formerly Session): a Session tab, and a Career tab
-whose pages are the lifetime figures. Furthest from and closest to Sol come
-from the journal history scan.
+whose pages are the lifetime figures. Furthest from Sol comes from the
+journal history scan; closest to Sol is not kept, as Frontier does not record it.
 """
 from __future__ import annotations
 
@@ -38,13 +38,11 @@ def test_the_scan_keeps_the_sol_figures(tmp_path, monkeypatch):
             DistFromStarLS=0.3),
     ])
     assert round(r["sol"]["furthest"], 1) == 114.5
-    # Mercury and Galileo were lost to a ship destroyed within five minutes; a
-    # respawn's Location is no close point: only Lave, docked at, counts.
-    assert round(r["sol"]["closest"], 1) == 114.5
+    assert "closest" not in r["sol"]
 
 
 def test_session_and_career_with_its_pages():
-    tabs = career.tabs(_core({"sol": {"furthest": 22000.5, "closest": 1.6e-5}}))
+    tabs = career.tabs(_core({"sol": {"furthest": 22000.5}}))
     assert [(t.id, t.title) for t in tabs] == [("session", "Session"), ("career", "Career")]
     pages = tabs[1].pages
     assert [p.title for p in pages] == ["Summary", "Ship combat", "Ground & SRV", "Crime", "Mining",
@@ -53,8 +51,7 @@ def test_session_and_career_with_its_pages():
     explore = {r[1]: r[2] for r in next(p for p in pages if p.id == "explore").rows
                if isinstance(r, tuple) and r[0] == "kv"}
     assert explore["Furthest from Sol"] == "22,000 ly"
-    if "Closest to Sol" in explore and pytest.importorskip("edcmdr_core.sol"):
-        assert explore["Closest to Sol"] == "504.9 ls"
+    assert "Closest to Sol" not in explore
 
 
 def test_the_section_is_statistics_on_every_screen():
@@ -80,7 +77,7 @@ def test_gui_draws_both_tab_rows():
     from PySide6.QtWidgets import QApplication
     from gui.blocks.career import CareerBlock
     QApplication.instance() or QApplication([])
-    block = CareerBlock(_core({"sol": {"furthest": 120.0, "closest": None}}))
+    block = CareerBlock(_core({"sol": {"furthest": 120.0}}))
     block.refresh_data()
     assert [block._tabs.tabText(i) for i in range(block._tabs.count())] == ["Session", "Career"]
     assert block._pages.tabText(5).replace("&&", "&") == "Explore & Exobio"

@@ -136,19 +136,12 @@ def _sections_rows(sections) -> list:
 # ── Explore ───────────────────────────────────────────────────────────────
 
 def sol_rows(core) -> list:
-    """Furthest from and closest to Sol, from the history scan."""
+    """Furthest from Sol, from the history scan."""
     hist = (getattr(core, "_plugins", None) or {}).get("journal_history")
     sol = ((getattr(hist, "results", None) or {}).get("sol") or {}) if hist else {}
-    if sol.get("furthest") is None and sol.get("closest") is None:
+    if sol.get("furthest") is None:
         return []
-    try:
-        from edcmdr_core.sol import fmt_near
-    except ImportError:
-        fmt_near = _fmt_distance
-    return [R.kv("Furthest from Sol", _fmt_distance(sol.get("furthest"))
-                 if sol.get("furthest") is not None else "—"),
-            R.kv("Closest to Sol", fmt_near(sol.get("closest"))
-                 if sol.get("closest") is not None else "—")]
+    return [R.kv("Furthest from Sol", _fmt_distance(sol["furthest"]))]
 
 
 def _explore(core, expl, carto, career) -> list:

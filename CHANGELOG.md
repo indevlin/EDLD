@@ -2,11 +2,16 @@
 
 Last updated: 20261231
 
-## Released in 20261231
+## Unreleased
+
+### Removed: Closest to Sol
+- No longer worked out, shown in Statistics or shared with ED Commanders: Frontier does not record how close you get to the star itself. Furthest from Sol stays.
 
 ### Added: ED Commanders journal reads
 - The Squad Goals window and ED Commanders' status say when your journal was last read from Frontier and when it is read next, or why the last read failed.
 - Your journal is read once more five minutes after you close the game, so a contest run counts soon after.
+
+## Released in 20261231
 
 ### Changed: ED Commanders
 - New sharing switches Exobiology, Exploration, Mining, Trade and Social in Options → ED Commanders. Each starts as your Statistics switch was, with its delay; Social starts off. Deaths now need CMDR PII; bank account figures are split, ships and their upkeep under Fleet, suits and weapons (upgraded ones from Pioneer Supplies included) under Armory, wealth and MercCoins under Statistics; fleet carrier, squadron, crafting and material trader figures need their own switches.
