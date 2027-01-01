@@ -2,13 +2,11 @@
 
 Last updated: 20261231
 
-## Unreleased
+## Released in 20261231
 
 ### Added: ED Commanders journal reads
 - The Squad Goals window and ED Commanders' status say when your journal was last read from Frontier and when it is read next, or why the last read failed.
 - Your journal is read once more five minutes after you close the game, so a contest run counts soon after.
-
-## Released in 20261231
 
 ### Changed: ED Commanders
 - New sharing switches Exobiology, Exploration, Mining, Trade and Social in Options → ED Commanders. Each starts as your Statistics switch was, with its delay; Social starts off. Deaths now need CMDR PII; bank account figures are split, ships and their upkeep under Fleet, suits and weapons (upgraded ones from Pioneer Supplies included) under Armory, wealth and MercCoins under Statistics; fleet carrier, squadron, crafting and material trader figures need their own switches.
