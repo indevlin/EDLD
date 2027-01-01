@@ -172,6 +172,8 @@ def events_tab(core, now: datetime | None = None, beta: bool = True) -> Tab:
         rows = []
         if view.get("note"):
             rows.append(R.text(f"[yellow]{view['note']}[/yellow]"))
+        if view.get("journal"):
+            rows.append(R.text(view["journal"], "dim"))
         events = view.get("events")
         if events is None:
             rows.append(R.text("Reading your squadron's events…", "dim"))

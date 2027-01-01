@@ -61,6 +61,11 @@ try:
     from edcmdr_core.spec import DELAY_LABELS, DELAYS, SHAREABLE, SPEC
     from edcmdr_core.state import EVENTS, Commander
     _CORE_ERROR = ""
+    try:
+        from edcmdr_core.publisher import journal_line
+    except ImportError:  # pragma: no cover - a core from before journal read status
+        def journal_line(c: dict, now=None):
+            return c.get("events_note")
 except Exception as _e:  # pragma: no cover - only without the dependency
     _CORE_ERROR = f"edcmdr-core is not installed ({_e})"
     EVENTS, SHAREABLE, DELAYS, DELAY_LABELS, LABELS, HELP = frozenset(), [], [0], {0: "None"}, {}, {}
@@ -500,7 +505,10 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
             return {"state": "switched-off", "name": snap["name"]}
         if not snap["verified"]:
             return {"state": "unverified", "name": snap["name"]}
-        return {"state": "on", "name": snap["name"], "note": snap.get("events_note"), "fid": fid,
+        line = journal_line(snap)
+        bad = bool(snap.get("events_note")) or (line or "").startswith("Journal read failed")
+        return {"state": "on", "name": snap["name"], "note": line if bad else None, "journal": None if bad else line,
+                "fid": fid,
                 "pub_id": snap.get("pub_id"), "leader_of": snap.get("leader_of"),
                 "leader_squadron": snap.get("leader_squadron"), **(snap.get("events") or {"events": None})}
 
@@ -570,8 +578,12 @@ class EDCMDRPlugin(SettingsSpecMixin, BasePlugin):
             bits = ["verified" if c["verified"] else ("enrolled" if c["enrolled"] else "not published")]
             if c["last_push"]:
                 bits.append("last push " + time.strftime("%H:%M", time.localtime(c["last_push"])))
-            for k in ("verify", "blocked", "error", "events_note", "confirm_note"):
+            for k in ("verify", "blocked", "error"):
                 if c.get(k):
                     bits.append(str(c[k]))
+            if journal_line(c):
+                bits.append(journal_line(c))
+            if c.get("confirm_note"):
+                bits.append(str(c["confirm_note"]))
             lines.append(f"CMDR {c['name']}: " + "; ".join(bits))
         return "\n".join(lines)

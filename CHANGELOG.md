@@ -2,6 +2,12 @@
 
 Last updated: 20261231
 
+## Unreleased
+
+### Added: ED Commanders journal reads
+- The Squad Goals window and ED Commanders' status say when your journal was last read from Frontier and when it is read next, or why the last read failed.
+- Your journal is read once more five minutes after you close the game, so a contest run counts soon after.
+
 ## Released in 20261231
 
 ### Changed: ED Commanders

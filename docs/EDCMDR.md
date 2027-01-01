@@ -39,8 +39,8 @@ leaderboard record held at a set time, or for the most of something within
 set times. Every verified commander with **EDCMDR Competition** on is
 entered; there is nothing to sign up for. A contest that counts from the
 journal is read from Frontier the same way as Squad Goals, so keep EDLD
-signed in to Frontier while it runs. Each contest page has its standings,
-rewards and rules.
+running and signed in to Frontier while it runs. Each contest page has its
+standings, rewards and rules.
 
 ## Squad Goals
 
@@ -65,8 +65,11 @@ faked, and a session the game rolled back does not count either.
   time left, the squadron's total, the prize pool and the standings, with
   your own row highlighted. EDAM shows the same. Nothing about events is ever
   on the website.
-- EDLD has ED Commanders read your journal from Frontier every 15 to 30
-  minutes while an event is running. **Update standings** does it now.
+- EDLD has ED Commanders read your journal from Frontier every 30 minutes
+  while an event or a contest that counts from the journal is running, and
+  once more five minutes after you close the game. **Update standings** does
+  it now. The Squad Goals window says when it was last read and when it is
+  read next, or why the last read failed.
 - After an event ends, journal days that arrive late are still read for 24
   hours; then the results are final. Open EDLD during that time if you played
   near the end.

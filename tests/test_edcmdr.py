@@ -375,11 +375,30 @@ def test_squad_window_shows_standings():
     ({"state": "switched-off", "name": "X"}, "EDCMDR Competition is off"),
     ({"state": "unverified", "name": "X"}, "Verifying CMDR X"),
     ({"state": "on", "events": [], "note": "Sign in to Frontier to count in Squad Goals."}, "Sign in to Frontier"),
+    ({"state": "on", "events": [], "journal": "Journal read at 18:40, next at 19:10"}, "Journal read at 18:40, next at 19:10"),
     ({"state": "on", "events": []}, "No events running"),
 ])
 def test_squad_window_explains_itself(view, want):
     from core.windows import squad as W
     assert want in json.dumps(W.events_tab(_view_core(view)).rows, ensure_ascii=False)
+
+
+def test_squad_view_journal_status():
+    mod = _load_component()
+    p = mod.EDCMDRPlugin()
+    now = time.time()
+    base = {"fid": FID, "name": "X", "verified": True, "events_note": None, "events": {"sync": True, "events": []}}
+    p.engine = SimpleNamespace(settings=SimpleNamespace(prefs=lambda fid: {"events": True}))
+    p._current = lambda: FID
+
+    def view(**c):
+        p.engine.snapshot = lambda: {"commanders": [{**base, **c}]}
+        return p.squad_view()
+    ok = view(journal={"read_at": now - 60, "next_at": now + 1700, "failed_at": None, "error": None})
+    assert ok["note"] is None and ok["journal"].startswith("Journal read at ")
+    bad = view(journal={"read_at": now - 3600, "next_at": None, "failed_at": now - 60, "error": "HTTP 503"})
+    assert bad["journal"] is None and bad["note"].startswith("Journal read failed at ") and "HTTP 503" in bad["note"]
+    assert view(events_note="Sign in to Frontier")["note"] == "Sign in to Frontier"
 
 
 def test_squad_goals_not_in_objectives_and_edam_only_when_it_applies():
