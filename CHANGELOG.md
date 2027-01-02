@@ -1,8 +1,8 @@
 # EDLD CHANGELOG
 
-Last updated: 20261231
+Last updated: 20270102
 
-## Unreleased
+## Released in 20270102
 
 ### Removed: Neutron plotter
 - The Neutron tab is gone. Ship routes come from the **Plot** tab (was FSD), button **Plot Route**: Spansh's exact plotter with your ship's drive and fuel.
