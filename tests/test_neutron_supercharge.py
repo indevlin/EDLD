@@ -1,4 +1,4 @@
-"""tests/test_neutron_supercharge.py — a neutron route is plotted with the ship's
+"""tests/test_neutron_supercharge.py — a boosted route is plotted with the ship's
 own supercharge.
 """
 from __future__ import annotations
@@ -44,11 +44,13 @@ def test_every_other_drive_four_times():
     assert supercharge_multiplier(MonitorState()) == 4
 
 
-def test_the_neutron_plot_sends_it():
+def test_the_boosted_plot_sends_it():
     from components.spansh import SpanshPlugin
     sent = {}
     p = SpanshPlugin.__new__(SpanshPlugin)
     p.core = SimpleNamespace(state=_loadout(MK2))
-    p._plot_route = lambda kind, params, store_key=None: sent.update(params) or {}
-    p.plot_neutron_route("Sol", "Colonia", 66.9)
-    assert sent["supercharge_multiplier"] == 6
+    rec = {"name": "X", "id64": 1, "coords": {"x": 0, "y": 0, "z": 0}}
+    p._system_record = lambda n: dict(rec, name=n)
+    p._plot_route = lambda kind, params, store_key=None, method="POST": sent.update(params) or {}
+    p.plot_fsd_route("Sol", "Colonia", 66.9, True)
+    assert sent["supercharge_multiplier"] == 6 and sent["use_supercharge"] == 1

@@ -687,6 +687,42 @@ def bootstrap_last_session_end(
                    f"{state.last_shutdown_time.isoformat()} — {kind}")
 
 
+def bootstrap_loadout(state: MonitorState, journal_dir: Path, plugin_dispatch: dict | None,
+                      trace_mode: bool = False) -> None:
+    """Replay the newest Loadout on disk to its subscribers when the current
+    journal has none: a journal continued from an earlier part, or a session
+    begun on foot or in an SRV. The game writes a Loadout at every login in a
+    ship and every swap, so the newest one is the ship now."""
+    if getattr(state, "ship_id", None) is not None or not plugin_dispatch:
+        return
+    from core.journal_index import index_for
+    try:
+        hit = index_for(journal_dir).last(("Loadout",))
+    except Exception as exc:
+        trace(f"loadout bootstrap: {exc}", trace_mode)
+        return
+    if hit is None:
+        trace("loadout bootstrap: no Loadout in the journals", trace_mode)
+        return
+    fname, ev = hit
+    try:
+        ev["_logtime"] = datetime.fromisoformat(ev.get("timestamp", ""))
+    except (ValueError, TypeError):
+        ev["_logtime"] = None
+    was_preload, was_time = state.in_preload, state.event_time
+    state.in_preload = True
+    try:
+        for plugin in plugin_dispatch.get("Loadout", []):
+            try:
+                plugin.on_event(ev, state)
+            except Exception as exc:
+                trace(f"loadout bootstrap: {getattr(plugin, 'PLUGIN_NAME', '?')}: {exc}",
+                      trace_mode)
+    finally:
+        state.in_preload, state.event_time = was_preload, was_time
+    trace(f"loadout bootstrap: {ev.get('Ship')} from {fname}", trace_mode)
+
+
 def bootstrap_hull(state: MonitorState, journal_dir: Path, trace_mode: bool = False) -> None:
     """Recover hull integrity from journal history.
 
@@ -1849,6 +1885,7 @@ def monitor_journal(
         state.in_preload = False
 
         # Bootstrap missing data after preload
+        bootstrap_loadout(state, journal_dir, plugin_dispatch, trace_mode)
         if not state.missions or (state.active_missions and not state.stack_value):
             bootstrap_missions(state, journal_dir, cfg_mgr, trace_mode)
 

@@ -3,28 +3,24 @@
 Tried at once, each on its own thread:
 
     exact            Spansh's exact plotter with the ship's own drive
-    exact+boosts     the same, using neutron and white-dwarf supercharges
-    neutron          the neutron router, efficiency 60
+    exact+boosts     the same, using neutron and white-dwarf supercharges;
+                     only when the commander has boosts turned on
 
-The route with the fewest jumps wins. On a tie the plainer way wins, exact
-before exact+boosts before neutron, so a supercharge is taken only when it saves
-a jump; then the shorter. Without a Loadout the exact plotter is not available
-and the plain FSD search stands in for it.
+The route with the fewest jumps wins. On a tie exact wins, so a supercharge is
+taken only when it saves a jump; then the shorter. Without a Loadout nothing is
+plotted.
 
 A route's jumps are never fewer than its legs: every system after the start is
 at least one jump on from the one before, whatever the plotter's count says.
 
-    best(core, here, to, rng) → {"result", "kind", "plot", "tried"} or {"_error", "tried"}
+    best(core, here, to, rng, boosts) → {"result", "kind", "plot", "tried"} or {"_error", "tried"}
 """
 from __future__ import annotations
 
 import threading
 
-NEUTRON_EFFICIENCY = 60
-
-
 #: On a tie in jumps, the lower wins: a supercharge only where it saves a jump.
-PLAINNESS = {"exact": 0, "exact+boosts": 1, "neutron": 2}
+PLAINNESS = {"exact": 0, "exact+boosts": 1}
 
 
 def _jumps(result: dict) -> int:
@@ -51,18 +47,17 @@ def _distance(result: dict) -> float:
         return 0.0
 
 
-def best(core, here: str, to: str, rng: float) -> dict:
+def best(core, here: str, to: str, rng: float, boosts: bool = False) -> dict:
     sp = (getattr(core, "_plugins", None) or {}).get("spansh")
     if sp is None:
         return {"_error": "Spansh is not loaded.", "tried": []}
     ways = [
         ("exact", "fsd", lambda: sp.plot_fsd_route(here, to, rng, False),
          {"kind": "fsd", "to": to, "range": rng, "neutrons": False}),
-        ("exact+boosts", "fsd", lambda: sp.plot_fsd_route(here, to, rng, True),
-         {"kind": "fsd", "to": to, "range": rng, "neutrons": True}),
-        ("neutron", "neutron", lambda: sp.plot_neutron_route(here, to, rng, NEUTRON_EFFICIENCY),
-         {"kind": "neutron", "to": to, "range": rng, "efficiency": NEUTRON_EFFICIENCY}),
     ]
+    if boosts:
+        ways.append(("exact+boosts", "fsd", lambda: sp.plot_fsd_route(here, to, rng, True),
+                     {"kind": "fsd", "to": to, "range": rng, "neutrons": True}))
     results: dict[str, object] = {}
 
     def run(name, fn):
@@ -93,11 +88,9 @@ def best(core, here: str, to: str, rng: float) -> dict:
                 "tried": tried}
     good.sort(key=lambda g: g[0])
     _score, name, kind, result, plot = good[0]
-    if kind == "neutron":
-        result["efficiency"] = NEUTRON_EFFICIENCY
     return {"result": result, "kind": kind, "plot": plot, "chosen": name, "tried": tried}
 
 
 def tried_text(tried: list) -> str:
-    """"exact 41 · exact+boosts 29 · neutron failed"."""
+    """"exact 41 · exact+boosts failed"."""
     return " · ".join(f"{n} {j}" if j is not None else f"{n} failed" for n, j, _w in tried)

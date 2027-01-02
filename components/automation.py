@@ -5,9 +5,9 @@ Auto honk       On arriving in a system this commander has never honked or
                 mapped, hold the discovery scanner's trigger once the ship is
                 in supercruise with no panel open. Not in a fight; not if the
                 commander honks first.
-Next waypoint   On a route EDLD plotted with stops several jumps apart (a
-                neutron route), after a supercharge at a neutron star or white
-                dwarf, plot the galaxy map to the next stop.
+Next waypoint   On a route EDLD plotted with boosts, after a supercharge at a
+                neutron star or white dwarf, plot the galaxy map to the next
+                stop.
 Helm panel      The buttons every interface draws (core/helm.py): the two
                 above on demand, and the game's controls bound to a key or a
                 mouse button. From EDLD's own window a press first brings the
@@ -55,7 +55,7 @@ class AutomationPlugin(SettingsSpecMixin, BasePlugin):
         Setting("HonkTrigger", "Discovery scanner trigger", "choice", "PrimaryFire",
                 choices=(("PrimaryFire", "Primary fire"), ("SecondaryFire", "Secondary fire"))),
         Setting("HonkFireGroup", "Its fire group (1-8; 0: the one selected)", int, 0),
-        Heading("Neutron routes"),
+        Heading("Boosted routes"),
         Setting("AutoTarget", "Plot to the next stop after a supercharge", bool, False),
         Setting("PlotScript", "Galaxy-map sequence", str, ""),
         Heading("Helm panel", "Buttons for the game's controls and these automata, "
@@ -204,7 +204,7 @@ class AutomationPlugin(SettingsSpecMixin, BasePlugin):
             return False, "the Navigation component is not loaded"
         route, source = nav.active_route()
         if source != "edld" or not route:
-            return False, "EDLD has no route plotted (Navigation → Neutron or Exact)"
+            return False, "EDLD has no route plotted (Navigation → Plot)"
         system, why = nav.next_system()
         if not system:
             return False, why or "the route has no next stop"

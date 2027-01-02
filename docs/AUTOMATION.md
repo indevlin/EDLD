@@ -118,7 +118,7 @@ open, or once you have honked yourself; it gives up a minute after arriving.
 
 ## The next stop after a supercharge
 
-On a route EDLD plotted with stops several jumps apart — a neutron route —
+On a route EDLD plotted with boosts,
 **Plot to the next stop after a supercharge** opens the galaxy map after you
 supercharge at a neutron star or white dwarf, types the next stop, plots to
 it, closes the map, and checks that the game's route now ends there. If it

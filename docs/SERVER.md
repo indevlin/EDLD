@@ -9,7 +9,7 @@ it. In landscape and on a tablet, EDAM draws [EDCARS](EDCARS.md) as the desktop
 window does: the same header, the same sections on the same rail, and in each
 the same windows with the same tabs, tables and colors, sent from the one
 model the desktop window and the terminal window draw. The Navigation
-window's forms — FSD, Neutron, Carrier, Survey, Nearby, Services and
+window's forms — Plot, Carrier, Survey, Nearby, Services and
 Discoveries — are drawn by the app and run by EDLD, and the buttons along a
 window's foot work from the phone: Follow, Copy Next and Clear Route, Set
 Target and Gal. Avg, Set Home. In portrait, one section fills the screen and
@@ -730,11 +730,11 @@ the game shows that.
 
 #### The Navigation forms
 
-The header's `tools` describe the Navigation window's forms — FSD, Neutron,
+The header's `tools` describe the Navigation window's forms — Plot,
 Carrier, Survey, Nearby, Services, Discoveries — as the desktop draws them:
 
 ```json
-"tools":[{"id":"fsd","title":"FSD","button":"Plot FSD",
+"tools":[{"id":"fsd","title":"Plot","button":"Plot Route",
           "fields":[{"key":"from","label":"From (current system)","kind":"text",
                      "choices":[],"default":"","onlyFor":[],"system":true},
                     {"key":"to","label":"To (e.g. Colonia)","kind":"text","choices":[],
@@ -742,13 +742,14 @@ Carrier, Survey, Nearby, Services, Discoveries — as the desktop draws them:
                     {"key":"range","label":"Jump range, ly — filled from your ship",
                      "kind":"text","choices":[],"default":"","onlyFor":[],"system":false},
                     {"key":"neutrons","label":"Use neutron and white-dwarf boosts",
-                     "kind":"check","choices":[],"default":"","onlyFor":[],"system":false}],
+                     "kind":"check","choices":[],"default":false,"onlyFor":[],"system":false}],
           "values":{"from":"Sol","range":"48.12"},
           "intro":"…"}]
 ```
 
 `kind` is `text`, `check`, or `choice` with `choices` as `[value, label]`
-pairs; a check's `default` is true or false, or empty for false. A field with `onlyFor` is shown only while the form's `kind` field has
+pairs; a check's `default` is true or false, or empty for false. The Plot
+form's boosts check defaults to how it was last plotted, from any device. A field with `onlyFor` is shown only while the form's `kind` field has
 one of those values. `values` are what follow the game — the current system,
 the jump range — to fill in until the commander types over them. Run one:
 

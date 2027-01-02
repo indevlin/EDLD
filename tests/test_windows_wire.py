@@ -143,12 +143,10 @@ class FakeSpansh:
 
     def plot_fsd_route(self, src, dst, rng, neutrons):
         self.calls.append(("fsd", src, dst, rng, neutrons))
+        if dst == "Empty":
+            return {}
         return {"system_jumps": [{"system": src, "jumps": 0},
                                  {"system": dst, "jumps": 3, "distance_jumped": 90}]}
-
-    def plot_neutron_route(self, src, dst, rng, eff):
-        self.calls.append(("neutron", src, dst, rng, eff))
-        return {}
 
     def search(self, q):
         return [{"name": "Jameson Memorial", "system": "Shinrarta Dezhra"},
@@ -206,7 +204,10 @@ def _nav_core(**state):
 def test_the_plot_forms_are_described_for_a_device():
     core = _nav_core()
     by_id = {t.id: tooltab.describe(t, core) for t in tooltab.tabs(core)}
-    assert list(by_id)[:3] == ["fsd", "neutron", "fleet-carrier"]
+    assert list(by_id)[:2] == ["fsd", "fleet-carrier"]
+    assert by_id["fsd"]["title"] == "Plot" and by_id["fsd"]["button"] == "Plot Route"
+    boosts = next(f for f in by_id["fsd"]["fields"] if f["key"] == "neutrons")
+    assert boosts["default"] is False
     assert by_id["fsd"]["values"]["from"] == "Sol"
     assert [f["key"] for f in by_id["fsd"]["fields"]][:2] == ["from", "to"]
     assert "No carrier on file" in by_id["fleet-carrier"]["intro"]
@@ -233,8 +234,8 @@ def test_a_plot_without_a_destination_says_so():
 
 def test_an_empty_answer_is_a_warning_not_a_route():
     core = _nav_core()
-    neu = next(t for t in tooltab.tabs(core) if t.id == "neutron")
-    msg = tooltab.result_message(neu, 1, tooltab.run(neu, core, {"to": "Colonia", "range": "50"}))
+    fsd = next(t for t in tooltab.tabs(core) if t.id == "fsd")
+    msg = tooltab.result_message(fsd, 1, tooltab.run(fsd, core, {"to": "Empty", "range": "50"}))
     assert msg["tone"] == "warn" and msg["route"] is False
 
 
@@ -313,7 +314,8 @@ def test_every_components_forms_can_be_sent_to_a_device():
             if cls.__module__ == mod.__name__ and callable(getattr(cls, "navigation_tool_tabs", None)):
                 for t in cls.__new__(cls).navigation_tool_tabs():
                     found[t.id] = tooltab.describe(t, core)
-    assert {"fsd", "neutron", "fleet-carrier", "survey", "nearby", "services", "discoveries"} <= set(found)
+    assert {"fsd", "fleet-carrier", "survey", "nearby", "services", "discoveries"} <= set(found)
+    assert "neutron" not in found
     carriers = next(f for f in found["services"]["fields"] if f["key"] == "carriers")
     assert carriers["default"] is True
 

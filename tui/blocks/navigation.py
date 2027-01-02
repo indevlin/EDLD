@@ -1,6 +1,6 @@
 """tui/blocks/navigation.py — Navigation block (Textual).
 
-Route first, then the tabs described in core/tooltab.py: FSD, Neutron,
+Route first, then the tabs described in core/tooltab.py: Plot,
 Carrier, Survey, Nearby, Services, Discoveries.
 
 Each of the others is a form and a button.

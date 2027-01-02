@@ -845,7 +845,7 @@ Three sections are covered in full beside the feature they configure:
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `AutoReplot` | `true` | Plot an FSD or neutron route again from where you are, to the same destination, when you leave it or change ship |
+| `AutoReplot` | `true` | Plot a ship route again from where you are, to the same destination, when you leave it or change ship |
 | `WarnWrongTarget` | `true` | Say when the system targeted is not the next on EDLD's route (one further along is taken as deliberate) |
 | `CheckPermits` | `true` | Look every plotted route's systems up on Spansh for permit locks |
 | `SurveyArrival` | `true` | On arriving at a survey stop, say what is left to do there |
@@ -857,7 +857,7 @@ On the **Routes** tab in Options.
 
 The Navigation window has a **Fleet Carrier** tab, and a **Squadron Carrier** tab once the game has shown EDLD the squadron carrier's management screen (it does so only for a commander allowed to manage it). Each plots that carrier's route and keeps it, in `<cmdr>/data/navigation.carriers.json`, apart from the route you fly: the tab shows it with the carrier's place on it and its next jump, with **Copy Next** and **Clear Route**. A route stays until cleared, replaced by another plot, or the carrier arrives at its end.
 
-The **Route** tab has a button for each place a carrier is or is going: **Plot to Carrier**, **…'s jump** while a jump is scheduled, **…'s route end** when it has a stored route, and the same for the squadron carrier. Each plots the quickest route there from where you are: Spansh's exact route, the same using neutron and white-dwarf boosts, and the neutron router are tried at once and the one with the fewest jumps is kept. A route counts at least one jump for each system on it after the start. On a tie the plainer way is kept, the exact route before the boosted one before the neutron router, so a supercharge is used only where it saves a jump; then the shorter. The Route tab says it is calculating meanwhile, then which won and what the others came to.
+The **Route** tab has a button for each place a carrier is or is going: **Plot to Carrier**, **…'s jump** while a jump is scheduled, **…'s route end** when it has a stored route, and the same for the squadron carrier. Each plots the quickest route there from where you are with Spansh's exact plotter. With **Use neutron and white-dwarf boosts** ticked on the **Plot** tab, the exact route and the same using boosts are tried at once and the one with the fewest jumps is kept; a route counts at least one jump for each system on it after the start. On a tie the plain route is kept, so a supercharge is used only where it saves a jump; then the shorter. The Route tab says it is calculating meanwhile, then which won and what the others came to.
 
 <div align="center">
 <img src="../images/options/gui-routes.png" alt="Options → Routes, desktop window" width="640"/>
@@ -951,7 +951,7 @@ Off until you turn it on. See [AUTOMATION.md](AUTOMATION.md).
 | `AutoHonk` | `false` | Honk on arriving in a system you have never honked or mapped |
 | `HonkTrigger` | `"PrimaryFire"` | The trigger the discovery scanner is on |
 | `HonkFireGroup` | `0` | Its fire group, 1–8; 0 uses the one selected |
-| `AutoTarget` | `false` | After a supercharge on a neutron route, plot the galaxy map to the next stop |
+| `AutoTarget` | `false` | After a supercharge on a boosted route, plot the galaxy map to the next stop |
 | `PlotScript` | `""` | The galaxy-map key sequence; blank uses the built-in one |
 | `AllowControl` | `false` | Let paired EDAM devices press keys from their Helm panel. EDLD's own Helm panel needs only `Enabled` |
 

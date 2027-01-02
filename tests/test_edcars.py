@@ -627,7 +627,7 @@ def test_every_edcars_tab_reaches_edam():
                     key=lambda p: p["order"])
     assert not faults, faults
     tools = [t.title for t in tooltab.tabs(core)]
-    assert tools[:3] == ["FSD", "Neutron", "Fleet Carrier"]
+    assert tools[:2] == ["Plot", "Fleet Carrier"]
     for sec in H.SECTIONS:
         if sec.when or sec.id == H.ROLE_SECTION:
             # Squad Goals reaches a device only while it applies, as one page; its Create event tab is the

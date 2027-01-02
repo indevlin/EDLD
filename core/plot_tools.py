@@ -1,8 +1,8 @@
-"""core/plot_tools.py — the FSD, Neutron and Carrier plot forms, described once.
+"""core/plot_tools.py — the ship and carrier plot forms, described once.
 
-FSD      Spansh's exact plotter, with the ship's own drive and fuel, or an
-         EDSM search where no Loadout has been read (components/spansh.py).
-Neutron  Neutron-boosted, at the drive's own supercharge.
+Plot     Spansh's exact plotter, with the ship's own drive and fuel
+         (components/spansh.py); neutron and white-dwarf boosts when ticked,
+         the tick remembered.
 Fleet Carrier, Squadron Carrier
          Each carrier's own route, kept apart from the route flown
          (core/carrier_routes.py); the squadron carrier's tab only for a
@@ -25,20 +25,19 @@ def _range_intro(core) -> str:
     return RV.range_hint(core.state)
 
 
-def _ship_route(core, v: dict, neutron: bool) -> ToolResult:
+def _ship_route(core, v: dict) -> ToolResult:
     src = (v.get("from") or str(getattr(core.state, "pilot_system", "") or "")).strip()
     dst = (v.get("to") or "").strip()
     plan = RV.plan_range(core.state)
     if not src or not dst:
         raise ValueError("Source, destination, and range required.")
     rng = number(v, "range", 0.01, 1000, round(plan, 2) if plan else None, name="Range")
+    boosts = bool(v.get("neutrons"))
+    nav = (getattr(core, "_plugins", None) or {}).get("navigation")
+    if nav is not None and hasattr(nav, "set_plot_boosts"):
+        nav.set_plot_boosts(boosts)
     try:
-        if neutron:
-            eff = number(v, "eff", 1, 100, 60, integer=True, name="Efficiency")
-            result = core.plugin_call("spansh", "plot_neutron_route", src, dst, rng, eff)
-        else:
-            result = core.plugin_call("spansh", "plot_fsd_route", src, dst, rng,
-                                      bool(v.get("neutrons")))
+        result = core.plugin_call("spansh", "plot_fsd_route", src, dst, rng, boosts)
     except ValueError:
         raise
     except Exception as exc:
@@ -49,15 +48,15 @@ def _ship_route(core, v: dict, neutron: bool) -> ToolResult:
         return ToolResult(f"[red]Plot failed: {result['_error']}[/red]")
     if not (result.get("system_jumps") or result.get("jumps")):
         return ToolResult("[yellow]No jumps in response.[/yellow]")
-    summary, wp_rows = RV.plot_summary(result, neutron)
+    summary, wp_rows = RV.plot_summary(result, boosts)
     wps = result.get("system_jumps") or result.get("jumps") or []
     names = [str(w.get("system") or w.get("name") or "") for w in wps]
-    _PLOTTED["neutron" if neutron else "fsd"] = names
+    _PLOTTED["fsd"] = names
     rows = [("hdr", "Waypoints")] + [
         ("kv", label, value, "", RV.copy_action(names[i] if i < len(names) else ""))
         for i, (label, value) in enumerate(wp_rows)]
     return ToolResult(f"[green]{summary}[/green]", rows,
-                      route=(result, "neutron" if neutron else "fsd"))
+                      route=(result, "fsd"))
 
 
 #: Each plot tab's last answer's systems, which its rows may copy.
@@ -181,30 +180,21 @@ def _carrier_tab(which: str, order: int) -> ToolTab:
                  ToolAction(RV.COPY_ACTION, "Copy", copy_waypoint, has_route, row=True)))
 
 
-def tabs() -> list[ToolTab]:
+def tabs(boosts: bool = False) -> list[ToolTab]:
+    """``boosts``: the boosts tick as last plotted."""
     return [
         ToolTab(
-            id="fsd", title="FSD", button="Plot FSD", order=10,
+            id="fsd", title="Plot", button="Plot Route", order=10,
             fields=(
                 Field("from", "From (current system)", system=True),
                 Field("to", "To (e.g. Colonia)", system=True),
                 Field("range", "Jump range, ly — filled from your ship"),
-                Field("neutrons", "Use neutron and white-dwarf boosts", "check"),
+                Field("neutrons", "Use neutron and white-dwarf boosts", "check",
+                      default=bool(boosts)),
             ),
-            run=lambda core, v: _ship_route(core, v, neutron=False),
+            run=_ship_route,
             autofill=_here, intro=_range_intro,
             actions=(ToolAction(RV.COPY_ACTION, "Copy", _copy_plotted("fsd"), row=True),)),
-        ToolTab(
-            id="neutron", title="Neutron", button="Plot Neutron", order=20,
-            fields=(
-                Field("from", "From (current system)", system=True),
-                Field("to", "To (e.g. Beagle Point)", system=True),
-                Field("range", "Jump range, ly — filled from your ship"),
-                Field("eff", "Efficiency 1–100", default="60"),
-            ),
-            run=lambda core, v: _ship_route(core, v, neutron=True),
-            autofill=_here, intro=_range_intro,
-            actions=(ToolAction(RV.COPY_ACTION, "Copy", _copy_plotted("neutron"), row=True),)),
         _carrier_tab("fleet", 30),
         _carrier_tab("squadron", 31),
     ]

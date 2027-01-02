@@ -44,6 +44,7 @@ def _plugin(known=(SOL, POLARIS), here=None):
     p.core = SimpleNamespace(state=s)
     names = {k["name"].lower(): k for k in known}
     p._edsm_system = lambda n: names.get(n.lower())
+    p._spansh_system = lambda n: None
     sent = {}
 
     def plot(kind, params, store_key=None, method="POST"):
@@ -80,13 +81,27 @@ def test_a_shorter_range_plots_shorter():
     assert abs(fsd.jump_range(shorter, d.tank, 0) - 50.0) < 1e-6
 
 
-def test_without_a_loadout_the_old_search_still_plots():
-    p, _ = _plugin()
+def test_without_a_loadout_nothing_is_plotted():
+    from components.spansh import NO_LOADOUT
+    p, sent = _plugin()
     p.core.state.ship_drive = None
-    called = []
-    p._plot_fsd_greedy = lambda *a: called.append(a) or {"system_jumps": []}
-    p.plot_fsd_route("Sol", "Polaris", 30.0)
-    assert called
+    out = p.plot_fsd_route("Sol", "Polaris", 30.0)
+    assert out["_error"] == NO_LOADOUT and not sent
+
+
+def test_boosts_are_asked_for_only_when_ticked():
+    p, sent = _plugin()
+    assert p.plot_fsd_route("Sol", "Polaris", 63.43)["neutrons"] is False
+    assert sent["use_supercharge"] == 0
+    assert p.plot_fsd_route("Sol", "Polaris", 63.43, True)["neutrons"] is True
+    assert sent["use_supercharge"] == 1
+
+
+def test_a_system_edsm_lacks_is_found_on_spansh():
+    p, sent = _plugin(known=(SOL,))
+    p._spansh_system = lambda n: dict(POLARIS) if n == "Polaris" else None
+    p.plot_fsd_route("Sol", "Polaris", 63.43)
+    assert sent["destination"] == POLARIS["id64"]
 
 
 def test_a_system_just_discovered_plots_from_the_nearest_known_one():
@@ -105,7 +120,7 @@ def test_a_system_just_discovered_plots_from_the_nearest_known_one():
 def test_an_unknown_system_that_is_not_here_is_an_error():
     p, _ = _plugin()
     out = p.plot_fsd_route("Nowhere AB-C d1-2", "Polaris", 63.43)
-    assert "doesn't know" in out["_error"]
+    assert "Neither EDSM nor Spansh knows" in out["_error"]
 
 
 def test_the_summary_says_fuel_and_refuels():

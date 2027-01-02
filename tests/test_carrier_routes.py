@@ -40,10 +40,6 @@ class FakeSpansh:
         self.calls.append(("fsd", src, dst, neutrons))
         return self.answers.get(("fsd", neutrons), {"_error": "no route"})
 
-    def plot_neutron_route(self, src, dst, rng, eff):
-        self.calls.append(("neutron", src, dst, eff))
-        return self.answers.get("neutron", {"_error": "no route"})
-
 
 def _route(n, dist):
     rows = [{"system": f"S{i}", "x": i, "y": 0, "z": 0, "jumps": 0 if i == 0 else 1}
@@ -178,8 +174,8 @@ def test_plotting_to_a_carrier_keeps_the_quickest_route(nav, monkeypatch):
     st.pilot_system = "Lave"
     st.assets_squadron_carrier = dict(SQUAD)
     sp = nav.core._plugins["spansh"]
-    sp.answers = {("fsd", False): _route(40, 2000), ("fsd", True): _route(28, 2100),
-                  "neutron": _route(28, 2050)}
+    sp.answers = {("fsd", False): _route(40, 2000), ("fsd", True): _route(28, 2100)}
+    nav.set_plot_boosts(True)
     ok, msg = nav.plot_to("squadron:at")
     assert ok and "Achenar" in msg
     for _ in range(100):
@@ -188,7 +184,6 @@ def test_plotting_to_a_carrier_keeps_the_quickest_route(nav, monkeypatch):
         time.sleep(0.02)
     route, source = nav.active_route()
     assert source == "edld" and route[-1]["StarSystem"] == "Achenar"
-    # 28 jumps either way with a supercharge: the exact plotter's, as the plainer way.
     assert nav.plotted_route()["EDLDPlot"]["kind"] == "fsd"
     assert nav.plotted_route()["EDLDPlot"]["neutrons"] is True
     assert "by exact+boosts: 28 jumps" in nav.plot_outcome()
@@ -203,8 +198,26 @@ def test_the_route_tab_says_it_is_calculating(nav):
 
 def test_no_way_plots_says_why():
     core = types.SimpleNamespace(_plugins={"spansh": FakeSpansh()})
-    out = BR.best(core, "Lave", "Achenar", 50.0)
-    assert "exact: no route" in out["_error"] and len(out["tried"]) == 3
+    out = BR.best(core, "Lave", "Achenar", 50.0, True)
+    assert "exact: no route" in out["_error"] and len(out["tried"]) == 2
+
+
+def test_boosts_off_plots_only_the_exact_route(nav, monkeypatch):
+    from core import route_view as RV
+    monkeypatch.setattr(RV, "plan_range", lambda state: 50.0)
+    nav.core.state.pilot_system = "Lave"
+    nav.core.state.assets_squadron_carrier = dict(SQUAD)
+    sp = nav.core._plugins["spansh"]
+    sp.answers = {("fsd", False): _route(40, 2000), ("fsd", True): _route(28, 2100)}
+    assert nav.plot_boosts() is False
+    ok, _msg = nav.plot_to("squadron:at")
+    assert ok
+    for _ in range(100):
+        if nav.plotting() is None:
+            break
+        time.sleep(0.02)
+    assert [c[3] for c in sp.calls if c[0] == "fsd"] == [False]
+    assert nav.plotted_route()["EDLDPlot"]["neutrons"] is False
 
 
 # ── Both front ends ───────────────────────────────────────────────────────────
@@ -310,27 +323,24 @@ def _core_with(answers):
     return types.SimpleNamespace(_plugins={"spansh": FakeSpansh(answers)})
 
 
-def test_a_neutron_hop_that_saves_no_jump_is_not_taken():
-    # 17 ly away on a 15.7 ly drive: two jumps either way. The neutron router
-    # said one, for a route of two legs: a start, a neutron, the destination.
-    neutron = {"system_jumps": [{"system": "Lodhary", "jumps": 0},
-                                {"system": "Pegasi Sector YU-O b6-2", "jumps": 0,
+def test_a_boost_that_saves_no_jump_is_not_taken():
+    exact = {"system_jumps": [{"system": "Lodhary"}, {"system": "HIP 111473"},
+                              {"system": "HIP 110205"}], "distance": 19.2}
+    boosted = {"system_jumps": [{"system": "Lodhary", "jumps": 0},
+                                {"system": "Pegasi Sector YU-O b6-2", "jumps": 1,
                                  "neutron_star": True},
                                 {"system": "HIP 110205", "jumps": 1}],
                "total_jumps": 1, "distance": 18.4}
-    exact = {"system_jumps": [{"system": "Lodhary"}, {"system": "HIP 111473"},
-                              {"system": "HIP 110205"}], "distance": 19.2}
-    got = BR.best(_core_with({("fsd", False): exact, ("fsd", True): dict(exact),
-                              "neutron": neutron}), "Lodhary", "HIP 110205", 15.7)
+    got = BR.best(_core_with({("fsd", False): exact, ("fsd", True): boosted}),
+                  "Lodhary", "HIP 110205", 15.7, True)
     assert got["chosen"] == "exact"
-    assert dict((n, j) for n, j, _w in got["tried"]) == {"exact": 2, "exact+boosts": 2,
-                                                         "neutron": 2}
+    assert dict((n, j) for n, j, _w in got["tried"]) == {"exact": 2, "exact+boosts": 2}
 
 
-def test_a_neutron_route_that_saves_jumps_wins():
-    got = BR.best(_core_with({("fsd", False): _route(9, 300.0), "neutron": _route(5, 320.0)}),
-                  "Sol", "Achenar", 30.0)
-    assert got["chosen"] == "neutron"
+def test_a_boosted_route_that_saves_jumps_wins():
+    got = BR.best(_core_with({("fsd", False): _route(9, 300.0), ("fsd", True): _route(5, 320.0)}),
+                  "Sol", "Achenar", 30.0, True)
+    assert got["chosen"] == "exact+boosts"
 
 
 # ── Copy on every route line ─────────────────────────────────────────────────

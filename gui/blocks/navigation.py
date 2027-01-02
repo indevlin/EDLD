@@ -1,6 +1,6 @@
 """gui/blocks/navigation.py — Navigation block (Qt).
 
-Route first, then the tabs described in core/tooltab.py: FSD, Neutron,
+Route first, then the tabs described in core/tooltab.py: Plot,
 Carrier, Survey, Nearby, Services, Discoveries.
 
 Each of the others is a form and a button.
@@ -56,8 +56,8 @@ class NavigationBlock(GuiBlock):
         self._route_rows = RowScroll()
         rp.addWidget(self._route_rows, 1)
         self._tabs.addTab(route_page, "Route")
-        # Every other tab is described once in core/tooltab.py — the FSD,
-        # Neutron and Carrier plot forms, survey routes, nearby systems, the
+        # Every other tab is described once in core/tooltab.py — the ship
+        # and carrier plot forms, survey routes, nearby systems, the
         # nearest service, discoveries — and drawn the same way here, in the
         # terminal dashboard, and on a paired EDAM device.
         self.tool_done.connect(self._on_tool_done)

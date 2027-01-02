@@ -88,8 +88,8 @@ SPANSH = {
 }
 
 
-def test_a_neutron_route_counts_its_jumps_and_boosts():
-    status, rows = RV.plot_summary(SPANSH, neutron=True)
+def test_a_boosted_route_counts_its_jumps_and_boosts():
+    status, rows = RV.plot_summary(SPANSH, boosts=True)
     # 3 + 1 + 2 legs, not the waypoint count; boosts are legs from a neutron
     # star, not every jump.
     assert status.startswith("6 jumps · 1,457 ly · 3 neutron boosts")
@@ -163,13 +163,13 @@ def test_both_front_ends_have_the_route_tab_first():
         assert "route_rows(RV.route_view(self.core))" in src
         assert "RV.autofill(" in src
         # The plot forms are described once, not drawn by hand here.
-        assert "plot_fsd_route" not in src and "plot_neutron_route" not in src
+        assert "plot_fsd_route" not in src
     gui = (ROOT / "gui/blocks/navigation.py").read_text(encoding="utf-8")
     assert gui.index('"Route")') < gui.index("for tab in TT.tabs(self.core)")
     tui = (ROOT / "tui/blocks/navigation.py").read_text(encoding="utf-8")
     assert tui.index('TabPane("Route"') < tui.index("for tab in self._tool_tabs.values()")
     plots = (ROOT / "core/plot_tools.py").read_text(encoding="utf-8")
-    assert "RV.plot_summary(result, neutron)" in plots
+    assert "RV.plot_summary(result, boosts)" in plots
 
 
 # ── Supercharged legs ─────────────────────────────────────────────────────────

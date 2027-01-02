@@ -44,7 +44,7 @@ Options or `config.toml`.
 
 | Service | When | What is sent |
 |---|---|---|
-| **Spansh** | Plotting an FSD, neutron, fleet-carrier or survey route, choosing a target market, searching systems and stations nearby, checking a route for permit locks, or targeting a system with the targeting chime on | The systems, stations, ranges and options you entered, the coordinates searched around, and for an FSD route the current ship’s drive figures, masses, tank sizes and cargo tonnage; for a trade run your capital and cargo space. Nothing that identifies you |
+| **Spansh** | Plotting a ship, fleet-carrier or survey route, choosing a target market, searching systems and stations nearby, checking a route for permit locks, or targeting a system with the targeting chime on | The systems, stations, ranges and options you entered, the coordinates searched around, and for an FSD route the current ship’s drive figures, masses, tank sizes and cargo tonnage; for a trade run your capital and cargo space. Nothing that identifies you |
 | **Spansh** system data | Every few hours while you hold unsold first discoveries, and on the Discoveries tab | The systems’ addresses, to see whether anyone else has reported their bodies since you scanned them. Nothing that identifies you |
 | **EDAstro** DSSA list | Finding a service with fleet carriers included | A request for the published list of Deep Space Support Array carriers. Nothing about you |
 | **EDSM** flight log | Pressing *Find and fill gaps* | Your commander name and API key, asking for your own flight log over the days chosen; the jumps it lacks then go up with your other EDSM uploads |

@@ -22,6 +22,7 @@ Refresh interval: 30 minutes.
 """
 
 import json
+import re
 import threading
 import time
 import urllib.request
@@ -39,12 +40,8 @@ _REFRESH_INTERVAL = 1800   # 30 minutes
 # responds 202 Accepted with {"job": id}, then you poll /api/results/<id>
 # until status == "ok".  (202, not 200 — that bit us before.)
 #
-# Endpoint facts, confirmed against live request logs:
-#   /api/route          — WORKS for both FSD and neutron routing.  Returns
-#                         202.  Params: from, to, range, efficiency.
-#   /api/fsd_route      — DEAD (404).  Removed.
-#   /api/generic/route  — exists but wants source/destination param names;
-#                         not needed since /api/route covers our cases.
+# Ship routes use the exact plotter, /api/generic/route: a GET with
+# source/destination id64s and the ship's drive figures (core/fsd.py).
 #
 # The fleet-carrier router is a different shape.  Its endpoint and parameter
 # names were confirmed against spansh.co.uk's own front-end bundle and a
@@ -62,12 +59,11 @@ _REFRESH_INTERVAL = 1800   # 30 minutes
 # and not with a [] suffix.  See _plot_route for why that matters.
 #
 # All of these are overridable from config.json under "spansh_route_urls":
-# {"fsd": [...], "neutron": [...], "carrier": [...]}.
+# {"exact": [...], "carrier": [...]}.
 _SPANSH_ROUTE_URLS: dict[str, list[str]] = {
     # The exact plotter: every jump simulated with the ship's own drive and
     # fuel — refuel stops, scoopable stars, what is left in the tank.
     "exact":   ["https://spansh.co.uk/api/generic/route"],
-    "neutron": ["https://spansh.co.uk/api/route"],
     "carrier": ["https://spansh.co.uk/api/fleetcarrier/route"],
     # The survey routers (core/survey.py). Earth-like, ammonia and
     # terraformable routes are Road to Riches asked for one body type; there
@@ -90,6 +86,35 @@ _SPANSH_DUMP            = "https://spansh.co.uk/api/dump/{id64}"
 #: "accept the POST but never resolve".
 _SPANSH_LIST_PARAMS = frozenset({"destination_systems", "refuel_destinations",
                                  "body_types", "destination"})
+
+
+#: What a plot says when no ship has been read.
+NO_LOADOUT = ("No ship loadout read yet. EDLD reads it from the journal when the game "
+              "starts or you board a ship: log in, or board your ship, and plot again.")
+
+
+def _http_reason(exc) -> tuple[str, bool]:
+    """Why Spansh answered ``exc`` (an HTTPError): (reason, failed). failed
+    is true when the body is Spansh's own JSON saying the job failed, so
+    there is no use asking again; a gateway page gives its title, not failed."""
+    try:
+        body = exc.read().decode("utf-8", errors="replace")
+    except Exception:
+        return "", False
+    try:
+        obj = json.loads(body)
+    except ValueError:
+        obj = None
+    if isinstance(obj, dict):
+        reason = obj.get("error") or obj.get("message") or obj.get("status") or ""
+        if isinstance(reason, (dict, list)):
+            reason = json.dumps(reason)
+        reason = str(reason).strip()
+        return reason, bool(reason) and obj.get("status") in ("error", None, "failed")
+    m = re.search(r"<title>\s*(.*?)\s*</title>", body, re.I | re.S)
+    if m:
+        return " ".join(m.group(1).split())[:120], False
+    return " ".join(body.split())[:120], False
 
 
 def _normalise_list_params(params: dict) -> dict:
@@ -432,79 +457,15 @@ class SpanshPlugin(BasePlugin):
     # server-side, then GET /api/results/{job_id} polls for completion. Typical
     # ship-route jobs finish in 1–10 s.
     _ROUTE_POLL_INTERVAL_S = 2
-    _ROUTE_POLL_TIMEOUT_S  = 60     # ship routes (fsd / neutron)
+    _ROUTE_POLL_TIMEOUT_S  = 60     # ship routes (exact)
     _CARRIER_POLL_TIMEOUT_S = 180   # carrier routes — much slower
 
-    def plot_neutron_route(self, source: str, destination: str,
-                           range_ly: float, efficiency: int = 60) -> dict | None:
-        """Plot a neutron-boosted route from source to destination.
-
-        Args:
-            source       — starting system name
-            destination  — ending system name
-            range_ly     — ship's FSD jump range (laden, light years)
-            efficiency   — route efficiency 1-100 (lower = faster but more jumps;
-                           Spansh default is 60).
-
-        Returns the full Spansh response dict on success, or {"_error":
-        "<message>"} on failure.
-        """
-        def plot(start: str) -> dict | None:
-            return self._plot_route("neutron", {
-                "from":        start,
-                "to":          destination,
-                "range":       float(range_ly),
-                "efficiency":  int(efficiency),
-                "supercharge_multiplier": supercharge_multiplier(self.core.state),
-            }, store_key="spansh_neutron_route")
-
-        result = plot(source)
-        if not (isinstance(result, dict) and result.get("_error")):
-            if isinstance(result, dict):
-                result["efficiency"] = int(efficiency)
-            return result
-        # Rejected, and the start is where the commander is: most likely a
-        # system just discovered, which Spansh does not know yet. Plot from
-        # the known system nearest it, toward the destination, and put the
-        # first leg back on the front.
-        here = self._here_coords(source)
-        if here is None:
-            return result
-        dst = self._edsm_system(destination)
-        stand_in = self._stand_in(here, (dst or {}).get("coords"), float(range_ly))
-        if stand_in is None:
-            return result
-        retry = plot(stand_in["name"])
-        if not isinstance(retry, dict) or retry.get("_error"):
-            return result
-        wps = retry.get("system_jumps") or []
-        first = self._dist3(here, stand_in["coords"])
-        if wps:
-            wps[0]["jumps"] = 1
-            wps[0]["distance_jumped"] = first
-        wps.insert(0, {"system": source, "x": here["x"], "y": here["y"],
-                       "z": here["z"], "distance_jumped": 0, "jumps": 0,
-                       "neutron_star": False})
-        retry["system_jumps"] = wps
-        try:
-            retry["distance"] = float(retry.get("distance") or 0) + first
-        except (TypeError, ValueError):
-            pass
-        retry["stand_in"] = stand_in["name"]
-        retry["efficiency"] = int(efficiency)
-        self.core.state.spansh_neutron_route = retry
-        return retry
-
-    # ── EDSM helpers (for the plain-FSD router + carrier ID resolution) ───────
-    # The Spansh /api/route endpoint is a *neutron* router — pointed at a
-    # plain route it just returns the destination as a single hop, which
-    # is useless for FSD planning.  So the FSD tab uses EDSM's system
-    # database to do real jump-by-jump routing instead.  EDSM is also how
-    # we resolve system names to the id64 values the carrier router needs.
+    # ── EDSM helpers (system names to id64 and coordinates) ──────────────────
+    # The exact and carrier routers take id64s. EDSM resolves names first;
+    # Spansh's own search covers systems EDSM has not seen (_system_record).
 
     _EDSM_SYSTEM = "https://www.edsm.net/api-v1/system"
     _EDSM_SPHERE = "https://www.edsm.net/api-v1/sphere-systems"
-    _FSD_MAX_HOPS = 120   # safety cap for the greedy router
 
     # ── Spansh searches (JSON) ────────────────────────────────────────────────
 
@@ -639,6 +600,35 @@ class SpanshPlugin(BasePlugin):
             return None
         return d
 
+    def _spansh_system(self, name: str) -> dict | None:
+        """The system named exactly ``name`` from Spansh's search, in
+        _edsm_system's shape, or None."""
+        try:
+            url = f"{_SPANSH_SEARCH}?{urllib.parse.urlencode({'q': name})}"
+            with urllib.request.urlopen(url, timeout=8) as resp:
+                data = json.load(resp)
+        except Exception:
+            return None
+        want = name.strip().lower()
+        for r in data.get("results") or []:
+            rec = r.get("record") or {}
+            if r.get("type") != "system" or str(rec.get("name") or "").strip().lower() != want:
+                continue
+            try:
+                coords = {k: float(rec[k]) for k in ("x", "y", "z")}
+            except (KeyError, TypeError, ValueError):
+                coords = None
+            if rec.get("id64"):
+                return {"name": rec.get("name"), "id64": int(rec["id64"]), "coords": coords}
+        return None
+
+    def _system_record(self, name: str) -> dict | None:
+        """EDSM's record for ``name``, else Spansh's."""
+        rec = self._edsm_system(name)
+        if rec and rec.get("id64"):
+            return rec
+        return self._spansh_system(name)
+
     def _edsm_sphere(self, name: str, radius: float) -> list:
         """All systems within `radius` ly of `name` (each with coords)."""
         d = self._edsm_get(self._EDSM_SPHERE, {
@@ -717,16 +707,16 @@ class SpanshPlugin(BasePlugin):
         s = self.core.state
         drive = getattr(s, "ship_drive", None)
         if drive is None:
-            return {"_error": "No Loadout read for this ship yet."}
-        dst = self._edsm_system(destination)
+            return {"_error": NO_LOADOUT}
+        dst = self._system_record(destination)
         if not dst or not dst.get("id64"):
-            return {"_error": f"EDSM doesn't know the system '{destination}' (check spelling)."}
-        src = self._edsm_system(source)
+            return {"_error": f"Neither EDSM nor Spansh knows the system '{destination}' (check spelling)."}
+        src = self._system_record(source)
         stand_in = None
         if not src or not src.get("id64"):
             here = self._here_coords(source)
             if here is None:
-                return {"_error": f"EDSM doesn't know the system '{source}' (check spelling)."}
+                return {"_error": f"Neither EDSM nor Spansh knows the system '{source}' (check spelling)."}
             reach = range_ly or fsd.jump_range(drive, drive.tank, cargo_tons(s))
             stand_in = self._stand_in(here, dst.get("coords"), reach)
             if stand_in is None:
@@ -774,118 +764,13 @@ class SpanshPlugin(BasePlugin):
 
     def plot_fsd_route(self, source: str, destination: str,
                        range_ly: float, neutrons: bool = False) -> dict | None:
-        """Plot a plain-FSD route: Spansh's exact plotter with the ship's own
-        drive when its Loadout has been read (plot_exact_route), otherwise —
-        no drive to plot with, only a typed range — the EDSM search below.
-        ``neutrons`` lets the exact plotter use neutron and white-dwarf
+        """Plot a ship route: Spansh's exact plotter with the ship's own drive
+        (plot_exact_route). ``neutrons`` lets it use neutron and white-dwarf
         supercharges; off, every jump is a plain one."""
-        if getattr(self.core.state, "ship_drive", None) is not None:
-            out = self.plot_exact_route(source, destination, range_ly, neutrons)
-            if isinstance(out, dict) and not out.get("_error"):
-                out["neutrons"] = bool(neutrons)
-            return out
-        return self._plot_fsd_greedy(source, destination, range_ly)
-
-    def _plot_fsd_greedy(self, source: str, destination: str,
-                         range_ly: float) -> dict | None:
-        """Plot a plain-FSD jump route from source to destination.
-
-        Limitations vs Spansh's neutron router:
-          - EDSM only knows systems players have visited/uploaded, so in
-            sparse regions the search can get stuck (reported clearly).
-          - greedy ≠ optimal, but for bubble / populated-space routes it's
-            very close.
-          - capped at _FSD_MAX_HOPS jumps — longer trips should use the
-            Neutron tab.
-
-        Returns a Spansh-shaped dict (system_jumps / total_jumps /
-        distance) so the UI renders it the same way, plus "_source":
-        "EDSM".
-        """
-        from core import debug as _dbg
-
-        src = self._edsm_system(source)
-        if not src or "coords" not in src:
-            return {"_error": f"EDSM doesn't know the system '{source}' "
-                              f"(check spelling)."}
-        dst = self._edsm_system(destination)
-        if not dst or "coords" not in dst:
-            return {"_error": f"EDSM doesn't know the system '{destination}' "
-                              f"(check spelling)."}
-
-        rng = float(range_ly)
-        end_c = dst["coords"]
-        total_distance = self._dist3(src["coords"], end_c)
-
-        # Build the route greedily.
-        waypoints = [{
-            "system": src["name"], "distance_jumped": 0, "jumps": 0,
-            "neutron_star": False,
-        }]
-        cur_name   = src["name"]
-        cur_coords = src["coords"]
-        hops       = 0
-
-        while self._dist3(cur_coords, end_c) > rng:
-            if hops >= self._FSD_MAX_HOPS:
-                return {"_error": (
-                    f"Route exceeds {self._FSD_MAX_HOPS} jumps — too long for "
-                    f"the FSD planner.  Use the Neutron tab for long-haul "
-                    f"routes (it plans far fewer galaxy-map plots)."
-                )}
-            sphere = self._edsm_sphere(cur_name, rng)
-            if not sphere:
-                return {"_error": (
-                    f"EDSM returned no systems within {rng:.0f} ly of "
-                    f"'{cur_name}' — its database may be sparse here.  Try "
-                    f"the Neutron tab, or a shorter first leg."
-                )}
-            cur_to_end = self._dist3(cur_coords, end_c)
-            best = None
-            best_to_end = cur_to_end
-            for s in sphere:
-                c = s.get("coords")
-                if not c or s.get("name") == cur_name:
-                    continue
-                d_to_end = self._dist3(c, end_c)
-                # Only accept genuine progress toward the destination.
-                if d_to_end < best_to_end:
-                    best_to_end = d_to_end
-                    best = s
-            if best is None:
-                return {"_error": (
-                    f"FSD route got stuck near '{cur_name}' — no in-range "
-                    f"system in EDSM's data makes progress toward "
-                    f"'{destination}'.  Try the Neutron tab."
-                )}
-            leg = self._dist3(cur_coords, best["coords"])
-            waypoints.append({
-                "system": best["name"], "distance_jumped": leg,
-                "jumps": 1, "neutron_star": False,
-            })
-            cur_name   = best["name"]
-            cur_coords = best["coords"]
-            hops += 1
-
-        # Final hop to the destination itself.
-        leg = self._dist3(cur_coords, end_c)
-        waypoints.append({
-            "system": dst["name"], "distance_jumped": leg,
-            "jumps": 1, "neutron_star": False,
-        })
-
-        result = {
-            "system_jumps":  waypoints,
-            "total_jumps":   len(waypoints) - 1,   # each hop is exactly 1 jump
-            "distance":      total_distance,
-            "source_system": src["name"],
-            "destination_system": dst["name"],
-            "_source":       "EDSM",
-        }
-        self.core.state.spansh_fsd_route = result
-        _dbg.info(f"  [FSD] EDSM route {src['name']} → {dst['name']}: "
-                  f"{len(waypoints) - 1} jumps, {total_distance:.0f} ly")
-        return result
+        out = self.plot_exact_route(source, destination, range_ly, neutrons)
+        if isinstance(out, dict) and not out.get("_error"):
+            out["neutrons"] = bool(neutrons)
+        return out
 
     def plot_carrier_route(self, source: str, destination: str,
                             capacity_used: int = 0,
@@ -1028,14 +913,8 @@ class SpanshPlugin(BasePlugin):
                 # Non-404 HTTP error: Spansh received the request but
                 # rejected it (bad params, system not found, etc).  That's
                 # a real answer — surface it, don't keep walking.
-                err_body = ""
-                try:
-                    err_body = exc.read().decode("utf-8", errors="replace")
-                    err_obj  = json.loads(err_body)
-                    err_body = err_obj.get("error") or err_obj.get("message") or err_body
-                except Exception:
-                    pass
-                msg = f"Spansh rejected request (HTTP {exc.code}): {err_body or exc.reason}"
+                reason, _ = _http_reason(exc)
+                msg = f"Spansh rejected the request (HTTP {exc.code}): {reason or exc.reason}"
                 _dbg.info(f"  [Spansh] {msg}")
                 return {"_error": msg}
             except urllib.error.URLError as exc:
@@ -1096,6 +975,7 @@ class SpanshPlugin(BasePlugin):
         deadline    = time.monotonic() + poll_timeout
         last_status = "queued"
         consecutive_5xx = 0
+        last_http = ""
         while time.monotonic() < deadline:
             time.sleep(self._ROUTE_POLL_INTERVAL_S)
             poll = None
@@ -1108,25 +988,28 @@ class SpanshPlugin(BasePlugin):
                         consecutive_5xx = 0
                         break
                 except urllib.error.HTTPError as exc:
-                    # 5xx while polling is usually transient — Spansh is
-                    # mid-computation.  Keep going, but if the server is
-                    # *persistently* 5xx-ing, give up with a clear message
-                    # rather than burning the whole timeout.
+                    # Spansh answers a failed job with an error status and
+                    # says why in the body: that is the answer. A body with
+                    # no reason (a gateway page) is passing trouble: keep
+                    # going, but give up once it has gone on for a while.
+                    reason, failed = _http_reason(exc)
+                    last_http = f"HTTP {exc.code}" + (f" ({reason})" if reason else "")
+                    _dbg.log(f"  [Spansh] Poll {results_url} → {last_http}")
+                    # A 404 here is one of several candidate poll addresses.
+                    if failed and exc.code != 404:
+                        _dbg.info(f"  [Spansh] Route plot error: {reason}")
+                        return {"_error": f"Spansh: {reason}"}
                     if 500 <= exc.code < 600:
                         consecutive_5xx += 1
-                        _dbg.log(f"  [Spansh] Poll {results_url} → HTTP "
-                                 f"{exc.code} (transient #{consecutive_5xx})")
-                    else:
-                        _dbg.log(f"  [Spansh] Poll {results_url} → HTTP {exc.code}")
                     continue
                 except Exception as exc:
                     _dbg.log(f"  [Spansh] Poll error: {type(exc).__name__}: {exc}")
                     continue
             if poll is None:
                 if consecutive_5xx >= 20:
-                    msg = (f"Spansh's results endpoint is persistently "
-                           f"erroring (HTTP 5xx ×{consecutive_5xx}) — the "
-                           f"route job may have failed server-side.")
+                    msg = (f"Spansh's server kept failing while working on the route "
+                           f"({last_http}, {consecutive_5xx} times in a row) and gave no "
+                           f"reason. It is Spansh's end: try again in a while.")
                     _dbg.info(f"  [Spansh] {msg}")
                     return {"_error": msg}
                 continue
@@ -1149,13 +1032,13 @@ class SpanshPlugin(BasePlugin):
         _dbg.info(f"  [Spansh] {msg}")
         return {"_error": msg}
 
-    def get_last_route(self, kind: str = "neutron") -> dict | None:
+    def get_last_route(self, kind: str = "fsd") -> dict | None:
         """Return the most recent plotted route of the given kind, or None.
 
-        Kind is 'neutron', 'fsd', or 'carrier'.
+        Kind is 'fsd' or 'carrier'.
         """
         key = (f"spansh_{kind}_route"
-               if kind in ("neutron", "fsd", "carrier") else None)
+               if kind in ("fsd", "carrier") else None)
         if not key:
             return None
         return getattr(self.core.state, key, None)

@@ -324,7 +324,7 @@ def route_rows(view: dict | None) -> list[tuple]:
     plotting = view.get("plotting")
     if plotting:
         rows.append(("text", f"[cyan]⏳ Calculating the quickest route to {plotting['to']} — "
-                             f"trying exact, boosted and neutron routes…[/cyan]"))
+                             f"asking Spansh's exact plotter…[/cyan]"))
     elif view.get("plot_outcome"):
         rows.append(("text", view["plot_outcome"]))
     rows.append(("kv", "Status", view["status"]))
@@ -339,7 +339,7 @@ def route_rows(view: dict | None) -> list[tuple]:
         rows.append(("kv", "On this tank", tank_text(view["tank"])))
     if not view["route"]:
         rows.append(("text", "[dim]No route. Plot one in the game or on the "
-                             "FSD or Neutron tab.[/dim]"))
+                             "Plot tab.[/dim]"))
         return rows
     rows.append(("kv", "Source", view["source"]))
     rows.append(("kv", "Destination", view["destination"]))
@@ -390,9 +390,9 @@ def route_rows(view: dict | None) -> list[tuple]:
     return rows
 
 
-# ── Plotted routes (FSD and Neutron tabs) ─────────────────────────────────────
+# ── Plotted routes (Plot tab) ──────────────────────────────────────────────────
 
-def plot_summary(result: dict, neutron: bool) -> tuple[str, list[tuple[str, str]]]:
+def plot_summary(result: dict, boosts: bool) -> tuple[str, list[tuple[str, str]]]:
     """(status line, [(waypoint label, value)]) for a plotted ship route."""
     wps = result.get("system_jumps") or result.get("jumps") or []
     per_leg = []
@@ -410,9 +410,9 @@ def plot_summary(result: dict, neutron: bool) -> tuple[str, list[tuple[str, str]
         except (TypeError, ValueError):
             distance = 0
     status = f"{total} jumps · {fmt_ly(float(distance or 0))}"
-    if neutron:
-        boosts = sum(1 for wp in wps[:-1] if wp.get("neutron_star"))
-        status += f" · {boosts} neutron boost{'s' if boosts != 1 else ''}"
+    if boosts:
+        n = sum(1 for wp in wps[:-1] if wp.get("neutron_star"))
+        status += f" · {n} neutron boost{'s' if n != 1 else ''}"
     refuels = result.get("refuels")
     if refuels:
         status += f" · {refuels} refuel{'s' if refuels != 1 else ''}"

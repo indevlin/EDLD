@@ -2,6 +2,20 @@
 
 Last updated: 20261231
 
+## Unreleased
+
+### Removed: Neutron plotter
+- The Neutron tab is gone. Ship routes come from the **Plot** tab (was FSD), button **Plot Route**: Spansh's exact plotter with your ship's drive and fuel.
+- **Use neutron and white-dwarf boosts** starts unticked and keeps whatever you last plotted with, on every device. Plot to Carrier tries the boosted route only while it is ticked.
+- A route stored from the neutron plotter is plotted again with boosts when you leave it.
+
+### Changed: Ship routes need a loadout
+- No more EDSM jump-by-jump fallback. Until EDLD has read your ship's loadout, a plot says so and what to do: log in, or board your ship.
+- A system EDSM does not know is looked up on Spansh before plotting from the nearest known one.
+
+### Fixed: Spansh errors
+- A failed plot gives Spansh's own reason (for example, no route within the jump range) instead of "persistently erroring". When Spansh's server fails without one, the message says it is Spansh's end and gives the HTTP status.
+
 ## Released in 20261231
 
 ### Removed: Closest to Sol

@@ -1,6 +1,6 @@
 """components/navigation.py — route store and clipboard route-follower.
 
-1. **Route store.**  Routes plotted inside EDLD (Spansh neutron, EDSM FSD,
+1. **Route store.**  Routes plotted inside EDLD (Spansh exact,
    Spansh fleet carrier) are converted to the game's own ``NavRoute.json``
    shape and persisted to ``<cmdr>/data/navigation.route.json``.  Keeping the
    game's schema means anything that can already read a NavRoute can read
@@ -81,8 +81,7 @@ def spansh_result_to_navroute(result: dict, kind: str, plot: dict | None = None)
 
     Handles all three shapes EDLD produces:
 
-      neutron  Spansh /api/route      → system_jumps[], keys system/x/y/z
-      fsd      EDSM greedy router     → system_jumps[], keys system/star_pos
+      fsd      Spansh exact plotter   → system_jumps[], keys system/x/y/z
       carrier  Spansh fleetcarrier    → jumps[],        keys name/id64/x/y/z
     """
     if not isinstance(result, dict):
@@ -161,7 +160,7 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
                 "Levels for these messages are under Notifications: Route warnings "
                 "and Survey arrivals."),
         Setting("AutoReplot", "Re-plot after leaving the route or changing ship", bool, True,
-                help="FSD, exact and neutron routes are plotted again from where you are."),
+                help="Ship routes are plotted again from where you are."),
         Setting("WarnWrongTarget", "Warn when the system targeted is not the next on the route",
                 bool, True),
         Setting("CheckPermits", "Check plotted routes for permit-locked systems", bool, True),
@@ -187,6 +186,7 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
         saved = self.storage.read_json()
         s.nav_follow_enabled = bool(saved.get("follow_enabled", False))
         self._dismissed_sig = str(saved.get("dismissed_journal_sig", ""))
+        self._boosts = bool(saved.get("plot_boosts", False))
 
         self._edld_route = self.storage.read_json("route") or None
         if self._edld_route and not (self._edld_route.get("Route") or []):
@@ -225,10 +225,21 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
             self.storage.write_json({
                 "follow_enabled": bool(self.core.state.nav_follow_enabled),
                 "dismissed_journal_sig": self._dismissed_sig,
+                "plot_boosts": bool(getattr(self, "_boosts", False)),
             })
         except Exception as exc:
             from core import debug as _dbg
             _dbg.info(f"  [Nav] could not persist follower settings: {exc}")
+
+    def plot_boosts(self) -> bool:
+        """Whether ship routes use neutron and white-dwarf boosts: off until
+        the commander plots with them on."""
+        return bool(getattr(self, "_boosts", False))
+
+    def set_plot_boosts(self, on: bool) -> None:
+        if bool(on) != self.plot_boosts():
+            self._boosts = bool(on)
+            self._save_settings()
 
     # ── Route access ──────────────────────────────────────────────────────────
 
@@ -260,11 +271,11 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
         """Persist an EDLD-plotted route and make it the followed route.
 
         ``plot`` is how it was plotted (kind-specific inputs), kept so the
-        route can be plotted again from somewhere else; FSD and neutron plots
-        record their own when not given one."""
-        if plot is None and kind in ("fsd", "neutron") and isinstance(result, dict):
+        route can be plotted again from somewhere else; ship routes record
+        their own when not given one."""
+        if plot is None and kind == "fsd" and isinstance(result, dict):
             plot = {"kind": kind, "to": result.get("destination_system") or "",
-                    "range": result.get("range"), "efficiency": result.get("efficiency"),
+                    "range": result.get("range"),
                     "neutrons": bool(result.get("neutrons"))}
         doc = spansh_result_to_navroute(result, kind, plot)
         if not doc:
@@ -515,7 +526,7 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
     def _plot_to_worker(self, plotting: dict, here: str, rng: float) -> None:
         from core import best_route as BR
         try:
-            out = BR.best(self.core, here, plotting["to"], rng)
+            out = BR.best(self.core, here, plotting["to"], rng, self.plot_boosts())
             if out.get("_error"):
                 self._plot_outcome = f"[red]No route to {plotting['to']}: {out['_error']}[/red]"
                 return
@@ -530,9 +541,9 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
             self._notify()
 
     def navigation_tool_tabs(self):
-        """The FSD, Neutron and carrier plot forms (core/plot_tools.py)."""
+        """The ship and carrier plot forms (core/plot_tools.py)."""
         from core import plot_tools
-        return plot_tools.tabs()
+        return plot_tools.tabs(self.plot_boosts())
 
     def plotted_route(self) -> dict | None:
         """The EDLD route as stored, with how it was plotted."""
@@ -704,6 +715,8 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
         same destination and options, on a worker thread."""
         doc = self._edld_route or {}
         plot = doc.get("EDLDPlot") or {}
+        # "neutron": a route stored by the router EDLD no longer has,
+        # plotted again by the exact plotter with boosts.
         if plot.get("kind") not in ("fsd", "neutron") or not plot.get("to"):
             return
         if not self.settings().get("AutoReplot", True) or self._replotting:
@@ -726,16 +739,13 @@ class NavigationPlugin(SettingsSpecMixin, BasePlugin):
                 return
             rng = RV.plan_range(self.core.state) or float(plot.get("range") or 0)
             if plot["kind"] == "neutron":
-                result = sp.plot_neutron_route(here, plot["to"], rng, int(plot.get("efficiency") or 60))
-            else:
-                result = sp.plot_fsd_route(here, plot["to"], rng, bool(plot.get("neutrons")))
+                plot = {"kind": "fsd", "to": plot["to"], "neutrons": True}
+            result = sp.plot_fsd_route(here, plot["to"], rng, bool(plot.get("neutrons")))
             if not isinstance(result, dict) or result.get("_error"):
                 say(self.core, "RouteWarning", "🧭",
                     f"Could not re-plot to {plot['to']}: {(result or {}).get('_error', 'no route')}",
                     sigil="!  ROUT")
                 return
-            if plot["kind"] == "neutron":
-                result["efficiency"] = plot.get("efficiency")
             self.store_route(result, plot["kind"], dict(plot, range=rng))
             jumps = result.get("total_jumps") or max(len(result.get("system_jumps") or []) - 1, 0)
             say(self.core, "RouteWarning", "🧭",
